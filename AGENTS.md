@@ -7,7 +7,9 @@ Guidance for AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini, …)
 Project skeleton is in place (`backend/`, `frontend/`, CI); no business code yet. Commands (run from repo root):
 
 ```bash
+dotnet tool restore                                    # once after clone: installs dotnet-ef (dotnet-tools.json)
 docker compose up -d                                   # PostgreSQL 16 on localhost:5432 (db/user/pass: fbus)
+dotnet ef migrations add 20261201_Desc --project backend/FBus.Api --output-dir Infrastructure/Migrations   # after schema change; Dev auto-applies migrations on API start
 dotnet run --project backend/FBus.Api                  # API http://localhost:5080, Swagger /swagger
 dotnet test backend                                    # all tests (Testcontainers tests need Docker running)
 dotnet test backend --filter "FullyQualifiedName~Bookings"   # a subset / single test

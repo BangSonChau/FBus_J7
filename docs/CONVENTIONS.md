@@ -55,7 +55,14 @@ docker-compose.yml           # PostgreSQL cho local
   - Chỉ dùng mã lỗi trong bảng `05-API-SPEC.md` §1.2. Mã mới ⇒ sửa spec trong cùng PR.
   - Không trả exception/stack trace ra client.
 - **Phần khó** (ghế cuối, BR-09, đổi chuyến, thời gian, jobs): làm đúng theo [`07-TECH-STACK.md`](07-TECH-STACK.md) §2.
-- **Migration EF:** tên `YYYYMMDD_MoTaNgan`. Conflict migration khi rebase ⇒ xóa migration của mình, rebase, tạo lại. Không sửa tay file migration đã merge.
+- **Migration EF — cách đồng bộ DB cho cả nhóm:** mỗi người một DB riêng trên máy (`docker compose up -d`); thứ được chia sẻ là **file migration trong Git** (`backend/FBus.Api/Infrastructure/Migrations/`).
+  - Lần đầu sau khi clone: `dotnet tool restore` (cài đúng bản `dotnet ef` theo `dotnet-tools.json`).
+  - Đổi schema (thêm/sửa entity, cấu hình) ⇒ tạo migration, commit cùng code:
+    `dotnet ef migrations add 20261201_MoTaNgan --project backend/FBus.Api --output-dir Infrastructure/Migrations`
+  - Người khác: `git pull` rồi chạy API ⇒ ở Development migration **tự áp** vào DB của mình (hoặc `dotnet ef database update --project backend/FBus.Api`).
+  - DB local hỏng / muốn làm lại từ đầu: `docker compose down -v && docker compose up -d`.
+  - Conflict migration (thường ở `AppDbContextModelSnapshot.cs`) ⇒ xóa migration của mình (`dotnet ef migrations remove --project backend/FBus.Api`), merge `main`, tạo lại. Không sửa tay file migration đã merge.
+  - Phase 1: mọi bảng tạo trong issue schema (#4); issue khác không đổi schema — cần đổi thì báo trưởng nhóm để tránh 2 migration cùng lúc.
 - **Phân quyền:** mỗi endpoint khai báo role rõ ràng (`STUDENT` / `COORDINATOR` / `ADMIN`); sai role ⇒ `403 FORBIDDEN_ROLE`.
 
 ## 3. Frontend (React)
