@@ -45,6 +45,7 @@
 | `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN` hoặc đã quá mốc `T - 30 phút` (`BR-06`). |
 | `422` | `CANCELLATION_WINDOW_CLOSED` | Đã vào trong khoảng 30 phút trước giờ chạy, khóa hủy vé (`BR-12`). |
 | `422` | `OFFER_EXPIRED` | Quá hạn 5 phút xác nhận Offer (`BR-15`, `BR-16`). |
+| `500` | `INTERNAL_ERROR` | Lỗi hệ thống ngoài dự kiến; không trả chi tiết kỹ thuật cho client. |
 
 ---
 
