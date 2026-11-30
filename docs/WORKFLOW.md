@@ -27,7 +27,7 @@ Claude tự đọc `CLAUDE.md` → `CONVENTIONS.md` / `07-TECH-STACK.md`. Khi nh
 | Lệnh | Việc |
 | :--- | :--- |
 | `/fbus-plan 1` | Chia Phase 1 thành issue, đề xuất người nhận, chờ duyệt rồi tạo + assign |
-| `/fbus-status` | Báo cáo tiến độ & chỗ kẹt (chỉ đọc) |
+| `/fbus-status` | Báo cáo tiến độ & chỗ kẹt, đồng bộ cột Status trên [Project #6](https://github.com/users/BangSonChau/projects/6) |
 
 ## 2. Thiết lập GitHub một lần (trưởng nhóm)
 
@@ -65,3 +65,22 @@ gh api -X PATCH repos/BangSonChau/FBus_J7/branches/main/protection/required_stat
 ```
 
 > **Trước Bước B**, PR chuyển sang Ready sẽ merge **ngay lập tức** (chưa có check nào để chờ). Vì vậy PR Scaffold phải giữ Draft cho tới khi CI của nó xanh.
+
+## 3. GitHub Project (bảng todo)
+
+Bảng: https://github.com/users/BangSonChau/projects/6 (project của user `BangSonChau`, số 6).
+
+- `/fbus-plan` thêm mọi issue mới vào bảng (Status = Todo, Size, Priority).
+- `/fbus-status` đồng bộ Status: có PR/branch ⇒ In progress; issue đóng ⇒ Done.
+- Nên bật thêm trong bảng (⋯ → **Workflows**): *Item closed* → Done, *Pull request merged* → Done — để bảng tự cập nhật cả khi không chạy `/fbus-status`.
+
+ID dùng cho `gh project item-edit`:
+
+| Mục | ID |
+| :--- | :--- |
+| Project | `PVT_kwHOBbnq3c4Bt31o` |
+| Field **Status** | `PVTSSF_lAHOBbnq3c4Bt31ozhr_CN8` — Todo `f75ad846`, In progress `47fc9ee4`, Done `98236657` |
+| Field **Priority** | `PVTSSF_lAHOBbnq3c4Bt31ozhr_CT0` — P0 `41aa14b2`, P1 `89440cbc`, P2 `06735429` |
+| Field **Size** | `PVTSSF_lAHOBbnq3c4Bt31ozhr_CT4` — S `0941dddc`, M `81e786e0`, L `96e4bbe9` |
+
+Đổi/thêm option trong bảng ⇒ lấy lại ID bằng `gh project field-list 6 --owner BangSonChau --format json` và sửa bảng này.
