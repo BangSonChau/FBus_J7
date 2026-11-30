@@ -5,12 +5,12 @@ using Testcontainers.PostgreSql;
 namespace FBus.Tests.Infrastructure;
 
 /// <summary>
-/// Một container PostgreSQL 16 thật (đã áp mọi migration) dùng chung cho mọi test trong collection "Postgres" (cần Docker đang chạy).
+/// Một container PostgreSQL 18 thật (đã áp mọi migration) dùng chung cho mọi test trong collection "Postgres" (cần Docker đang chạy).
 /// Dùng: [Collection(PostgresCollection.Name)] + nhận PostgresFixture qua constructor.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine").Build();
 
     public string ConnectionString => _container.GetConnectionString();
 

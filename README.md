@@ -30,7 +30,7 @@ Cấu hình riêng từng máy nằm trong các file `.env` (không commit). M�
 | [`backend/FBus.Api/.env.example`](backend/FBus.Api/.env.example) | `backend/FBus.Api/.env` | Chuỗi kết nối DB của backend |
 | [`frontend/.env.example`](frontend/.env.example) | `frontend/.env` | URL API, Google Client ID |
 
-- **Cách A — Docker (khuyên dùng, không cần `.env`):** `docker compose up -d` ⇒ Postgres 16 ở cổng 5432, user/mật khẩu `fbus`.
+- **Cách A — Docker (khuyên dùng, không cần `.env`):** `docker compose up -d` ⇒ Postgres 18 ở cổng 5432, user/mật khẩu `fbus`.
   Máy đã cài sẵn PostgreSQL (cổng 5432 bị chiếm) ⇒ trong `.env` đặt `DB_PORT=5433`, trong `backend/FBus.Api/.env` đặt `Port=5433`.
 - **Cách B — PostgreSQL cài trên máy:** tạo user + database 1 lần (lệnh SQL có trong `backend/FBus.Api/.env.example`), rồi sửa `ConnectionStrings:Default` trong `backend/FBus.Api/.env`.
 

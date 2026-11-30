@@ -29,7 +29,7 @@ Bạn giúp trưởng nhóm biến **một phase** trong `docs/06-PLAN.md` thàn
 - Tách **backend** và **frontend** thành issue riêng; issue FE phụ thuộc issue BE của cùng API.
 - Không tạo trùng issue đang mở (so tiêu đề + endpoint).
 - **Phase 1 luôn có issue đầu tiên "Scaffold backend, frontend & CI"** (nếu chưa có), mọi issue khác phụ thuộc nó. Tiêu chí của issue này:
-  - Cấu trúc thư mục đúng `CONVENTIONS.md` §1; `docker-compose.yml` chạy PostgreSQL 16.
+  - Cấu trúc thư mục đúng `CONVENTIONS.md` §1; `docker-compose.yml` chạy PostgreSQL 18.
   - `FBus.Api` chạy được, có Swagger, middleware lỗi + `AppException` + `ErrorCodes` theo `05-API-SPEC.md` §1.2.
   - `FBus.Tests` có 1 test mẫu chạy Testcontainers Postgres.
   - `frontend/` Vite + React + TS strict + ESLint + Prettier + TanStack Query; script sinh client từ Swagger.
