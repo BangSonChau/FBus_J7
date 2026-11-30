@@ -1,0 +1,39 @@
+name: Tính năng / Công việc
+description: Một đơn vị việc ~1 PR (thường do /fbus-plan tạo)
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User story / Mục tiêu
+      description: Trích US-xx / UC-xx liên quan, hoặc mô tả việc kỹ thuật.
+    validations:
+      required: true
+  - type: input
+    id: rules
+    attributes:
+      label: Business rules liên quan
+      placeholder: BR-07, BR-09
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Tiêu chí nghiệm thu
+      description: Mỗi dòng một checkbox; mỗi tiêu chí phải có test.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Mã lỗi phải test
+      placeholder: "409 TRIP_FULL, 409 SLOT_CONFLICT"
+  - type: textarea
+    id: endpoints
+    attributes:
+      label: API / màn hình
+      placeholder: "POST /api/v1/trips/{tripId}/bookings"
+  - type: input
+    id: depends
+    attributes:
+      label: Phụ thuộc (làm sau issue)
+      placeholder: "#1, #3"

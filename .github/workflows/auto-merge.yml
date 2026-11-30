@@ -1,0 +1,24 @@
+name: auto-merge
+
+# Bật GitHub auto-merge (squash) cho mọi PR không phải Draft.
+# GitHub tự merge khi các required check (backend, frontend) xanh.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge
+        env:
+          # Merge bằng GITHUB_TOKEN sẽ KHÔNG kích hoạt CI trên main sau khi merge.
+          # Thêm secret AUTOMERGE_TOKEN (fine-grained PAT: Contents + Pull requests: write) để CI chạy lại trên main.
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
