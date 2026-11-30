@@ -30,4 +30,28 @@ cd frontend && npm install && npm run dev   # Web: http://localhost:5173
 ## Sau khi đọc xong
 
 - Bấm **Watch → Participating and @mentions** trên repo để nhận email khi được tag.
-- Dùng AI (Claude Code, Copilot, Cursor, Codex…) để code: AI tự đọc [`AGENTS.md`](AGENTS.md) — bảo nó `làm issue #<số>`.
+
+## Dùng AI để code (Claude Code, Codex, Cursor, Copilot, Gemini…)
+
+**Không cần đưa file nào cho AI** — mở repo là AI tự nạp [`AGENTS.md`](AGENTS.md) (mục lục: stack, lệnh, quy tắc, luồng làm việc). Bạn chỉ cần gõ: **`làm issue #8`**.
+
+```text
+Mở repo ──► AI TỰ nạp AGENTS.md (~1.100 từ)
+               │
+Bạn gõ: "làm issue #8"
+               ▼  AI làm theo 6 bước trong AGENTS.md:
+   1. gh issue view 8      → tiêu chí, BR-xx, endpoint, mã lỗi, phụ thuộc
+   2. chỉ đọc ĐÚNG ĐOẠN spec issue nhắc tới (không đọc cả file 2.000 từ)
+   3. CONVENTIONS §2 / §3 (quy tắc lớp); 07-TECH-STACK §2 nếu đụng phần khó
+   4. docs/TREE.md         → tìm đúng file, làm theo mẫu tính năng có sẵn
+   5. tạo nhánh, code, viết test, chạy lệnh CI
+   6. cập nhật TREE, mở PR Draft, báo bạn
+```
+
+| AI | Tự đọc |
+| :--- | :--- |
+| Claude Code | `CLAUDE.md` (import `AGENTS.md`) |
+| Codex, Cursor, Copilot, Gemini | `AGENTS.md` |
+
+- **Cài 1 lần:** [GitHub CLI](https://cli.github.com) rồi chạy `gh auth login` — AI dùng nó để đọc issue và mở PR. Không có `gh` thì copy nội dung issue dán vào chat.
+- **Bạn vẫn là người chịu trách nhiệm:** đọc lại code + test AI viết, rồi tự chuyển PR sang **Ready** (Ready = tự merge khi CI xanh).
