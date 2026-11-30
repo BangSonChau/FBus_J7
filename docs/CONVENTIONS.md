@@ -95,6 +95,7 @@ docker-compose.yml           # PostgreSQL cho local
   - Vì không có người duyệt, người mở PR tự chịu trách nhiệm test đủ tiêu chí nghiệm thu.
 - **`main` CI đỏ** ⇒ ưu tiên số 1: người có PR vừa merge sửa ngay; mọi người khác ngừng chuyển PR sang Ready cho tới khi xanh.
 - Branch tự xóa sau khi merge.
+- **Thêm / xóa / đổi tên file** ⇒ trước khi push chạy ở gốc repo: `git add -A && node scripts/tree.mjs` rồi commit `docs/TREE.md` (cây thư mục tự sinh — CI báo lỗi nếu cũ). Không sửa tay file này; conflict ở file này ⇒ chạy lại script.
 
 ### 5.1. Khi nào phải lấy code mới từ `main`
 
