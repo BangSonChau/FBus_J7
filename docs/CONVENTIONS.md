@@ -7,10 +7,14 @@
 ```text
 backend/
   FBus.Api/
-    Features/<TinhNang>/     # Bookings, Trips, Stops, Coordinator, Admin, Notifications
+    Features/<TinhNang>/     # Auth, Stops, Trips, Bookings, Coordinator, Notifications, Violations
+      Controllers/           #   XxxController.cs   — lớp 1
+      Services/              #   XxxService.cs      — lớp 2
+      Repositories/          #   XxxRepository.cs   — lớp 3
+      Dtos/                  #   XxxRequest.cs / XxxResponse.cs
     BackgroundJobs/          # OfferExpiryWorker, TripLockWorker, PickupReminderWorker
-    Infrastructure/          # AppDbContext, Migrations, cấu hình EF, middleware lỗi
-    Common/                  # AppException, ErrorCodes, envelope response, auth helper
+    Infrastructure/          # AppDbContext, Entities/, Configurations/ (cấu hình EF), Migrations/
+    Common/                  # AppException, ErrorCodes, envelope response, middleware lỗi
   FBus.Tests/
     Features/<TinhNang>/     # test đặt cùng tên tính năng
 frontend/
@@ -23,7 +27,13 @@ docker-compose.yml           # PostgreSQL cho local
 
 ## 2. Backend (.NET)
 
-- **Vertical slice:** mọi thứ của một tính năng nằm trong `Features/<TinhNang>/`: endpoint/controller, DTO `XxxRequest`/`XxxResponse`, handler/service, validator. Chỉ chuyển code sang `Common/` khi **≥ 2 tính năng** thật sự dùng.
+- **Chia theo tính năng, mỗi tính năng 3 lớp:** mọi thứ của một tính năng nằm trong `Features/<TinhNang>/`, chia **Controller → Service → Repository** (thư mục ở §1). Gọi một chiều, không nhảy lớp:
+  - **Controller**: nhận request, khai báo route + role, gọi Service, trả `ApiResponse.Ok(...)`. Không chứa logic, không dùng `AppDbContext`.
+  - **Service**: toàn bộ logic nghiệp vụ (BR-xx, mốc thời gian qua `TimeProvider`), ném `AppException`, mở transaction khi một thao tác ghi nhiều bảng. Không dùng `AppDbContext` trực tiếp — gọi Repository.
+  - **Repository**: chỉ truy cập DB qua `AppDbContext` (query, insert, câu UPDATE có điều kiện ở `07-TECH-STACK.md` §2). Không chứa logic nghiệp vụ, không ném lỗi HTTP.
+  - Class cụ thể, **không viết interface** (`IXxxService`) trừ khi test thật sự cần thay thế (test chạy với Postgres thật).
+  - Đăng ký DI trong `Program.cs`, mỗi tính năng 1 dòng/class ở khu `// Features`: `builder.Services.AddScoped<BookingService>();`. Conflict ở khu này ⇒ giữ cả hai dòng.
+  - Entity (`Trip`, `Booking`, …) dùng chung nhiều tính năng ⇒ đặt ở `Infrastructure/Entities/`. Repository của tính năng nào chỉ phục vụ tính năng đó; code chỉ chuyển sang `Common/` khi **≥ 2 tính năng** thật sự dùng.
 - **Đặt tên:** chuẩn C# (`PascalCase` cho type/method/property, `_camelCase` cho field private, `camelCase` cho biến). JSON trả ra `camelCase`. Bảng/cột DB `snake_case` (theo `04-DATA-DICTIONARY.md`).
 - **Route:** đúng như `05-API-SPEC.md`, prefix `/api/v1`. Không tự thêm endpoint ngoài spec — cần thêm thì sửa spec trong cùng PR.
 - **Lỗi:**
