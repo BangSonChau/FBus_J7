@@ -2,42 +2,103 @@
 
 > Áp dụng cho cả 5 thành viên và cho Claude Code. Muốn đổi quy ước: mở PR sửa file này.
 
-## 1. Cấu trúc repo
+## 1. Cấu trúc code
+
+> Cây **mẫu** — lấy tính năng **Bookings** (đặt chỗ) làm ví dụ; tính năng khác (Auth, Stops, Trips, Coordinator, Notifications, Violations) làm y hệt. Cây file **thật** hiện tại: [`TREE.md`](TREE.md).
+
+### 1.1. Một request đi qua những lớp nào
+
+```mermaid
+flowchart LR
+    subgraph FE["frontend/src/features/bookings"]
+        P["pages/<br/>BookingPage.tsx"] --> H["hooks/<br/>useCreateBooking.ts"] --> S["services/<br/>booking.service.ts"]
+    end
+    S --> C["src/api/client.ts"]
+    C -- "HTTP /api/v1/..." --> CT
+    subgraph BE["backend/FBus.Api/Features/Bookings"]
+        CT["Controllers/<br/>BookingsController"] --> SV["Services/<br/>BookingService"] --> RP["Repositories/<br/>BookingRepository"]
+    end
+    RP --> DB[("PostgreSQL<br/>qua AppDbContext")]
+```
+
+Mũi tên chỉ đi **một chiều**, không nhảy lớp (Page không gọi Service; Controller không đụng DB).
+
+### 1.2. Backend
 
 ```text
 backend/
-  FBus.Api/
-    Features/<TinhNang>/     # Auth, Stops, Trips, Bookings, Coordinator, Notifications, Violations
-      Controllers/           #   XxxController.cs   — lớp 1
-      Services/              #   XxxService.cs      — lớp 2
-      Repositories/          #   XxxRepository.cs   — lớp 3
-      Dtos/                  #   XxxRequest.cs / XxxResponse.cs
-    BackgroundJobs/          # OfferExpiryWorker, TripLockWorker, PickupReminderWorker
-    Infrastructure/          # AppDbContext, Entities/, Configurations/ (cấu hình EF), Migrations/
-    Common/                  # AppException, ErrorCodes, envelope response, middleware lỗi
-  FBus.Tests/
-    Features/<TinhNang>/     # test đặt cùng tên tính năng
-frontend/
-  src/
-    app/                     # App.tsx, providers.tsx (React Query, router, auth), router.tsx
-    api/                     # client.ts + schema.d.ts sinh từ OpenAPI — không sửa tay schema
-    features/<tinh-nang>/    # auth, trips, bookings, stops, coordinator, notifications, violations
-      pages/                 #   XxxPage.tsx        — lớp 1: trang gắn route
-      components/            #   Xxx.tsx            — component chỉ tính năng này dùng
-      hooks/                 #   useXxx.ts          — lớp 2: TanStack Query (useQuery/useMutation)
-      services/              #   xxx.service.ts     — lớp 3: gọi API qua src/api/client
-      types.ts               #   kiểu chỉ dùng ở UI (kiểu dữ liệu API lấy từ schema.d.ts)
-      schemas.ts             #   zod schema cho form (khi có form)
-      store.ts               #   state toàn cục của tính năng (khi thật sự cần, vd auth)
-    shared/
-      components/            # Button, Modal… dùng ≥ 2 tính năng
-      layouts/               # StudentLayout, AdminLayout, CoordinatorLayout
-      guards/                # ProtectedRoute (kiểm tra role), GuestRoute
-      pages/                 # NotFoundPage
-      errorMessages.ts       # map error.code → câu tiếng Việt
-docs/
-docker-compose.yml           # PostgreSQL cho local
+├── FBus.Api/
+│   ├── Features/                      ← MỖI TÍNH NĂNG MỘT THƯ MỤC
+│   │   └── Bookings/                  ← ví dụ: issue #9, #10
+│   │       ├── Controllers/
+│   │       │   └── BookingsController.cs      lớp 1: route + role, gọi Service, trả ApiResponse.Ok(...)
+│   │       ├── Services/
+│   │       │   └── BookingService.cs          lớp 2: logic nghiệp vụ (BR-xx, mốc giờ), ném AppException
+│   │       ├── Repositories/
+│   │       │   └── BookingRepository.cs       lớp 3: chỉ truy cập DB qua AppDbContext
+│   │       └── Dtos/
+│   │           ├── CreateBookingRequest.cs    dữ liệu vào
+│   │           └── BookingResponse.cs         dữ liệu ra
+│   ├── Infrastructure/                ← DÙNG CHUNG: database
+│   │   ├── AppDbContext.cs
+│   │   ├── Entities/                  Trip.cs, Booking.cs, User.cs, Stop.cs … (bảng)
+│   │   ├── Configurations/            TripConfiguration.cs … (cột, index, ràng buộc)
+│   │   └── Migrations/                sinh bằng dotnet ef — không sửa tay
+│   ├── Common/                        ← DÙNG CHUNG: ErrorCodes, AppException, envelope, middleware lỗi
+│   ├── BackgroundJobs/                OfferExpiryWorker, TripLockWorker, PickupReminderWorker (Phase 2–3)
+│   ├── Program.cs                     đăng ký DI ở khu "// Features"
+│   └── .env                           cấu hình riêng máy bạn (mẫu: .env.example, không commit)
+└── FBus.Tests/
+    ├── Features/
+    │   └── Bookings/
+    │       └── BookingServiceTests.cs test cùng tên tính năng, chạy Postgres thật
+    └── Infrastructure/
+        └── PostgresFixture.cs         container Postgres dùng chung cho test
 ```
+
+### 1.3. Frontend
+
+```text
+frontend/src/
+├── features/                          ← MỖI TÍNH NĂNG MỘT THƯ MỤC
+│   └── bookings/                      ← ví dụ: issue #12, #13
+│       ├── pages/
+│       │   └── MyTicketsPage.tsx          lớp 1: trang gắn route — chỉ hiển thị, lấy dữ liệu qua hook
+│       ├── components/
+│       │   └── TicketCard.tsx             component chỉ tính năng này dùng
+│       ├── hooks/
+│       │   ├── useMyBookings.ts           lớp 2: useQuery (đọc)
+│       │   └── useCreateBooking.ts        lớp 2: useMutation (ghi) + invalidate
+│       ├── services/
+│       │   └── booking.service.ts         lớp 3: gọi api.GET/POST…, trả data, lỗi thì throw
+│       ├── types.ts                       kiểu chỉ dùng ở UI (kiểu API lấy từ schema.d.ts)
+│       ├── schemas.ts                     zod schema cho form (khi có form)
+│       └── store.ts                       state toàn cục (khi thật sự cần, vd auth)
+├── shared/                            ← DÙNG CHUNG (≥ 2 tính năng)
+│   ├── components/                    Button, Modal …
+│   ├── layouts/                       StudentLayout, AdminLayout, CoordinatorLayout
+│   ├── guards/                        ProtectedRoute (kiểm tra role), GuestRoute
+│   ├── pages/                         NotFoundPage
+│   └── errorMessages.ts               error.code → câu tiếng Việt
+├── api/
+│   ├── client.ts                      client gọi API duy nhất
+│   └── schema.d.ts                    sinh bằng npm run gen:api — không sửa tay
+├── app/
+│   ├── App.tsx
+│   ├── providers.tsx                  React Query, router, auth
+│   └── router.tsx                     khai báo mọi route
+└── main.tsx
+```
+
+### 1.4. Thêm một tính năng mới = tạo đúng các file này
+
+| Bước | Backend (`Features/Stops/`) | Frontend (`features/stops/`) |
+| :-: | :--- | :--- |
+| 1 | `Dtos/CreateStopRequest.cs`, `StopResponse.cs` | `services/stop.service.ts` |
+| 2 | `Repositories/StopRepository.cs` | `hooks/useStops.ts`, `useCreateStop.ts` |
+| 3 | `Services/StopService.cs` | `components/…`, `pages/AdminStopsPage.tsx` |
+| 4 | `Controllers/StopsController.cs` + 2 dòng DI trong `Program.cs` | thêm route vào `app/router.tsx` |
+| 5 | Test: `FBus.Tests/Features/Stops/…` | `npm run gen:api` nếu backend đổi API |
 
 ## 2. Backend (.NET)
 
