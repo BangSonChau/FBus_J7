@@ -38,6 +38,7 @@
 │   │   │   └── AppDbContext.cs
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
+│   │   ├── .env.example
 │   │   ├── FBus.Api.csproj
 │   │   ├── Program.cs
 │   │   ├── appsettings.Development.json
@@ -83,6 +84,7 @@
 │   │   ├── shared/
 │   │   ├── index.css
 │   │   └── main.tsx
+│   ├── .env.example
 │   ├── .gitignore
 │   ├── .oxlintrc.json
 │   ├── .prettierignore
@@ -97,7 +99,9 @@
 ├── scripts/
 │   └── tree.mjs
 ├── .editorconfig
+├── .env.example
 ├── .gitattributes
+├── .gitignore
 ├── AGENTS.md
 ├── CLAUDE.md
 ├── README.md

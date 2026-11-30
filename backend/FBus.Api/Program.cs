@@ -2,8 +2,16 @@ using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.FileProviders.Physical;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// backend/FBus.Api/.env (mẫu: .env.example) — cấu hình riêng từng máy, định dạng Khóa=Giá trị đọc được như file INI.
+// ExclusionFilters.None: mặc định .NET bỏ qua file bắt đầu bằng dấu chấm.
+builder.Configuration.AddIniFile(
+    new PhysicalFileProvider(builder.Environment.ContentRootPath, ExclusionFilters.None), ".env",
+    optional: true, reloadOnChange: false);
 
 // Logic nghiệp vụ lấy giờ qua TimeProvider (inject) — test thay bằng FakeTimeProvider.
 builder.Services.AddSingleton(TimeProvider.System);

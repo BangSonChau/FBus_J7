@@ -1,17 +1,18 @@
 # PostgreSQL cho môi trường local. Chạy: docker compose up -d
+# Đổi tên DB / user / mật khẩu / cổng: copy .env.example thành .env (cùng thư mục này).
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: fbus
-      POSTGRES_USER: fbus
-      POSTGRES_PASSWORD: fbus
+      POSTGRES_DB: ${POSTGRES_DB:-fbus}
+      POSTGRES_USER: ${POSTGRES_USER:-fbus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fbus}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - fbus-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fbus -d fbus"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
