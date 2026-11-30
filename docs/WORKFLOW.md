@@ -57,14 +57,20 @@ Hướng dẫn chung cho mọi AI nằm ở `AGENTS.md` (trỏ tới `CONVENTION
    ```
    Không có secret này, merge do bot thực hiện **sẽ không kích hoạt CI trên `main`** sau merge (giới hạn của `GITHUB_TOKEN`), nên lỗi do 2 PR ghép nhau sẽ không bị phát hiện ngay.
 
-### Bước B — sau khi issue "Scaffold backend, frontend & CI" merge
-Bắt buộc 2 check `backend` và `frontend` xanh mới được merge:
+### Bước B — ✅ đã làm (2026-11-30, issue #19)
+`main` bắt buộc 2 check `backend` và `frontend` xanh mới được merge. Nếu cần đặt lại (PATCH không dùng được khi luật đang tắt — phải PUT cả cấu hình):
 ```bash
-gh api -X PATCH repos/BangSonChau/FBus_J7/branches/main/protection/required_status_checks \
-  -F strict=false -f "contexts[]=backend" -f "contexts[]=frontend"
+gh api -X PUT repos/BangSonChau/FBus_J7/branches/main/protection --input - <<'EOF'
+{
+  "required_status_checks": { "strict": false, "contexts": ["backend", "frontend"] },
+  "enforce_admins": false,
+  "required_pull_request_reviews": { "required_approving_review_count": 0 },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+EOF
 ```
-
-> **Trước Bước B**, PR chuyển sang Ready sẽ merge **ngay lập tức** (chưa có check nào để chờ). Vì vậy PR Scaffold phải giữ Draft cho tới khi CI của nó xanh.
 
 ## 3. GitHub Project (bảng todo)
 
