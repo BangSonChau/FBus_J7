@@ -4,10 +4,10 @@
 
 | Tên | GitHub username | Vai trò | Thế mạnh | Dùng Claude Code |
 | :--- | :--- | :--- | :--- | :---: |
-| <Tên trưởng nhóm> | BangSonChau | Trưởng nhóm / phân việc | <BE / FE / Fullstack> | Có |
-| <Tên thành viên 2> | <username> | Thành viên | <BE / FE / Fullstack> | <Có/Không> |
-| <Tên thành viên 3> | <username> | Thành viên | <BE / FE / Fullstack> | <Có/Không> |
-| <Tên thành viên 4> | <username> | Thành viên | <BE / FE / Fullstack> | <Có/Không> |
-| <Tên thành viên 5> | <username> | Thành viên | <BE / FE / Fullstack> | <Có/Không> |
+| Châu Băng Sơn | BangSonChau | Trưởng nhóm / phân việc | Fullstack | Có |
+| Xuân Nhi | xuannhj | Thành viên | Fullstack | Có |
+| Nhân | Tran-Trong-Nhan | Thành viên | Fullstack | Có |
+| Thanh Thảo | thanhthaobn | Thành viên | Fullstack | Có |
+| Lương Sơn | Sonness1304 | Thành viên | Fullstack | Có |
 
 **Có nhận việc không?** Thêm cột ghi chú nếu ai đó bận một khoảng thời gian (vd "nghỉ 10–15/12") — `/fbus-plan` sẽ tránh giao việc cho người đó.
