@@ -58,8 +58,8 @@ Bạn giúp trưởng nhóm biến **một phase** trong `docs/06-PLAN.md` thàn
 
 In bảng:
 
-| # | Tiêu đề | Loại | Size | Phụ thuộc | BR | Người nhận | Lý do giao |
-|---|---|---|---|---|---|---|---|
+| # | Tiêu đề | Loại | Size | Priority | Phụ thuộc | BR | Người nhận | Lý do giao |
+|---|---|---|---|---|---|---|---|---|
 
 Kèm: tổng điểm size theo từng người, label/milestone sẽ tạo mới, và **tiêu chí nghiệm thu đầy đủ của 2–3 issue khó nhất** để trưởng nhóm kiểm tra chất lượng. Hỏi: "Duyệt, hay sửa gì (đổi người, tách/gộp issue)?" — rồi **dừng**.
 
@@ -79,6 +79,14 @@ Kèm: tổng điểm size theo từng người, label/milestone sẽ tạo mới
    gh issue create --title "<title>" --body-file <tmp.md> \
      --label "phase-1,backend,size:M" --milestone "Phase 1 — MVP Core" --assignee <username>
    ```
-3. Báo lại: danh sách `#số — tiêu đề — người nhận`, và nhắc trưởng nhóm thông báo cho nhóm.
+3. Đưa từng issue vừa tạo vào **GitHub Project #6** và đặt trường (ID trong `docs/WORKFLOW.md` §3):
+   ```bash
+   ITEM=$(gh project item-add 6 --owner BangSonChau --url <issue_url> --format json --jq .id)
+   gh project item-edit --project-id <PROJECT_ID> --id $ITEM --field-id <STATUS_FIELD> --single-select-option-id <Todo>
+   gh project item-edit --project-id <PROJECT_ID> --id $ITEM --field-id <SIZE_FIELD> --single-select-option-id <S|M|L>
+   gh project item-edit --project-id <PROJECT_ID> --id $ITEM --field-id <PRIORITY_FIELD> --single-select-option-id <P0|P1|P2>
+   ```
+   Priority: **P0** = issue chặn issue khác (Scaffold, nền tảng DB/auth, đặt chỗ + concurrency); **P1** = các API/màn hình còn lại của phase; **P2** = việc phụ (polish UI, seed thêm). Ghi Priority vào cột của bảng đề xuất ở bước 4.
+4. Báo lại: danh sách `#số — tiêu đề — người nhận — priority`, link project, và nhắc trưởng nhóm thông báo cho nhóm.
 
 Lỗi giữa chừng ⇒ dừng, báo issue nào đã tạo, issue nào chưa; không tạo lại cái đã có.

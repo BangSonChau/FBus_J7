@@ -14,7 +14,7 @@ Stack is decided: ASP.NET Core (.NET 8) Web API in vertical-slice layout + EF Co
 
 Work items are GitHub issues created by `/fbus-plan`; branch as `feat/<issue#>-short-desc`, Conventional Commits, PR body `Closes #<n>` + related `BR-xx`. Open PRs as **Draft** until done — marking Ready auto-merges as soon as CI is green, so tests for every acceptance criterion and error code in the issue must be in the PR.
 
-Project skills (for the team lead) in `.claude/skills/`: `/fbus-plan <phase>` (split a phase into issues and assign, after approval) and `/fbus-status` (read-only progress report). Team roster: `docs/TEAM.md`.
+Project skills (for the team lead) in `.claude/skills/`: `/fbus-plan <phase>` (split a phase into issues and assign, after approval) and `/fbus-status` (progress report; also syncs Status on GitHub Project https://github.com/users/BangSonChau/projects/6 — IDs in `docs/WORKFLOW.md` §3). Team roster: `docs/TEAM.md`.
 
 ## What FBus_J7 is
 

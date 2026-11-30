@@ -1,11 +1,27 @@
 ---
 name: fbus-status
-description: Báo cáo nhanh tiến độ FBus_J7 cho trưởng nhóm — ai đang làm gì, PR/issue nào bị kẹt, main có đỏ không, phase còn bao nhiêu việc. Chỉ đọc, không thay đổi gì. Dùng khi gõ /fbus-status hoặc hỏi "tiến độ thế nào", "ai đang kẹt".
+description: Báo cáo nhanh tiến độ FBus_J7 cho trưởng nhóm — ai đang làm gì, PR/issue nào bị kẹt, main có đỏ không, phase còn bao nhiêu việc — và đồng bộ cột Status trên GitHub Project #6. Dùng khi gõ /fbus-status hoặc hỏi "tiến độ thế nào", "ai đang kẹt", "đồng bộ project".
 ---
 
 # /fbus-status
 
-Báo cáo tiến độ bằng tiếng Việt, ngắn gọn. **Chỉ đọc** — không comment, không gắn label, không assign.
+Báo cáo tiến độ bằng tiếng Việt, ngắn gọn. Thay đổi **duy nhất** được phép: trường **Status** của item trên GitHub Project #6 (bước Đồng bộ). Không comment, không gắn label, không assign, không sửa issue/PR.
+
+## Đồng bộ GitHub Project #6
+
+ID project/trường/option: `docs/WORKFLOW.md` §3.
+
+```bash
+gh project item-list 6 --owner BangSonChau --format json --limit 300
+```
+
+Với mỗi issue đang mở của repo (đã thu thập ở dưới):
+- Chưa có trong project ⇒ `gh project item-add` (Status = Todo).
+- Issue **đóng** ⇒ Status = **Done**.
+- Issue mở, có PR mở (Draft hoặc Ready) chứa `#<số>` trong body, hoặc có branch `*/<số>-*` ⇒ **In progress**.
+- Còn lại ⇒ **Todo**. Không hạ Done về trạng thái khác nếu issue đã đóng.
+
+Chỉ gọi `gh project item-edit` khi giá trị thay đổi. Cuối báo cáo ghi: "Đồng bộ project: N item cập nhật (Todo→In progress: …)".
 
 ## Thu thập
 
