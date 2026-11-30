@@ -18,11 +18,27 @@ Nghiệp vụ chi tiết khi cần: [`01-TOPIC`](docs/01-TOPIC.md) · [`02-BUSIN
 
 ## Chạy trên máy
 
-Cần: **.NET 10 SDK**, **Node 24**, **Docker Desktop**. Lệnh đầy đủ (chạy, test, lint, sinh API client) ở đầu [`AGENTS.md`](AGENTS.md).
+Cần: **.NET 10 SDK**, **Node 24**, **Docker Desktop** (test luôn cần Docker). Lệnh đầy đủ (chạy, test, lint, sinh API client) ở đầu [`AGENTS.md`](AGENTS.md).
+
+### 1. Database — chọn 1 cách
+
+Cấu hình riêng từng máy nằm trong các file `.env` (không commit). Mỗi `.env.example` là mẫu kèm hướng dẫn — **copy thành `.env` rồi sửa**:
+
+| File mẫu | Copy thành | Dùng cho |
+| :--- | :--- | :--- |
+| [`.env.example`](.env.example) | `.env` | Postgres chạy bằng Docker (tên DB, user, mật khẩu, cổng) |
+| [`backend/FBus.Api/.env.example`](backend/FBus.Api/.env.example) | `backend/FBus.Api/.env` | Chuỗi kết nối DB của backend |
+| [`frontend/.env.example`](frontend/.env.example) | `frontend/.env` | URL API, Google Client ID |
+
+- **Cách A — Docker (khuyên dùng, không cần `.env`):** `docker compose up -d` ⇒ Postgres 16 ở cổng 5432, user/mật khẩu `fbus`.
+  Máy đã cài sẵn PostgreSQL (cổng 5432 bị chiếm) ⇒ trong `.env` đặt `DB_PORT=5433`, trong `backend/FBus.Api/.env` đặt `Port=5433`.
+- **Cách B — PostgreSQL cài trên máy:** tạo user + database 1 lần (lệnh SQL có trong `backend/FBus.Api/.env.example`), rồi sửa `ConnectionStrings:Default` trong `backend/FBus.Api/.env`.
+
+### 2. Chạy
 
 ```bash
 dotnet tool restore                     # lần đầu: cài dotnet-ef
-docker compose up -d                    # PostgreSQL
+docker compose up -d                    # (cách A) PostgreSQL
 dotnet run --project backend/FBus.Api   # API: http://localhost:5080/swagger (tự áp migration mới)
 cd frontend && npm install && npm run dev   # Web: http://localhost:5173
 ```
