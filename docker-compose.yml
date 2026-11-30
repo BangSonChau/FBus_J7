@@ -2,7 +2,7 @@
 # Đổi tên DB / user / mật khẩu / cổng: copy .env.example thành .env (cùng thư mục này).
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fbus}
       POSTGRES_USER: ${POSTGRES_USER:-fbus}
@@ -10,7 +10,7 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
-      - fbus-db:/var/lib/postgresql/data
+      - fbus-db:/var/lib/postgresql # image 18+ lưu dữ liệu ở /var/lib/postgresql/18/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

@@ -8,7 +8,7 @@ Project skeleton is in place (`backend/`, `frontend/`, CI); no business code yet
 
 ```bash
 dotnet tool restore                                    # once after clone: installs dotnet-ef (dotnet-tools.json)
-docker compose up -d                                   # PostgreSQL 16 on localhost:5432 (db/user/pass: fbus)
+docker compose up -d                                   # PostgreSQL 18 on localhost:5432 (db/user/pass: fbus)
 dotnet ef migrations add 20261201_Desc --project backend/FBus.Api --output-dir Infrastructure/Migrations   # after schema change; Dev auto-applies migrations on API start
 dotnet run --project backend/FBus.Api                  # API http://localhost:5080, Swagger /swagger
 dotnet test backend                                    # all tests (Testcontainers tests need Docker running)
@@ -23,7 +23,7 @@ CI (`.github/workflows/ci.yml`) runs jobs `backend` and `frontend`; both must pa
 
 **Finding files:** read `docs/TREE.md` (auto-generated tree of every tracked file) first to locate the file to change, instead of searching the repo. After adding, removing or renaming files: `git add -A && node scripts/tree.mjs`, then commit `docs/TREE.md` — CI fails if it is stale. Never edit `docs/TREE.md` by hand; on a merge conflict in it, just rerun the script.
 
-Stack is decided: ASP.NET Core (.NET 10 LTS) Web API organized by feature folders, each split into Controller → Service → Repository (`docs/CONVENTIONS.md` §2) + EF Core + PostgreSQL 16, React + TypeScript + Vite (also feature folders: Page/Component → Hook → Service → `src/api/client`, `docs/CONVENTIONS.md` §3), xUnit + Testcontainers. Before writing code read:
+Stack is decided: ASP.NET Core (.NET 10 LTS) Web API organized by feature folders, each split into Controller → Service → Repository (`docs/CONVENTIONS.md` §2) + EF Core + PostgreSQL 18, React + TypeScript + Vite (also feature folders: Page/Component → Hook → Service → `src/api/client`, `docs/CONVENTIONS.md` §3), xUnit + Testcontainers. Before writing code read:
 
 - `docs/07-TECH-STACK.md` — stack, and the **mandatory** techniques for last-seat concurrency, the `BR-09` partial unique index, switch-trip, time handling (`TimeProvider`), background workers.
 - `docs/CONVENTIONS.md` — repo layout, naming, error handling (`AppException` + `ErrorCodes`, only codes from `05-API-SPEC.md` §1.2), testing rules, git/PR rules.

@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | Backend | ASP.NET Core Web API, **.NET 10 LTS** (hỗ trợ tới 11/2028; .NET 8 đã hết hỗ trợ 11/2026). Gói EF Core/Npgsql ghim dòng `10.x` | Chia **theo tính năng**, mỗi tính năng 3 lớp Controller → Service → Repository — xem [`CONVENTIONS.md`](CONVENTIONS.md) |
 | ORM | EF Core + Npgsql | Migration code-first |
-| Database | **PostgreSQL 16** | Local chạy bằng `docker compose up -d` |
+| Database | **PostgreSQL 18** | Local chạy bằng `docker compose up -d` |
 | Background jobs | `BackgroundService` (có sẵn trong .NET) | Không thêm Hangfire/Quartz |
 | Test backend | xUnit + **Testcontainers** (Postgres thật) | Bắt buộc cho test concurrency/time-window |
 | Frontend | React + TypeScript + Vite | Web responsive (dùng được trên điện thoại) |
