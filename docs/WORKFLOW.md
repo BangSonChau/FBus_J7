@@ -20,8 +20,8 @@
 
 Quy ước chi tiết (branch, commit, test, lỗi): [`CONVENTIONS.md`](CONVENTIONS.md).
 
-### Người dùng Claude Code
-Claude tự đọc `CLAUDE.md` → `CONVENTIONS.md` / `07-TECH-STACK.md`. Khi nhờ Claude làm issue, đưa link/số issue: `làm issue #12`.
+### Người dùng AI (Claude Code, Codex, Cursor, Copilot…)
+Hướng dẫn chung cho mọi AI nằm ở `AGENTS.md` (trỏ tới `CONVENTIONS.md` / `07-TECH-STACK.md`); `CLAUDE.md` chỉ import `AGENTS.md`. Skill nằm ở `.agents/skills/`. Khi nhờ AI làm issue, đưa số issue: `làm issue #12`.
 
 ### Skill cho trưởng nhóm
 | Lệnh | Việc |
