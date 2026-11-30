@@ -25,12 +25,14 @@ for (const f of files) {
 }
 
 const byDirThenName = (a, b) => b.endsWith('/') - a.endsWith('/') || (a < b ? -1 : a > b ? 1 : 0)
-const lines = []
-const walk = (node, indent) => {
-  for (const key of Object.keys(node).sort(byDirThenName)) {
-    lines.push(indent + key)
-    walk(node[key], indent + '  ')
-  }
+const lines = ['.']
+const walk = (node, prefix) => {
+  const keys = Object.keys(node).sort(byDirThenName)
+  keys.forEach((key, i) => {
+    const last = i === keys.length - 1
+    lines.push(prefix + (last ? '└── ' : '├── ') + key)
+    walk(node[key], prefix + (last ? '    ' : '│   '))
+  })
 }
 walk(tree, '')
 

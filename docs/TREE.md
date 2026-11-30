@@ -4,101 +4,102 @@
 > Ý nghĩa từng thư mục / lớp: [`CONVENTIONS.md`](CONVENTIONS.md) §1. Thư mục kết thúc bằng `/`.
 
 ```text
-.agents/
-  skills/
-    fbus-plan/
-      SKILL.md
-    fbus-status/
-      SKILL.md
-.claude/
-  skills/
-    fbus-plan/
-      SKILL.md
-    fbus-status/
-      SKILL.md
-.github/
-  ISSUE_TEMPLATE/
-    feature.yml
-  workflows/
-    auto-merge.yml
-    ci.yml
-  pull_request_template.md
-backend/
-  FBus.Api/
-    BackgroundJobs/
-    Common/
-      ApiResponse.cs
-      AppException.cs
-      ErrorCodes.cs
-      ErrorHandlingMiddleware.cs
-      ValidationErrors.cs
-    Features/
-    Infrastructure/
-      AppDbContext.cs
-    Properties/
-      launchSettings.json
-    FBus.Api.csproj
-    Program.cs
-    appsettings.Development.json
-    appsettings.json
-  FBus.Tests/
-    Common/
-      ErrorCodesTests.cs
-      ErrorHandlingMiddlewareTests.cs
-    Features/
-    Infrastructure/
-      DatabaseSmokeTests.cs
-      PostgresFixture.cs
-    FBus.Tests.csproj
-  .gitignore
-  FBus.slnx
-  global.json
-docs/
-  superpowers/
-    specs/
-      2026-11-30-tech-stack-conventions-workflow-design.md
-  01-TOPIC.md
-  02-BUSINESS-RULES.md
-  03-USER-STORIES-AND-USE-CASES.md
-  04-DATA-DICTIONARY.md
-  05-API-SPEC.md
-  06-PLAN.md
-  07-TECH-STACK.md
-  CONVENTIONS.md
-  TEAM.md
-  TREE.md
-  WORKFLOW.md
-frontend/
-  public/
-    favicon.svg
-  src/
-    api/
-      client.ts
-      schema.d.ts
-    app/
-      App.tsx
-      providers.tsx
-    features/
-    shared/
-    index.css
-    main.tsx
-  .gitignore
-  .oxlintrc.json
-  .prettierignore
-  .prettierrc.json
-  index.html
-  package.json
-  tsconfig.app.json
-  tsconfig.json
-  tsconfig.node.json
-  vite.config.ts
-open-sdlc-skills/
-scripts/
-  tree.mjs
-.editorconfig
-.gitattributes
-AGENTS.md
-CLAUDE.md
-README.md
-docker-compose.yml
+.
+├── .agents/
+│   └── skills/
+│       ├── fbus-plan/
+│       │   └── SKILL.md
+│       └── fbus-status/
+│           └── SKILL.md
+├── .claude/
+│   └── skills/
+│       ├── fbus-plan/
+│       │   └── SKILL.md
+│       └── fbus-status/
+│           └── SKILL.md
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   └── feature.yml
+│   ├── workflows/
+│   │   ├── auto-merge.yml
+│   │   └── ci.yml
+│   └── pull_request_template.md
+├── backend/
+│   ├── FBus.Api/
+│   │   ├── BackgroundJobs/
+│   │   ├── Common/
+│   │   │   ├── ApiResponse.cs
+│   │   │   ├── AppException.cs
+│   │   │   ├── ErrorCodes.cs
+│   │   │   ├── ErrorHandlingMiddleware.cs
+│   │   │   └── ValidationErrors.cs
+│   │   ├── Features/
+│   │   ├── Infrastructure/
+│   │   │   └── AppDbContext.cs
+│   │   ├── Properties/
+│   │   │   └── launchSettings.json
+│   │   ├── FBus.Api.csproj
+│   │   ├── Program.cs
+│   │   ├── appsettings.Development.json
+│   │   └── appsettings.json
+│   ├── FBus.Tests/
+│   │   ├── Common/
+│   │   │   ├── ErrorCodesTests.cs
+│   │   │   └── ErrorHandlingMiddlewareTests.cs
+│   │   ├── Features/
+│   │   ├── Infrastructure/
+│   │   │   ├── DatabaseSmokeTests.cs
+│   │   │   └── PostgresFixture.cs
+│   │   └── FBus.Tests.csproj
+│   ├── .gitignore
+│   ├── FBus.slnx
+│   └── global.json
+├── docs/
+│   ├── superpowers/
+│   │   └── specs/
+│   │       └── 2026-11-30-tech-stack-conventions-workflow-design.md
+│   ├── 01-TOPIC.md
+│   ├── 02-BUSINESS-RULES.md
+│   ├── 03-USER-STORIES-AND-USE-CASES.md
+│   ├── 04-DATA-DICTIONARY.md
+│   ├── 05-API-SPEC.md
+│   ├── 06-PLAN.md
+│   ├── 07-TECH-STACK.md
+│   ├── CONVENTIONS.md
+│   ├── TEAM.md
+│   ├── TREE.md
+│   └── WORKFLOW.md
+├── frontend/
+│   ├── public/
+│   │   └── favicon.svg
+│   ├── src/
+│   │   ├── api/
+│   │   │   ├── client.ts
+│   │   │   └── schema.d.ts
+│   │   ├── app/
+│   │   │   ├── App.tsx
+│   │   │   └── providers.tsx
+│   │   ├── features/
+│   │   ├── shared/
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── .gitignore
+│   ├── .oxlintrc.json
+│   ├── .prettierignore
+│   ├── .prettierrc.json
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   └── vite.config.ts
+├── open-sdlc-skills/
+├── scripts/
+│   └── tree.mjs
+├── .editorconfig
+├── .gitattributes
+├── AGENTS.md
+├── CLAUDE.md
+├── README.md
+└── docker-compose.yml
 ```
