@@ -18,9 +18,23 @@ backend/
   FBus.Tests/
     Features/<TinhNang>/     # test đặt cùng tên tính năng
 frontend/
-  src/features/<tinh-nang>/  # trang, component, hook của tính năng
-  src/api/                   # client sinh từ OpenAPI — không sửa tay
-  src/shared/                # component/tiện ích dùng chung
+  src/
+    app/                     # App.tsx, providers.tsx (React Query, router, auth), router.tsx
+    api/                     # client.ts + schema.d.ts sinh từ OpenAPI — không sửa tay schema
+    features/<tinh-nang>/    # auth, trips, bookings, stops, coordinator, notifications, violations
+      pages/                 #   XxxPage.tsx        — lớp 1: trang gắn route
+      components/            #   Xxx.tsx            — component chỉ tính năng này dùng
+      hooks/                 #   useXxx.ts          — lớp 2: TanStack Query (useQuery/useMutation)
+      services/              #   xxx.service.ts     — lớp 3: gọi API qua src/api/client
+      types.ts               #   kiểu chỉ dùng ở UI (kiểu dữ liệu API lấy từ schema.d.ts)
+      schemas.ts             #   zod schema cho form (khi có form)
+      store.ts               #   state toàn cục của tính năng (khi thật sự cần, vd auth)
+    shared/
+      components/            # Button, Modal… dùng ≥ 2 tính năng
+      layouts/               # StudentLayout, AdminLayout, CoordinatorLayout
+      guards/                # ProtectedRoute (kiểm tra role), GuestRoute
+      pages/                 # NotFoundPage
+      errorMessages.ts       # map error.code → câu tiếng Việt
 docs/
 docker-compose.yml           # PostgreSQL cho local
 ```
@@ -46,9 +60,16 @@ docker-compose.yml           # PostgreSQL cho local
 
 ## 3. Frontend (React)
 
+- **Chia theo tính năng, mỗi tính năng 3 lớp** (thư mục ở §1), gọi một chiều **Page/Component → Hook → Service → `src/api/client`**:
+  - **Page / Component**: chỉ hiển thị + bắt sự kiện; lấy dữ liệu qua hook. Không gọi service hay `api` trực tiếp.
+  - **Hook** (`hooks/useXxx.ts`): bọc service bằng `useQuery` / `useMutation`, đặt `queryKey`, invalidate sau khi ghi. Không gọi `api` trực tiếp.
+  - **Service** (`services/xxx.service.ts`): object hàm thuần gọi `api.GET/POST…` từ `src/api/client.ts`, trả `data` từ envelope, lỗi thì `throw` để hook nhận. Không dùng React.
+  - Tính năng này **không import** từ bên trong tính năng khác; cần dùng chung ⇒ chuyển vào `src/shared/` (khi **≥ 2 tính năng** dùng).
+  - Route khai báo tập trung ở `src/app/router.tsx`, trang admin đặt trong tính năng tương ứng với tiền tố `Admin` (vd `features/stops/pages/AdminStopsPage.tsx`).
 - TypeScript `strict`. Không dùng `any` (trừ khi có comment giải thích).
-- Component `PascalCase.tsx`; hook `useXxx.ts`; thư mục tính năng `kebab-case`.
-- Gọi API **chỉ qua** client trong `src/api/` (sinh từ Swagger của backend) + TanStack Query. Không viết tay kiểu dữ liệu API, không gọi `fetch` trực tiếp trong component.
+- Đặt tên: component/page `PascalCase.tsx`; hook `useXxx.ts`; service `xxx.service.ts`; thư mục tính năng `kebab-case`.
+- Không viết tay kiểu dữ liệu API (lấy từ `src/api/schema.d.ts`, chạy `npm run gen:api` khi backend đổi), không dùng `fetch`/axios riêng.
+- Thêm thư viện (router, zustand, zod, react-hook-form, UI kit…) **trong issue cần tới nó**, không cài trước.
 - Hiển thị lỗi theo `error.code` (map sang câu tiếng Việt), không hiển thị `error.message` thô.
 - Text giao diện: **tiếng Việt**.
 
