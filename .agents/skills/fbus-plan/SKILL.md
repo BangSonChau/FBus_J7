@@ -45,6 +45,7 @@ Bạn giúp trưởng nhóm biến **một phase** trong `docs/06-PLAN.md` thàn
   - **Mã lỗi phải test** — lấy từ `05-API-SPEC.md` cho endpoint đó.
   - **API / màn hình**, **Phụ thuộc**.
 - Gán `size`: S ≤ 0.5 ngày, M ≈ 1–2 ngày, L ≈ 3 ngày.
+- **Việc của trưởng nhóm:** mọi việc chỉ trưởng nhóm làm được mà issue khác phụ thuộc (tạo secret/key, cấu hình GitHub/Google Cloud, quyết định spec còn bỏ ngỏ, bật luật repo) ⇒ tách thành issue riêng tiêu đề `[Trưởng nhóm] ...`, nhãn `lead-todo` + `size:S`, assign trưởng nhóm, Priority P0, body ghi rõ "Thành viên đang chờ: #..." và checklist. Sau khi tạo, comment `⏳ Cần trưởng nhóm làm trước: #...` vào từng issue đang chờ.
 
 ## Bước 3 — Đề xuất người nhận
 

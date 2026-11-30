@@ -65,10 +65,32 @@ docker-compose.yml           # PostgreSQL cho local
 - **`main` CI đỏ** ⇒ ưu tiên số 1: người có PR vừa merge sửa ngay; mọi người khác ngừng chuyển PR sang Ready cho tới khi xanh.
 - Branch tự xóa sau khi merge.
 
+### 5.1. Khi nào phải lấy code mới từ `main`
+
+Chỉ 3 thời điểm dưới đây — ngoài ra **không cần pull liên tục** (repo không bắt nhánh phải luôn mới nhất).
+
+1. **Trước khi bắt đầu issue mới** — luôn tạo nhánh từ `main` mới nhất:
+   ```bash
+   git checkout main
+   git pull
+   git checkout -b feat/<số-issue>-mo-ta
+   ```
+2. **Khi issue mình đang chờ (mục "Phụ thuộc") đã xong** — thẻ của nó sang cột **Done** trên [Project #6](https://github.com/users/BangSonChau/projects/6). Đang ở nhánh của mình, chạy:
+   ```bash
+   git fetch
+   git merge origin/main
+   ```
+3. **Khi trang PR báo "This branch has conflicts"** — chạy 2 lệnh ở bước 2, sửa chỗ xung đột, chạy lại test, commit và push. PR bị conflict không tự merge được.
+
+- Dùng `merge`, **không** `rebase` + force-push (nhánh đã push có thể đang được người khác xem; `main` cấm force-push).
+- Conflict ở file migration EF ⇒ xóa migration của mình, merge, tạo lại migration (xem §2).
+- **Xong một issue mà người khác đang chờ** ⇒ comment vào issue của họ và tag họ, vd `@thanhthaobn #4 đã merge, pull main nhé`.
+- Mỗi người bấm **Watch → Participating and @mentions** trên repo để nhận email khi được tag.
+
 ## 6. Issue & phân việc
 
 - Issue do trưởng nhóm tạo qua skill `/fbus-plan` (template `.github/ISSUE_TEMPLATE/feature.yml`).
-- Nhãn: `phase-1|2|3`, `backend` / `frontend`, `size:S|M|L`, `blocked`. Milestone = phase.
+- Nhãn: `phase-1|2|3`, `backend` / `frontend`, `size:S|M|L`, `blocked`, `lead-todo` (việc trưởng nhóm phải làm mà thành viên đang chờ — tiêu đề bắt đầu bằng `[Trưởng nhóm]`). Milestone = phase.
 - Nhận việc: chỉ làm issue đã được assign cho mình. Bị kẹt ⇒ gắn `blocked` + comment lý do.
 - Danh sách thành viên & thế mạnh: [`TEAM.md`](TEAM.md).
 
