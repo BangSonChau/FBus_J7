@@ -4,9 +4,22 @@ Guidance for AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini, …)
 
 ## Repository state
 
-Specs, conventions and workflow are in place; **application code is not scaffolded yet** (it is the first Phase 1 issue). Build/test commands will be added here by that issue.
+Project skeleton is in place (`backend/`, `frontend/`, CI); no business code yet. Commands (run from repo root):
 
-Stack is decided: ASP.NET Core (.NET 8) Web API in vertical-slice layout + EF Core + PostgreSQL 16, React + TypeScript + Vite, xUnit + Testcontainers. Before writing code read:
+```bash
+docker compose up -d                                   # PostgreSQL 16 on localhost:5432 (db/user/pass: fbus)
+dotnet run --project backend/FBus.Api                  # API http://localhost:5080, Swagger /swagger
+dotnet test backend                                    # all tests (Testcontainers tests need Docker running)
+dotnet test backend --filter "FullyQualifiedName~Bookings"   # a subset / single test
+dotnet format backend                                  # fix formatting (CI runs --verify-no-changes)
+cd frontend && npm install && npm run dev              # http://localhost:5173, /api proxied to :5080
+npm run lint && npm run typecheck && npm run format:check && npm run build   # same as CI
+npm run gen:api                                        # regenerate src/api/schema.d.ts (API must be running)
+```
+
+CI (`.github/workflows/ci.yml`) runs jobs `backend` and `frontend`; both must pass for auto-merge.
+
+Stack is decided: ASP.NET Core (.NET 10 LTS) Web API in vertical-slice layout + EF Core + PostgreSQL 16, React + TypeScript + Vite, xUnit + Testcontainers. Before writing code read:
 
 - `docs/07-TECH-STACK.md` — stack, and the **mandatory** techniques for last-seat concurrency, the `BR-09` partial unique index, switch-trip, time handling (`TimeProvider`), background workers.
 - `docs/CONVENTIONS.md` — repo layout, naming, error handling (`AppException` + `ErrorCodes`, only codes from `05-API-SPEC.md` §1.2), testing rules, git/PR rules.

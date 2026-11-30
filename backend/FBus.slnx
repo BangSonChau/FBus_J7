@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FBus.Api/FBus.Api.csproj" />
+  <Project Path="FBus.Tests/FBus.Tests.csproj" />
+</Solution>
