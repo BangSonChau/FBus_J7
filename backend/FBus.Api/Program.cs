@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,17 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi(); // /openapi/v1.json — nguồn để frontend sinh API client
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "FBus API v1")); // /swagger
+
+    // Dev: tự áp migration mới khi chạy API ⇒ git pull + chạy là DB đồng bộ. Prod áp migration riêng, có kiểm soát.
+    using var scope = app.Services.CreateScope();
+    try
+    {
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    }
+    catch (Exception ex) // vẫn cho API chạy (Swagger, gen:api) khi chưa bật DB
+    {
+        app.Logger.LogWarning(ex, "Không áp được migration — đã chạy 'docker compose up -d' chưa?");
+    }
 }
 
 app.UseAuthorization();
