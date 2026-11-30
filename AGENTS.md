@@ -19,7 +19,7 @@ npm run gen:api                                        # regenerate src/api/sche
 
 CI (`.github/workflows/ci.yml`) runs jobs `backend` and `frontend`; both must pass for auto-merge.
 
-Stack is decided: ASP.NET Core (.NET 10 LTS) Web API in vertical-slice layout + EF Core + PostgreSQL 16, React + TypeScript + Vite, xUnit + Testcontainers. Before writing code read:
+Stack is decided: ASP.NET Core (.NET 10 LTS) Web API organized by feature folders, each split into Controller → Service → Repository (`docs/CONVENTIONS.md` §2) + EF Core + PostgreSQL 16, React + TypeScript + Vite, xUnit + Testcontainers. Before writing code read:
 
 - `docs/07-TECH-STACK.md` — stack, and the **mandatory** techniques for last-seat concurrency, the `BR-09` partial unique index, switch-trip, time handling (`TimeProvider`), background workers.
 - `docs/CONVENTIONS.md` — repo layout, naming, error handling (`AppException` + `ErrorCodes`, only codes from `05-API-SPEC.md` §1.2), testing rules, git/PR rules.
