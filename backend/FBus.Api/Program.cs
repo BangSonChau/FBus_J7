@@ -11,6 +11,9 @@ builder.Services.AddDbContext<AppDbContext>(options => AppDbContext.Configure(op
     builder.Configuration.GetConnectionString("Default")
         ?? throw new InvalidOperationException("Missing connection string 'ConnectionStrings:Default'.")));
 
+// Features — mỗi tính năng đăng ký Service + Repository ở đây (docs/CONVENTIONS.md §2), vd:
+// builder.Services.AddScoped<BookingRepository>(); builder.Services.AddScoped<BookingService>();
+
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ValidationErrors.ToResponse);

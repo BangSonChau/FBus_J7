@@ -6,7 +6,7 @@
 
 | Lớp | Công nghệ | Ghi chú |
 | :--- | :--- | :--- |
-| Backend | ASP.NET Core Web API, **.NET 10 LTS** (hỗ trợ tới 11/2028; .NET 8 đã hết hỗ trợ 11/2026). Gói EF Core/Npgsql ghim dòng `10.x` | Tổ chức **vertical slice** (theo tính năng) — xem [`CONVENTIONS.md`](CONVENTIONS.md) |
+| Backend | ASP.NET Core Web API, **.NET 10 LTS** (hỗ trợ tới 11/2028; .NET 8 đã hết hỗ trợ 11/2026). Gói EF Core/Npgsql ghim dòng `10.x` | Chia **theo tính năng**, mỗi tính năng 3 lớp Controller → Service → Repository — xem [`CONVENTIONS.md`](CONVENTIONS.md) |
 | ORM | EF Core + Npgsql | Migration code-first |
 | Database | **PostgreSQL 16** | Local chạy bằng `docker compose up -d` |
 | Background jobs | `BackgroundService` (có sẵn trong .NET) | Không thêm Hangfire/Quartz |
@@ -16,7 +16,7 @@
 | Lint / format | `dotnet format` + `.editorconfig`; oxlint (mặc định của template Vite) + Prettier | CI chặn nếu sai |
 | CI / Merge | GitHub Actions + GitHub auto-merge | CI xanh là tự merge — xem `CONVENTIONS.md` §5 |
 
-**Lý do chính:** cả nhóm quen React và .NET; PostgreSQL nhẹ, chạy mọi máy (kể cả Mac ARM), miễn phí; vertical slice cho phép mỗi người nhận trọn một tính năng, ít conflict.
+**Lý do chính:** cả nhóm quen React và .NET; PostgreSQL nhẹ, chạy mọi máy (kể cả Mac ARM), miễn phí; chia theo tính năng cho phép mỗi người nhận trọn một tính năng, ít conflict; 3 lớp Controller/Service/Repository quen thuộc với cả nhóm.
 
 ## 2. Kỹ thuật bắt buộc cho các phần khó
 
