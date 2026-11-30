@@ -5,7 +5,7 @@ using Testcontainers.PostgreSql;
 namespace FBus.Tests.Infrastructure;
 
 /// <summary>
-/// Một container PostgreSQL 16 thật dùng chung cho mọi test trong collection "Postgres" (cần Docker đang chạy).
+/// Một container PostgreSQL 16 thật (đã áp mọi migration) dùng chung cho mọi test trong collection "Postgres" (cần Docker đang chạy).
 /// Dùng: [Collection(PostgresCollection.Name)] + nhận PostgresFixture qua constructor.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
@@ -21,7 +21,13 @@ public sealed class PostgresFixture : IAsyncLifetime
         return new AppDbContext(options.Options);
     }
 
-    public Task InitializeAsync() => _container.StartAsync();
+    // Áp toàn bộ migration ⇒ test chạy trên đúng schema thật, và CI phát hiện migration hỏng.
+    public async Task InitializeAsync()
+    {
+        await _container.StartAsync();
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+    }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }

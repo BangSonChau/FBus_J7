@@ -101,5 +101,6 @@
 ├── AGENTS.md
 ├── CLAUDE.md
 ├── README.md
-└── docker-compose.yml
+├── docker-compose.yml
+└── dotnet-tools.json
 ```

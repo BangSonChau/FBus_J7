@@ -21,8 +21,9 @@ Nghiệp vụ chi tiết khi cần: [`01-TOPIC`](docs/01-TOPIC.md) · [`02-BUSIN
 Cần: **.NET 10 SDK**, **Node 24**, **Docker Desktop**. Lệnh đầy đủ (chạy, test, lint, sinh API client) ở đầu [`AGENTS.md`](AGENTS.md).
 
 ```bash
+dotnet tool restore                     # lần đầu: cài dotnet-ef
 docker compose up -d                    # PostgreSQL
-dotnet run --project backend/FBus.Api   # API: http://localhost:5080/swagger
+dotnet run --project backend/FBus.Api   # API: http://localhost:5080/swagger (tự áp migration mới)
 cd frontend && npm install && npm run dev   # Web: http://localhost:5173
 ```
 
