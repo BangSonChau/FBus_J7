@@ -1,17 +1,37 @@
+using System.Text.Json.Serialization;
+using FBus.Api.Common;
+using FBus.Api.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+// Logic nghiệp vụ lấy giờ qua TimeProvider (inject) — test thay bằng FakeTimeProvider.
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddDbContext<AppDbContext>(options => AppDbContext.Configure(options,
+    builder.Configuration.GetConnectionString("Default")
+        ?? throw new InvalidOperationException("Missing connection string 'ConnectionStrings:Default'.")));
+
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ValidationErrors.ToResponse);
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseMiddleware<ErrorHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi(); // /openapi/v1.json — nguồn để frontend sinh API client (npm run gen:api)
+    app.MapOpenApi(); // /openapi/v1.json — nguồn để frontend sinh API client
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "FBus API v1")); // /swagger
 }
 
+app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health");
+
 app.Run();
 
-public partial class Program; // cho WebApplicationFactory<Program> trong FBus.Tests
+// Cho phép WebApplicationFactory<Program> trong FBus.Tests.
+public partial class Program;
