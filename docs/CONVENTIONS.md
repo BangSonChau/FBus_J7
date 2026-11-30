@@ -1,0 +1,81 @@
+# CONVENTIONS — Quy ước làm việc (`FBus_J7`)
+
+> Áp dụng cho cả 5 thành viên và cho Claude Code. Muốn đổi quy ước: mở PR sửa file này.
+
+## 1. Cấu trúc repo
+
+```text
+backend/
+  FBus.Api/
+    Features/<TinhNang>/     # Bookings, Trips, Stops, Coordinator, Admin, Notifications
+    BackgroundJobs/          # OfferExpiryWorker, TripLockWorker, PickupReminderWorker
+    Infrastructure/          # AppDbContext, Migrations, cấu hình EF, middleware lỗi
+    Common/                  # AppException, ErrorCodes, envelope response, auth helper
+  FBus.Tests/
+    Features/<TinhNang>/     # test đặt cùng tên tính năng
+frontend/
+  src/features/<tinh-nang>/  # trang, component, hook của tính năng
+  src/api/                   # client sinh từ OpenAPI — không sửa tay
+  src/shared/                # component/tiện ích dùng chung
+docs/
+docker-compose.yml           # PostgreSQL cho local
+```
+
+## 2. Backend (.NET)
+
+- **Vertical slice:** mọi thứ của một tính năng nằm trong `Features/<TinhNang>/`: endpoint/controller, DTO `XxxRequest`/`XxxResponse`, handler/service, validator. Chỉ chuyển code sang `Common/` khi **≥ 2 tính năng** thật sự dùng.
+- **Đặt tên:** chuẩn C# (`PascalCase` cho type/method/property, `_camelCase` cho field private, `camelCase` cho biến). JSON trả ra `camelCase`. Bảng/cột DB `snake_case` (theo `04-DATA-DICTIONARY.md`).
+- **Route:** đúng như `05-API-SPEC.md`, prefix `/api/v1`. Không tự thêm endpoint ngoài spec — cần thêm thì sửa spec trong cùng PR.
+- **Lỗi:**
+  - Lỗi nghiệp vụ: `throw new AppException(ErrorCodes.TripFull)`; một middleware duy nhất map sang envelope `{ success: false, error: { code, message, details } }`.
+  - Chỉ dùng mã lỗi trong bảng `05-API-SPEC.md` §1.2. Mã mới ⇒ sửa spec trong cùng PR.
+  - Không trả exception/stack trace ra client.
+- **Phần khó** (ghế cuối, BR-09, đổi chuyến, thời gian, jobs): làm đúng theo [`07-TECH-STACK.md`](07-TECH-STACK.md) §2.
+- **Migration EF:** tên `YYYYMMDD_MoTaNgan`. Conflict migration khi rebase ⇒ xóa migration của mình, rebase, tạo lại. Không sửa tay file migration đã merge.
+- **Phân quyền:** mỗi endpoint khai báo role rõ ràng (`STUDENT` / `COORDINATOR` / `ADMIN`); sai role ⇒ `403 FORBIDDEN_ROLE`.
+
+## 3. Frontend (React)
+
+- TypeScript `strict`. Không dùng `any` (trừ khi có comment giải thích).
+- Component `PascalCase.tsx`; hook `useXxx.ts`; thư mục tính năng `kebab-case`.
+- Gọi API **chỉ qua** client trong `src/api/` (sinh từ Swagger của backend) + TanStack Query. Không viết tay kiểu dữ liệu API, không gọi `fetch` trực tiếp trong component.
+- Hiển thị lỗi theo `error.code` (map sang câu tiếng Việt), không hiển thị `error.message` thô.
+- Text giao diện: **tiếng Việt**.
+
+## 4. Test
+
+- **Backend:** xUnit. Test chạm DB dùng **Testcontainers Postgres** (không dùng EF InMemory/SQLite — chúng không mô phỏng được khóa dòng/partial index).
+- Mỗi issue nghiệp vụ phải có test cho **mọi tiêu chí nghiệm thu và mọi mã lỗi** ghi trong issue.
+- Bắt buộc có (theo `06-PLAN.md`):
+  - Concurrency ghế cuối: 2–10 request song song ⇒ đúng 1 `CONFIRMED`.
+  - Mốc thời gian (`T-30p`, `T-15p`, TTL 5p): test bằng `FakeTimeProvider`, không `Thread.Sleep`.
+- Tên test: `Method_Scenario_ExpectedResult` (vd `Book_LastSeatConcurrent_OnlyOneConfirmed`).
+- **Frontend:** lint + typecheck + build phải qua; test UI không bắt buộc ở giai đoạn này.
+
+## 5. Git, PR & Merge
+
+- **Không push thẳng lên `main`.** Mọi thay đổi qua PR.
+- **Branch:** `feat/<issue#>-mo-ta-ngan`, `fix/<issue#>-...`, `docs/...`, `chore/...` (vd `feat/12-book-trip`).
+- **Commit:** [Conventional Commits](https://www.conventionalcommits.org/) tiếng Anh: `feat: add booking endpoint`, `fix: ...`, `test: ...`, `docs: ...`, `chore: ...`.
+- **PR:**
+  - Một PR = một issue. Mô tả ghi `Closes #<issue>` và các `BR-xx` liên quan (template có sẵn).
+  - **Chưa xong ⇒ mở dạng Draft.** PR Draft không bị merge.
+  - Chuyển sang **Ready for review** = tuyên bố đã xong: workflow sẽ bật auto-merge, **CI xanh là tự squash merge, không cần ai duyệt**.
+  - Vì không có người duyệt, người mở PR tự chịu trách nhiệm test đủ tiêu chí nghiệm thu.
+- **`main` CI đỏ** ⇒ ưu tiên số 1: người có PR vừa merge sửa ngay; mọi người khác ngừng chuyển PR sang Ready cho tới khi xanh.
+- Branch tự xóa sau khi merge.
+
+## 6. Issue & phân việc
+
+- Issue do trưởng nhóm tạo qua skill `/fbus-plan` (template `.github/ISSUE_TEMPLATE/feature.yml`).
+- Nhãn: `phase-1|2|3`, `backend` / `frontend`, `size:S|M|L`, `blocked`. Milestone = phase.
+- Nhận việc: chỉ làm issue đã được assign cho mình. Bị kẹt ⇒ gắn `blocked` + comment lý do.
+- Danh sách thành viên & thế mạnh: [`TEAM.md`](TEAM.md).
+
+## 7. Ngôn ngữ
+
+| Nội dung | Ngôn ngữ |
+| :--- | :--- |
+| Code, tên biến, commit, tiêu đề PR | Tiếng Anh |
+| Text giao diện, thông báo cho người dùng | Tiếng Việt |
+| Tài liệu `docs/`, mô tả issue | Tiếng Việt (giữ nguyên mã `BR-xx`, enum, mã lỗi) |
