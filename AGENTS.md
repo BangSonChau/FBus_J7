@@ -31,6 +31,17 @@ Stack is decided: ASP.NET Core (.NET 10 LTS) Web API organized by feature folder
 
 Work items are GitHub issues created by `/fbus-plan`; branch as `feat/<issue#>-short-desc`, Conventional Commits, PR body `Closes #<n>` + related `BR-xx`. Open PRs as **Draft** until done — marking Ready auto-merges as soon as CI is green, so tests for every acceptance criterion and error code in the issue must be in the PR.
 
+### Working on an issue ("làm issue #N") — keep context small
+
+The spec files are large (~2,000 words each); read only what the issue needs:
+
+1. `gh issue view N --comments` — acceptance criteria, `BR-xx`, endpoints, error codes, dependencies. A dependency still open ⇒ stop and tell the user.
+2. Look up **only** the pieces the issue names: grep `BR-xx` in `docs/02-BUSINESS-RULES.md`, the endpoint in `docs/05-API-SPEC.md`, the table/enum in `docs/04-DATA-DICTIONARY.md` — read those sections, not whole files.
+3. Layer rules: `docs/CONVENTIONS.md` §2 (backend) or §3 (frontend); concurrency/time/`BR-09` work also `docs/07-TECH-STACK.md` §2.
+4. Locate files via `docs/TREE.md`; copy the pattern of the nearest existing feature.
+5. `git checkout main && git pull && git checkout -b feat/N-short-desc`; write tests for every criterion and error code; run the CI commands above.
+6. `git add -A && node scripts/tree.mjs`, commit, push, open a **Draft** PR (`Closes #N`). Tell the user it is ready to be marked Ready — do not mark it yourself unless asked.
+
 Project skills (for the team lead) live in `.agents/skills/<name>/SKILL.md` — agents without skill support can read and follow those files directly (`.claude/skills/` only holds stubs pointing there). `/fbus-plan <phase>` (split a phase into issues and assign, after approval) and `/fbus-status` (progress report; also syncs Status on GitHub Project https://github.com/users/BangSonChau/projects/6 — IDs in `docs/WORKFLOW.md` §3). Team roster: `docs/TEAM.md`.
 
 ## What FBus_J7 is
