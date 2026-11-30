@@ -10,7 +10,7 @@
 | :-: | :--- | :--- |
 | 1 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Quy trình: issue → nhánh → PR **Draft** → **Ready** → CI xanh là tự merge (không cần ai duyệt) |
 | 2 | [`docs/06-PLAN.md`](docs/06-PLAN.md) | Lộ trình 3 phase |
-| 3 | [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | Quy ước code; **§5.1 khi nào phải pull code mới** |
+| 3 | [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | **§1 hình cấu trúc thư mục backend + frontend** (đặt file ở đâu); quy ước code; §5.1 khi nào phải pull code mới |
 | 4 | [`docs/07-TECH-STACK.md`](docs/07-TECH-STACK.md) | Công nghệ + cách làm **bắt buộc** cho phần khó (ghế cuối, đổi chuyến, thời gian) |
 | 5 | Issue của bạn trên [bảng](https://github.com/users/BangSonChau/projects/6) | **Tiêu chí nghiệm thu** và **Phụ thuộc** (issue phụ thuộc chưa xong ⇒ chưa làm phần đó) |
 
