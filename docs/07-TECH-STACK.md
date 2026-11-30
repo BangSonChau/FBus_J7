@@ -6,14 +6,14 @@
 
 | Lớp | Công nghệ | Ghi chú |
 | :--- | :--- | :--- |
-| Backend | ASP.NET Core Web API, **.NET 8 LTS** | Tổ chức **vertical slice** (theo tính năng) — xem [`CONVENTIONS.md`](CONVENTIONS.md) |
+| Backend | ASP.NET Core Web API, **.NET 10 LTS** (hỗ trợ tới 11/2028; .NET 8 đã hết hỗ trợ 11/2026). Gói EF Core/Npgsql ghim dòng `10.x` | Tổ chức **vertical slice** (theo tính năng) — xem [`CONVENTIONS.md`](CONVENTIONS.md) |
 | ORM | EF Core + Npgsql | Migration code-first |
 | Database | **PostgreSQL 16** | Local chạy bằng `docker compose up -d` |
 | Background jobs | `BackgroundService` (có sẵn trong .NET) | Không thêm Hangfire/Quartz |
 | Test backend | xUnit + **Testcontainers** (Postgres thật) | Bắt buộc cho test concurrency/time-window |
 | Frontend | React + TypeScript + Vite | Web responsive (dùng được trên điện thoại) |
 | Gọi API (FE) | TanStack Query + API client sinh từ OpenAPI | Không viết tay kiểu dữ liệu API |
-| Lint / format | `dotnet format` + `.editorconfig`; ESLint + Prettier | CI chặn nếu sai |
+| Lint / format | `dotnet format` + `.editorconfig`; oxlint (mặc định của template Vite) + Prettier | CI chặn nếu sai |
 | CI / Merge | GitHub Actions + GitHub auto-merge | CI xanh là tự merge — xem `CONVENTIONS.md` §5 |
 
 **Lý do chính:** cả nhóm quen React và .NET; PostgreSQL nhẹ, chạy mọi máy (kể cả Mac ARM), miễn phí; vertical slice cho phép mỗi người nhận trọn một tính năng, ít conflict.
