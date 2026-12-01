@@ -152,7 +152,7 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task DatabaseSeeder_ConfiguredEmails_SeedsIdempotentlyAndCreatesTomorrowTrips()
+    public async Task DatabaseSeeder_ConfiguredEmails_SeedsIdempotentlyAndCreatesSampleTrips()
     {
         await using var db = fixture.CreateDbContext();
         var fakeTime = new FakeTimeProvider(new DateTimeOffset(2030, 5, 1, 10, 0, 0, TimeSpan.FromHours(7)));
@@ -172,11 +172,49 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
 
         var adminCount = await db.Users.CountAsync(u => u.Email == adminEmail && u.Role == UserRole.ADMIN);
         var coordCount = await db.Users.CountAsync(u => u.Email == coordEmail && u.Role == UserRole.COORDINATOR);
-        var tomorrowTrips = await db.Trips.CountAsync(t => t.ServiceDate == new DateOnly(2030, 5, 2));
+        var sampleDate = new DateOnly(2030, 5, 1).AddDays(DatabaseSeeder.SampleTripDaysAhead);
+        var sampleTrips = await db.Trips.CountAsync(t => t.ServiceDate == sampleDate);
 
         Assert.Equal(1, adminCount);
         Assert.Equal(1, coordCount);
-        Assert.Equal(3, tomorrowTrips);
+        Assert.Equal(3, sampleTrips);
+    }
+
+    [Fact]
+    public async Task DatabaseSeeder_EmailAlreadySignedInAsStudent_PromotedToConfiguredRole()
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2030, 7, 1, 10, 0, 0, TimeSpan.FromHours(7)));
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:CoordinatorEmails"] = student.Email.ToUpperInvariant() })
+            .Build();
+
+        await DatabaseSeeder.SeedAsync(db, config, fakeTime);
+
+        await using var check = fixture.CreateDbContext();
+        var role = await check.Users.Where(u => u.Id == student.Id).Select(u => u.Role).SingleAsync();
+        Assert.Equal(UserRole.COORDINATOR, role);
+    }
+
+    [Fact]
+    public async Task Booking_DuplicateQueueSeqInSameTrip_RejectedByUniqueIndex()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var s1 = await CreateUserAsync(db, UserRole.STUDENT);
+        var s2 = await CreateUserAsync(db, UserRole.STUDENT);
+        var trip = BuildTrip(admin.Id, serviceDate: new DateOnly(2026, 12, 13));
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip, s1.Id, BookingStatus.WAITLISTED, 1));
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip, s2.Id, BookingStatus.WAITLISTED, 1));
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal("ux_bookings_trip_queue_seq", pgEx.ConstraintName);
     }
 
     [Fact]

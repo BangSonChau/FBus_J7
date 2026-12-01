@@ -102,6 +102,11 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.HasIndex("TripId")
                         .HasDatabaseName("ix_bookings_trip_id");
 
+                    b.HasIndex("TripId", "QueueSeq")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_trip_queue_seq")
+                        .HasFilter("queue_seq IS NOT NULL");
+
                     b.HasIndex("StudentId", "ServiceDate", "SlotKey", "Direction")
                         .IsUnique()
                         .HasDatabaseName("ux_bookings_active_slot")

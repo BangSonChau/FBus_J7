@@ -52,6 +52,12 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .HasFilter("status IN ('CONFIRMED', 'WAITLISTED')")
             .HasDatabaseName("ux_bookings_active_slot");
 
+        // Thứ tự hàng chờ FIFO không trùng trong một chuyến (BR-07, BR-14).
+        builder.HasIndex(b => new { b.TripId, b.QueueSeq })
+            .IsUnique()
+            .HasFilter("queue_seq IS NOT NULL")
+            .HasDatabaseName("ux_bookings_trip_queue_seq");
+
         builder.HasOne(b => b.Trip)
             .WithMany(t => t.Bookings)
             .HasForeignKey(b => b.TripId)

@@ -8,6 +8,9 @@ public static class DatabaseSeeder
 {
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
+    // Đặt chỗ khóa ở T - 12h (BR-06) ⇒ chuyến mẫu "ngày mai" đã đóng từ tối nay; seed vài ngày tới (≤ 30 ngày).
+    public const int SampleTripDaysAhead = 3;
+
     public static async Task SeedAsync(
         AppDbContext db,
         IConfiguration configuration,
@@ -21,7 +24,7 @@ public static class DatabaseSeeder
         await SeedSampleStudentAsync(db, now, ct);
         await db.SaveChangesAsync(ct);
 
-        await SeedSampleTripsForTomorrowAsync(db, now, ct);
+        await SeedSampleTripsAsync(db, now, ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -45,10 +48,14 @@ public static class DatabaseSeeder
         if (emails.Count == 0)
             return;
 
-        var existingEmails = await db.Users
+        var existingUsers = await db.Users
             .Where(u => emails.Contains(u.Email.ToLower()))
-            .Select(u => u.Email.ToLower())
             .ToListAsync(ct);
+        var existingEmails = existingUsers.Select(u => u.Email.ToLowerInvariant()).ToList();
+
+        // Đã đăng nhập Google trước khi có cấu hình (tự tạo STUDENT) ⇒ nâng lên đúng role.
+        foreach (var user in existingUsers.Where(u => u.Role != role))
+            user.Role = role;
 
         var index = 1;
         foreach (var email in emails)
@@ -89,7 +96,7 @@ public static class DatabaseSeeder
         });
     }
 
-    private static async Task SeedSampleTripsForTomorrowAsync(AppDbContext db, DateTimeOffset now, CancellationToken ct)
+    private static async Task SeedSampleTripsAsync(AppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var admin = await db.Users
             .Where(u => u.Role == UserRole.ADMIN)
@@ -100,22 +107,21 @@ public static class DatabaseSeeder
             return;
 
         var vnNow = now.ToOffset(VietnamOffset);
-        var tomorrow = DateOnly.FromDateTime(vnNow.DateTime.AddDays(1));
+        var serviceDate = DateOnly.FromDateTime(vnNow.DateTime.AddDays(SampleTripDaysAhead));
 
-        var hasTripsForTomorrow = await db.Trips.AnyAsync(t => t.ServiceDate == tomorrow, ct);
-        if (hasTripsForTomorrow)
+        if (await db.Trips.AnyAsync(t => t.ServiceDate == serviceDate, ct))
             return;
 
-        var dateTag = tomorrow.ToString("yyyyMMdd");
-        var morningDeparture = new DateTimeOffset(tomorrow.ToDateTime(new TimeOnly(6, 30)), VietnamOffset).ToUniversalTime();
-        var afternoonDeparture = new DateTimeOffset(tomorrow.ToDateTime(new TimeOnly(17, 30)), VietnamOffset).ToUniversalTime();
+        var dateTag = serviceDate.ToString("yyyyMMdd");
+        var morningDeparture = new DateTimeOffset(serviceDate.ToDateTime(new TimeOnly(6, 30)), VietnamOffset).ToUniversalTime();
+        var afternoonDeparture = new DateTimeOffset(serviceDate.ToDateTime(new TimeOnly(17, 30)), VietnamOffset).ToUniversalTime();
 
         db.Trips.AddRange(
             new Trip
             {
                 Id = Guid.NewGuid(),
                 TripCode = $"FB-{dateTag}-M1-01",
-                ServiceDate = tomorrow,
+                ServiceDate = serviceDate,
                 SlotKey = "SLOT_1_MORNING",
                 Direction = TripDirection.TO_CAMPUS,
                 OriginStopId = StopConfiguration.VinhomesId,
@@ -133,7 +139,7 @@ public static class DatabaseSeeder
             {
                 Id = Guid.NewGuid(),
                 TripCode = $"FB-{dateTag}-M1-02",
-                ServiceDate = tomorrow,
+                ServiceDate = serviceDate,
                 SlotKey = "SLOT_1_MORNING",
                 Direction = TripDirection.TO_CAMPUS,
                 OriginStopId = StopConfiguration.KtxDhqgId,
@@ -151,7 +157,7 @@ public static class DatabaseSeeder
             {
                 Id = Guid.NewGuid(),
                 TripCode = $"FB-{dateTag}-A4-01",
-                ServiceDate = tomorrow,
+                ServiceDate = serviceDate,
                 SlotKey = "SLOT_4_EVENING",
                 Direction = TripDirection.FROM_CAMPUS,
                 OriginStopId = StopConfiguration.FptuHcmId,

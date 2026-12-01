@@ -48,6 +48,8 @@
 │   │   │   ├── Migrations/
 │   │   │   │   ├── 20261201165725_20261201_InitialSchema.Designer.cs
 │   │   │   │   ├── 20261201165725_20261201_InitialSchema.cs
+│   │   │   │   ├── 20261201171531_AddBookingQueueSeqUniqueIndex.Designer.cs
+│   │   │   │   ├── 20261201171531_AddBookingQueueSeqUniqueIndex.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs
