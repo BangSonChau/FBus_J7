@@ -14,7 +14,6 @@ public static class ErrorCodes
     public const string InvalidStateTransition = "INVALID_STATE_TRANSITION";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";
     public const string CancellationWindowClosed = "CANCELLATION_WINDOW_CLOSED";
-    public const string OfferExpired = "OFFER_EXPIRED";
     public const string InternalError = "INTERNAL_ERROR";
 
     public static int StatusFor(string code) => code switch
@@ -24,7 +23,7 @@ public static class ErrorCodes
         ForbiddenRole or BookingBanned => StatusCodes.Status403Forbidden,
         ResourceNotFound => StatusCodes.Status404NotFound,
         TripFull or TargetTripFull or SlotConflict or InvalidStateTransition => StatusCodes.Status409Conflict,
-        BookingWindowClosed or CancellationWindowClosed or OfferExpired => StatusCodes.Status422UnprocessableEntity,
+        BookingWindowClosed or CancellationWindowClosed => StatusCodes.Status422UnprocessableEntity,
         _ => StatusCodes.Status500InternalServerError,
     };
 
@@ -40,8 +39,7 @@ public static class ErrorCodes
         SlotConflict => "Bạn đã có vé khác trong cùng khung giờ và chiều đi.",
         InvalidStateTransition => "Trạng thái hiện tại không cho phép thao tác này.",
         BookingWindowClosed => "Chuyến đã đóng đăng ký.",
-        CancellationWindowClosed => "Đã quá hạn hủy vé (trước giờ chạy 30 phút).",
-        OfferExpired => "Lượt giữ chỗ đã hết hạn xác nhận.",
+        CancellationWindowClosed => "Đã chốt danh sách, không thể hủy vé (trước giờ chạy 12 giờ).",
         _ => "Đã có lỗi xảy ra, vui lòng thử lại sau.",
     };
 }
