@@ -83,6 +83,18 @@
 │   │   │   └── providers.tsx
 │   │   ├── features/
 │   │   ├── shared/
+│   │   │   ├── components/
+│   │   │   │   └── ui/
+│   │   │   │       ├── badge.tsx
+│   │   │   │       ├── button.tsx
+│   │   │   │       ├── card.tsx
+│   │   │   │       ├── dialog.tsx
+│   │   │   │       ├── input.tsx
+│   │   │   │       ├── label.tsx
+│   │   │   │       ├── select.tsx
+│   │   │   │       └── table.tsx
+│   │   │   └── lib/
+│   │   │       └── utils.ts
 │   │   ├── index.css
 │   │   └── main.tsx
 │   ├── .env.example
@@ -90,6 +102,7 @@
 │   ├── .oxlintrc.json
 │   ├── .prettierignore
 │   ├── .prettierrc.json
+│   ├── components.json
 │   ├── index.html
 │   ├── package.json
 │   ├── tsconfig.app.json

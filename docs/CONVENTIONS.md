@@ -75,7 +75,9 @@ frontend/src/
 │       ├── schemas.ts                     zod schema cho form (khi có form)
 │       └── store.ts                       state toàn cục (khi thật sự cần, vd auth)
 ├── shared/                            ← DÙNG CHUNG (≥ 2 tính năng)
-│   ├── components/                    Button, Modal …
+│   ├── components/
+│   │   └── ui/                        shadcn/ui: Button, Input, Card, Table, Dialog … (sinh bằng CLI)
+│   ├── lib/utils.ts                   cn() — gộp class Tailwind
 │   ├── layouts/                       StudentLayout, AdminLayout, CoordinatorLayout
 │   ├── guards/                        ProtectedRoute (kiểm tra role), GuestRoute
 │   ├── pages/                         NotFoundPage
@@ -137,7 +139,12 @@ frontend/src/
 - TypeScript `strict`. Không dùng `any` (trừ khi có comment giải thích).
 - Đặt tên: component/page `PascalCase.tsx`; hook `useXxx.ts`; service `xxx.service.ts`; thư mục tính năng `kebab-case`.
 - Không viết tay kiểu dữ liệu API (lấy từ `src/api/schema.d.ts`, chạy `npm run gen:api` khi backend đổi), không dùng `fetch`/axios riêng.
-- Thêm thư viện (router, zustand, zod, react-hook-form, UI kit…) **trong issue cần tới nó**, không cài trước.
+- **Giao diện: Tailwind CSS v4 + shadcn/ui** (preset Nova, icon `lucide-react`). Import bằng alias `@/` (= `src/`):
+  - Dùng component có sẵn trong `src/shared/components/ui/` (`import { Button } from '@/shared/components/ui/button'`). Thiếu component ⇒ `npx shadcn@latest add <tên>` (tự vào đúng thư mục theo `components.json`), commit cùng PR.
+  - Style bằng class Tailwind; gộp class có điều kiện bằng `cn()` từ `@/shared/lib/utils`. Không viết file `.css` riêng, không `style={{…}}` (trừ giá trị tính động).
+  - Màu, bo góc, font lấy từ biến theme trong `src/index.css` (`bg-primary`, `text-muted-foreground`…), không ghi mã màu cứng.
+  - File trong `ui/` là code sinh ra: chỉ sửa khi cần đổi giao diện chung cho cả app; biến thể riêng của một tính năng ⇒ bọc lại trong `features/<x>/components/`.
+- Thêm thư viện khác (router, zustand, zod, react-hook-form…) **trong issue cần tới nó**, không cài trước.
 - Hiển thị lỗi theo `error.code` (map sang câu tiếng Việt), không hiển thị `error.message` thô.
 - Text giao diện: **tiếng Việt**.
 
