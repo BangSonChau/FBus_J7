@@ -27,8 +27,13 @@ Cấu hình riêng từng máy nằm trong các file `.env` (không commit). M�
 | File mẫu | Copy thành | Dùng cho |
 | :--- | :--- | :--- |
 | [`.env.example`](.env.example) | `.env` | Postgres chạy bằng Docker (tên DB, user, mật khẩu, cổng) |
-| [`backend/FBus.Api/.env.example`](backend/FBus.Api/.env.example) | `backend/FBus.Api/.env` | Chuỗi kết nối DB của backend |
-| [`frontend/.env.example`](frontend/.env.example) | `frontend/.env` | URL API, Google Client ID |
+| [`backend/FBus.Api/.env.example`](backend/FBus.Api/.env.example) | `backend/FBus.Api/.env` | Chuỗi kết nối DB, `Google:ClientId`, `Seed:AdminEmails` / `Seed:CoordinatorEmails` |
+| [`frontend/.env.example`](frontend/.env.example) | `frontend/.env` | URL API, `VITE_GOOGLE_CLIENT_ID` |
+
+- **Cấu hình Google Login local (issue #5, #17):**
+  - Trưởng nhóm tạo **OAuth 2.0 Client ID** (loại *Web application*, Authorized JavaScript origin `http://localhost:5173`, không dùng Client Secret) trên Google Cloud Console và gửi Client ID trong chat nhóm.
+  - Dán cùng Client ID đó vào `Google:ClientId=...` trong `backend/FBus.Api/.env` và `VITE_GOOGLE_CLIENT_ID=...` trong `frontend/.env`.
+  - Môi trường `Development` có sẵn khóa `Jwt:SigningKey` mẫu trong `appsettings.Development.json` và hỗ trợ `POST /api/v1/auth/dev-login` (tắt hoàn toàn ngoài Development). Production bắt buộc đặt `Jwt:SigningKey` tối thiểu 32 ký tự.
 
 - **Cách A — Docker (khuyên dùng, không cần `.env`):** `docker compose up -d` ⇒ Postgres 18 ở cổng 5432, user/mật khẩu `fbus`.
   Máy đã cài sẵn PostgreSQL (cổng 5432 bị chiếm) ⇒ trong `.env` đặt `DB_PORT=5433`, trong `backend/FBus.Api/.env` đặt `Port=5433`.
