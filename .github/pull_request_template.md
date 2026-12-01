@@ -1,4 +1,4 @@
-Closes #
+Closes #  <!-- PR xong trọn issue ⇒ "Closes #số" (merge là issue tự đóng). Làm một phần / chỉ tài liệu ⇒ đổi thành "Related #số". -->
 
 **Business rules:** BR-
 
