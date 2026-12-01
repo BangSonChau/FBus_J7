@@ -55,11 +55,12 @@ Three roles: `STUDENT` (search/book/waitlist/switch/cancel), `COORDINATOR` (rost
 | File | Contents | IDs used |
 |---|---|---|
 | `01-TOPIC.md` | Problem, goals, scope, end-to-end flow | — |
-| `02-BUSINESS-RULES.md` | All rules, grouped | `BR-01`…`BR-24` |
-| `03-USER-STORIES-AND-USE-CASES.md` | Stories + detailed use cases | `US-01`…`US-13`, `UC-01`…`UC-04` |
+| `02-BUSINESS-RULES.md` | All rules, grouped | `BR-01`…`BR-27` |
+| `03-USER-STORIES-AND-USE-CASES.md` | Stories + RBAC matrix + detailed use cases | `US-01`…`US-15`, `UC-01`…`UC-05` |
 | `04-DATA-DICTIONARY.md` | Tables (`users`, `stops`, `trips`, `bookings`, `no_show_violations`, `notifications`) and state machines (`TripStatus`, `BookingStatus`, `NotificationType`) | — |
 | `05-API-SPEC.md` | REST contract, base `/api/v1`, standard `{success,data,message}` / `{success:false,error:{code,message,details}}` envelope, business error-code table | error codes |
 | `06-PLAN.md` | 3-phase delivery plan, traceability matrix (feature → US → BR → endpoint), background jobs, system-wide DoD | — |
+| `08-MAIN-FEATURES.md` | Main features catalog grouped by actor (`STUDENT`, `COORDINATOR`, `ADMIN`, `SYSTEM`), mapped to US/BR/API/Phase | `F-01`…`F-20` |
 | `07-TECH-STACK.md`, `CONVENTIONS.md`, `WORKFLOW.md`, `TEAM.md` | How the team builds it (see above) | — |
 
 When implementing or changing behavior, trace it through the matrix in `06-PLAN.md` §2 and keep code, error codes, and BR references consistent with the docs. If a change contradicts a spec, update the spec in the same change or flag it.

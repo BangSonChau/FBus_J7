@@ -23,11 +23,12 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 | Tên cột | Kiểu dữ liệu | Bắt buộc | Ràng buộc / Mặc định | Mô tả |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `UUID` | Có | `PK` | Mã định danh duy nhất của người dùng. |
+| `google_subject` | `STRING(100)` | Không | `UNIQUE` (`NULL` cho tài khoản seed chưa từng đăng nhập Google) | Định danh ổn định từ Google (`sub` trong Google ID Token) phục vụ liên kết đăng nhập (`BR-25`, `BR-26`). |
 | `student_code` | `STRING(20)` | Không | `UNIQUE` (null nếu là Coordinator/Admin) | Mã số sinh viên (vd: `SE181234`). |
 | `full_name` | `STRING(100)` | Có | — | Họ và tên hiển thị trên danh sách điểm danh. |
-| `email` | `STRING(150)` | Có | `UNIQUE` | Email đăng nhập (vd email `@fpt.edu.vn`). |
+| `email` | `STRING(150)` | Có | `UNIQUE` | Email đăng nhập Google (Gmail bất kỳ, vd `@fpt.edu.vn` hoặc `@gmail.com`). |
 | `phone` | `STRING(20)` | Không | — | Số điện thoại liên hệ khi cần thiết. |
-| `role` | `ENUM` | Có | `STUDENT` \| `COORDINATOR` \| `ADMIN` | Vai trò phân quyền. |
+| `role` | `ENUM` | Có | `STUDENT` \| `COORDINATOR` \| `ADMIN` | Vai trò phân quyền RBAC (`STUDENT` mặc định khi tự đăng nhập Google lần đầu; `COORDINATOR`/`ADMIN` cấp qua seed/config — `BR-26`, `BR-27`). |
 | `booking_banned_until` | `DATETIME` | Không | `NULL` | Mốc hết hạn tạm khóa quyền đặt chỗ do vi phạm `NO_SHOW`. |
 | `created_at` | `DATETIME` | Có | Default `now()` | Thời điểm tạo tài khoản. |
 
@@ -162,3 +163,10 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 - `WAITLIST_OFFER_EXPIRED` — Offer 5 phút đã hết hạn hoặc hàng chờ đóng sát giờ.
 - `NO_SHOW_WARNING` — Cảnh báo vắng mặt (lần 1, lần 2).
 - `BOOKING_RESTRICTED` — Thông báo tạm khóa quyền đặt chỗ (khi đạt 3 lần `NO_SHOW`).
+
+### 3.4. `UserRole`
+| Giá trị | Đối tượng | Cách cấp quyền (`BR-26`) | Phạm vi quyền chính (`BR-27`) |
+| :--- | :--- | :--- | :--- |
+| `STUDENT` | Sinh viên | Tự động tạo khi đăng nhập Google lần đầu bằng email mới (hoặc seed mẫu). | Tra cứu trạm/chuyến, đặt chỗ/vào hàng chờ, quản lý vé cá nhân, xem thông báo cá nhân. |
+| `COORDINATOR` | Điều phối viên trực bến | Chỉ cấp qua seed / cấu hình hệ thống (không tự nâng quyền). | Tra cứu trạm/chuyến, xem roster tách biệt, bắt đầu đón, điểm danh, hoàn tất chuyến, xem thông báo cá nhân. |
+| `ADMIN` | Quản trị viên / Điều hành | Chỉ cấp qua seed / cấu hình hệ thống (không tự nâng quyền). | Tra cứu trạm/chuyến, quản lý trạm, mở/đổi giờ/hủy chuyến, xem vi phạm & gỡ khóa `NO_SHOW`, xem thông báo cá nhân. |
