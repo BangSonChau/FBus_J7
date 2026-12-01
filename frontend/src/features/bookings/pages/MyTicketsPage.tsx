@@ -1,7 +1,8 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, Loader2, Ticket } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import { getErrorMessage } from '@/shared/errorMessages'
+import { ApiError, getErrorMessage } from '@/shared/errorMessages'
+import { PlaceholderPage } from '@/shared/pages/PlaceholderPage'
 import { cn } from '@/shared/lib/utils'
 import { BookingCard } from '../components/BookingCard'
 import { useMyBookings } from '../hooks/useMyBookings'
@@ -23,6 +24,16 @@ export function MyTicketsPage() {
   const statusGroup: StatusGroup =
     searchParams.get('statusGroup') === 'HISTORY' ? 'HISTORY' : 'ACTIVE'
   const { data, error, isPending } = useMyBookings(statusGroup)
+
+  // shortcut: 404 = backend chưa có GET /bookings/my (#10) ⇒ hiện màn hình chờ; tự hết khi #10 merge.
+  if (error instanceof ApiError && error.status === 404)
+    return (
+      <PlaceholderPage
+        title="Vé của tôi"
+        description="Màn hình theo dõi trạng thái vé đã đặt và thứ tự hàng chờ sẽ hiển thị khi API vé của tôi (issue #10) hoàn tất."
+        badgeText="Phase 1 · Issue #13"
+      />
+    )
 
   return (
     <section className="mx-auto w-full max-w-2xl space-y-4">
