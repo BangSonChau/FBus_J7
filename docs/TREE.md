@@ -80,8 +80,23 @@
 │   │   │   └── schema.d.ts
 │   │   ├── app/
 │   │   │   ├── App.tsx
-│   │   │   └── providers.tsx
+│   │   │   ├── providers.tsx
+│   │   │   └── router.tsx
 │   │   ├── features/
+│   │   │   └── auth/
+│   │   │       ├── components/
+│   │   │       │   ├── DevLoginPanel.tsx
+│   │   │       │   └── GoogleLoginButton.tsx
+│   │   │       ├── hooks/
+│   │   │       │   ├── useAuth.ts
+│   │   │       │   ├── useDevLogin.ts
+│   │   │       │   └── useGoogleLogin.ts
+│   │   │       ├── pages/
+│   │   │       │   └── LoginPage.tsx
+│   │   │       ├── services/
+│   │   │       │   └── auth.service.ts
+│   │   │       ├── store.ts
+│   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
 │   │   │   │   └── ui/
@@ -93,8 +108,21 @@
 │   │   │   │       ├── label.tsx
 │   │   │   │       ├── select.tsx
 │   │   │   │       └── table.tsx
-│   │   │   └── lib/
-│   │   │       └── utils.ts
+│   │   │   ├── guards/
+│   │   │   │   ├── GuestRoute.tsx
+│   │   │   │   └── ProtectedRoute.tsx
+│   │   │   ├── layouts/
+│   │   │   │   ├── AdminLayout.tsx
+│   │   │   │   ├── AppShell.tsx
+│   │   │   │   ├── CoordinatorLayout.tsx
+│   │   │   │   └── StudentLayout.tsx
+│   │   │   ├── lib/
+│   │   │   │   └── utils.ts
+│   │   │   ├── pages/
+│   │   │   │   ├── ForbiddenPage.tsx
+│   │   │   │   ├── NotFoundPage.tsx
+│   │   │   │   └── PlaceholderPage.tsx
+│   │   │   └── errorMessages.ts
 │   │   ├── index.css
 │   │   └── main.tsx
 │   ├── .env.example
