@@ -7,15 +7,19 @@
 ## 1. Lộ trình triển khai theo giai đoạn (Phased Delivery)
 
 ### Phase 1: Nền tảng & Luồng đặt chỗ cốt lõi (MVP Core)
-**Mục tiêu:** Đảm bảo sinh viên tra được chuyến, đặt được vé an toàn khi đồng thời đặt ghế cuối, và Admin tạo/mở được chuyến.
-1. **Master Data & Trip Management (`ADMIN`):**
+**Mục tiêu:** Đảm bảo người dùng đăng nhập và được phân quyền đúng vai trò, sinh viên tra được chuyến, đặt được vé an toàn khi đồng thời đặt ghế cuối, và Admin tạo/mở được chuyến.
+1. **Xác thực & Phân quyền RBAC (`ALL ACTORS`):**
+   - Đăng nhập Google (`POST /auth/google`), tự tạo tài khoản `STUDENT` cho email mới, giữ nguyên vai trò `COORDINATOR`/`ADMIN` đã seed và liên kết `google_subject` (`BR-25`, `BR-26`).
+   - Phát hành JWT chứa `sub` + `role`, bảo vệ toàn bộ endpoint theo đúng ma trận phân quyền RBAC (`BR-27`); bật `POST /auth/dev-login` chỉ trong `Development`.
+2. **Master Data & Trip Management (`ADMIN`):**
    - Seed dữ liệu các điểm tập kết cố định (`FPTU_HCM`, `VINHOMES`, `KTX_DHQG`, `DH_GTVT`) và tài khoản mẫu `STUDENT` / `COORDINATOR` / `ADMIN`.
    - API quản lý trạm (`POST/PATCH /admin/stops`), mở chuyến (`POST /admin/trips`) & tra cứu chuyến (`GET /stops`, `GET /trips`).
-2. **Core Booking & Concurrency:**
+3. **Core Booking & Concurrency:**
    - Ràng buộc 1 vé active trên cùng `(serviceDate, slotKey, direction)` (`BR-09`).
    - API đặt chỗ (`POST /trips/{tripId}/bookings`) với transaction / locking xử lý đồng thời ghế cuối (`BR-07`).
    - API xem vé cá nhân (`GET /bookings/my`).
-3. **Kiểm thử bắt buộc Phase 1:**
+4. **Kiểm thử bắt buộc Phase 1:**
+   - Test xác thực & RBAC: thiếu/sai/hết hạn token hoặc Google ID Token sai → `401 UNAUTHORIZED`; gọi API sai vai trò → `403 FORBIDDEN_ROLE`; email mới không tự nâng quyền lên `ADMIN`/`COORDINATOR`.
    - Test đồng thời 2–10 request đặt ghế cuối cùng → đúng **1** `CONFIRMED`, các request còn lại vào `WAITLISTED` hoặc `409 TRIP_FULL`.
    - Test đặt 2 chuyến khác nhau nhưng cùng khung slot + chiều → chặn với `409 SLOT_CONFLICT`.
 
@@ -58,6 +62,7 @@
 
 | Tính năng | User Story | Business Rules | API Endpoints chính |
 | :--- | :--- | :--- | :--- |
+| Đăng nhập Google & Phân quyền RBAC | `US-14`, `US-15` | `BR-25` – `BR-27` | `POST /auth/google`, `POST /auth/dev-login` *(Dev)* |
 | Tra cứu điểm đón & chuyến | `US-01` | `BR-01` – `BR-03` | `GET /stops`, `GET /trips` |
 | Đặt chỗ & Concurrency ghế cuối | `US-02`, `US-03` | `BR-05` – `BR-09` | `POST /trips/{tripId}/bookings`, `GET /bookings/my` |
 | Hủy vé trước 30 phút | `US-05` | `BR-12` | `POST /bookings/{bookingId}/cancel` |
@@ -81,6 +86,7 @@
 ---
 
 ## 4. Tiêu chí nghiệm thu toàn bộ hệ thống (Definition of Done cho Spec)
+- Mọi endpoint nghiệp vụ được bảo vệ đúng vai trò RBAC (`401 UNAUTHORIZED` / `403 FORBIDDEN_ROLE`) và quyền sở hữu tài nguyên cá nhân; luồng đăng nhập Google không cho phép tự nâng quyền (`BR-25` – `BR-27`).
 - Không tồn tại trạng thái bất biến bị phá vỡ: `available_seats >= 0`, `boarded_count <= confirmed_count <= capacity`.
 - Hai request đồng thời vào ghế cuối luôn cho kết quả xác định (1 thắng, các request sau vào hàng chờ hoặc `409 TRIP_FULL`).
 - Một sinh viên không bao giờ giữ quá 1 vé active trên cùng `(service_date, slot_key, direction)`.
