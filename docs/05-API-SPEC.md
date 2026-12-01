@@ -44,10 +44,9 @@
 | `409` | `TRIP_FULL` | Hết ghế trống khi `joinWaitlistIfFull = false` (`BR-07`). |
 | `409` | `TARGET_TRIP_FULL` | Chuyến đích đã hết chỗ khi thực hiện Đổi chuyến (`BR-10`). |
 | `409` | `SLOT_CONFLICT` | Đã có 1 vé active ở cùng `(serviceDate, slotKey, direction)` (`BR-09`). |
-| `409` | `INVALID_STATE_TRANSITION` | Trạng thái chuyến hoặc vé không hợp lệ cho thao tác (`BR-15`, `BR-18`, `BR-19`). |
-| `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN` hoặc đã quá mốc `T - 30 phút` (`BR-06`). |
-| `422` | `CANCELLATION_WINDOW_CLOSED` | Đã vào trong khoảng 30 phút trước giờ chạy, khóa hủy vé (`BR-12`). |
-| `422` | `OFFER_EXPIRED` | Quá hạn 5 phút xác nhận Offer (`BR-15`, `BR-16`). |
+| `409` | `INVALID_STATE_TRANSITION` | Trạng thái chuyến hoặc vé không hợp lệ cho thao tác (`BR-18`, `BR-19`). |
+| `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN`, đã quá mốc chốt danh sách `T - 12 giờ`, hoặc ngày chạy vượt quá giới hạn đặt trước `30 ngày` (1 tháng) (`BR-06`). |
+| `422` | `CANCELLATION_WINDOW_CLOSED` | Đã vào trong khoảng `12 giờ` trước giờ chạy (chuyến đã chốt danh sách, nút hủy bị vô hiệu hóa — `BR-12`). |
 | `500` | `INTERNAL_ERROR` | Lỗi hệ thống ngoài dự kiến; không trả chi tiết kỹ thuật cho client. |
 
 ### 1.3. Ma trận phân quyền theo Endpoint (RBAC)
@@ -57,7 +56,7 @@
 | `POST /auth/dev-login` | ✅ *(Dev)* | — | — | — | Chỉ bật ở `Development`, tắt hoàn toàn ngoài `Development` (`BR-25`). |
 | `GET /stops`, `GET /trips` | ❌ | ✅ | ✅ | ✅ | Yêu cầu Bearer JWT hợp lệ. |
 | `POST /trips/{tripId}/bookings`, `GET /bookings/my` | ❌ | ✅ | ❌ | ❌ | Đặt chỗ kiểm tra không bị ban `NO_SHOW` (`BR-05`, `BR-22`). |
-| `POST /bookings/{bookingId}/cancel`, `/offer-response`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`, `BR-27`). |
+| `POST /bookings/{bookingId}/cancel`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) và trước mốc chốt `T - 12 giờ` (`BR-12`, `BR-27`). |
 | `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
 | `POST/PATCH /admin/stops`, `POST/PATCH /admin/trips`, `POST /admin/trips/{tripId}/cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và lịch chuyến (`BR-04`, `BR-18`). |
 | `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` xem vi phạm và gỡ khóa (`BR-22`). |
@@ -179,7 +178,8 @@
   "joinWaitlistIfFull": true
 }
 ```
-- **Xử lý đồng thời (`BR-07`):**
+- **Xử lý đồng thời & điều kiện thời gian (`BR-06`, `BR-07`):**
+  - Kiểm tra chuyến đang `OPEN`, `now < T - 12 giờ` và `serviceDate <= today + 30 ngày` (vượt ngoài cửa sổ trả `422 BOOKING_WINDOW_CLOSED`).
   - Thực hiện trong DB transaction (row-level lock hoặc atomic `UPDATE trips SET available_seats = available_seats - 1 WHERE id = :tripId AND available_seats > 0 AND status = 'OPEN'`).
   - Nếu có 2 request đồng thời cho ghế cuối (`availableSeats = 1`): chỉ 1 request cập nhật được `availableSeats` về `0` và nhận `CONFIRMED`. Request còn lại thấy `availableSeats == 0`: nếu `joinWaitlistIfFull = true` thì tạo `WAITLISTED` với `queueSeq`; nếu `false` thì trả `409 TRIP_FULL`.
 - **Response `201 Created` (Trường hợp còn ghế):**
@@ -191,7 +191,6 @@
     "tripId": "uuid-trip-1",
     "status": "CONFIRMED",
     "waitlistPosition": null,
-    "offerExpiresAt": null,
     "createdAt": "2026-11-30T20:00:00+07:00"
   }
 }
@@ -205,7 +204,6 @@
     "tripId": "uuid-trip-1",
     "status": "WAITLISTED",
     "waitlistPosition": 1,
-    "offerExpiresAt": null,
     "createdAt": "2026-11-30T20:00:00+07:00"
   }
 }
@@ -215,12 +213,12 @@
 - **Endpoint:** `GET /bookings/my`
 - **Role:** `STUDENT`
 - **Query Params:** `statusGroup` (optional: `ACTIVE` | `HISTORY`)
-- **Response `200 OK`:** Trả về danh sách vé kèm thông tin chuyến, `status` (`CONFIRMED`, `WAITLISTED`, `OFFERED`, ...), `waitlistPosition` (tính động cho `WAITLISTED`), `offerExpiresAt` (nếu `OFFERED`), và cờ `canCancel` (`now < T - 30m`).
+- **Response `200 OK`:** Trả về danh sách vé kèm thông tin chuyến, `status` (`CONFIRMED`, `WAITLISTED`, `BOARDED`, `NO_SHOW`, `CANCELLED`, `EXPIRED`), `waitlistPosition` (tính động cho `WAITLISTED`), và cờ `canCancel` (`now < T - 12 giờ` — FE dựa vào cờ này để bật/tắt `disabled` nút Hủy).
 
-### 4.3. Hủy vé đã đăng ký (Trước hạn 30 phút)
+### 4.3. Hủy vé đã đăng ký (Trước mốc chốt danh sách 12 giờ)
 - **Endpoint:** `POST /bookings/{bookingId}/cancel`
 - **Role:** `STUDENT` (chủ sở hữu vé)
-- **Logic:** Kiểm tra `now < T - 30 phút` (`BR-12`). Nếu vé đang `CONFIRMED`, tìm người `WAITLISTED` có `queueSeq` nhỏ nhất và đẩy sang `OFFERED` (5 phút) kèm tạo Notification (`BR-14`); nếu không có ai chờ thì tăng `availableSeats`.
+- **Logic:** Kiểm tra `now < T - 12 giờ` (`BR-12`); nếu `now >= T - 12 giờ` trả `422 CANCELLATION_WINDOW_CLOSED`. Nếu vé đang `CONFIRMED`, tìm người `WAITLISTED` có `queueSeq` nhỏ nhất và không đang bị khóa đặt chỗ → tự động đẩy thẳng lên `CONFIRMED` trong cùng transaction kèm gửi Notification `WAITLIST_PROMOTED` (nhắc chủ động hủy trước `T - 12 giờ` nếu không còn nhu cầu đi để đẩy người sau lên — `BR-14`, `BR-16`); nếu không còn ai chờ hợp lệ thì tăng `availableSeats`.
 - **Response `200 OK`:**
 ```json
 {
@@ -228,27 +226,12 @@
   "data": {
     "bookingId": "uuid-booking-1",
     "status": "CANCELLED",
-    "cancelledAt": "2026-12-01T06:00:00+07:00"
+    "cancelledAt": "2026-11-30T18:00:00+07:00"
   }
 }
 ```
 
-### 4.4. Chấp nhận / Từ chối Offer hàng chờ (Trong 5 phút)
-- **Endpoint:** `POST /bookings/{bookingId}/offer-response`
-- **Role:** `STUDENT` (chủ sở hữu vé)
-- **Request Body:**
-```json
-{
-  "action": "ACCEPT"
-}
-```
-  *(Giá trị `action`: `"ACCEPT"` | `"DECLINE"`)*
-- **Logic:**
-  - Nếu `ACCEPT`: kiểm tra `status == OFFERED`, `now <= offerExpiresAt`, và không bị ban → chuyển `CONFIRMED`.
-  - Nếu `DECLINE`: chuyển `DECLINED`; nếu `now < T - 15 phút` và còn người chờ kế tiếp → đẩy Offer 5 phút cho người tiếp theo (`BR-16`).
-- **Response `200 OK`:** Trả về trạng thái vé mới (`CONFIRMED` hoặc `DECLINED`).
-
-### 4.5. Đổi chuyến cùng khung slot
+### 4.4. Đổi chuyến cùng khung slot
 - **Endpoint:** `POST /bookings/{bookingId}/switch-trip`
 - **Role:** `STUDENT` (chủ sở hữu vé)
 - **Request Body:**
@@ -257,10 +240,10 @@
   "targetTripId": "uuid-trip-2"
 }
 ```
-- **Logic (`BR-10`, `BR-11`):**
-  - Kiểm tra cùng `(serviceDate, slotKey, direction)`, cả chuyến cũ và chuyến mới đang `OPEN` và `now < T - 30 phút`.
+- **Logic (`BR-06`, `BR-10`, `BR-11`):**
+  - Kiểm tra cùng `(serviceDate, slotKey, direction)`, cả chuyến cũ và chuyến mới đang `OPEN`, `now < T - 12 giờ` và nằm trong phạm vi đặt trước tối đa `30 ngày` (1 tháng).
   - Kiểm tra chuyến đích phải có `availableSeats > 0` (nếu hết chỗ → trả `409 TARGET_TRIP_FULL`, không cho đổi sang waitlist).
-  - Thực hiện trong 1 transaction: trừ ghế chuyến mới + tạo vé mới `CONFIRMED`, chuyển vé cũ sang `CANCELLED` và giải phóng/đẩy waitlist cho chuyến cũ.
+  - Thực hiện trong 1 transaction: trừ ghế chuyến mới + tạo vé mới `CONFIRMED`, chuyển vé cũ sang `CANCELLED` và tự động đẩy người đứng đầu hàng chờ chuyến cũ lên `CONFIRMED` kèm gửi `WAITLIST_PROMOTED` (hoặc cộng lại `availableSeats` nếu không còn ai chờ).
 - **Response `200 OK`:**
 ```json
 {
@@ -296,7 +279,6 @@
       "status": "BOARDING",
       "capacity": 45,
       "confirmedCount": 42,
-      "offeredCount": 0,
       "boardedCount": 30,
       "noShowCount": 2,
       "waitlistCount": 5
@@ -416,13 +398,13 @@
     "items": [
       {
         "id": "uuid-noti-1",
-        "type": "WAITLIST_OFFER_RECEIVED",
-        "title": "Bạn có chỗ trống từ hàng chờ",
-        "message": "Chuyến FB-20261201-M1-01 vừa có ghế trống. Vui lòng xác nhận trong vòng 5 phút.",
+        "type": "WAITLIST_PROMOTED",
+        "title": "Bạn đã được đẩy lên có chỗ chính thức",
+        "message": "Chuyến FB-20261201-M1-01 vừa có ghế trống và bạn đã được tự động chuyển sang ĐÃ CÓ CHỖ. Nếu không còn nhu cầu đi, vui lòng bấm Hủy trước mốc chốt danh sách (12 giờ trước giờ chạy) để nhường chỗ cho người đứng sau.",
         "relatedTripId": "uuid-trip-1",
         "relatedBookingId": "uuid-booking-2",
         "isRead": false,
-        "createdAt": "2026-12-01T06:00:00+07:00"
+        "createdAt": "2026-11-30T18:00:00+07:00"
       }
     ]
   }
