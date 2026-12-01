@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -25,15 +26,24 @@ public sealed class AuthWebApplicationFactory(
     {
         builder.UseEnvironment(environmentName);
 
-        // UseSetting nạp trước khi Program.cs chạy WebApplication.CreateBuilder (cả DB lẫn Jwt:SigningKey).
-        builder.UseSetting("ConnectionStrings:Default", connectionString);
-        builder.UseSetting("Google:ClientId", "test-google-client-id.apps.googleusercontent.com");
-        builder.UseSetting("Jwt:SigningKey", TestSigningKey);
-        builder.UseSetting("Jwt:Issuer", "FBus.Api");
-        builder.UseSetting("Jwt:Audience", "FBus.Web");
-        builder.UseSetting("Jwt:ExpirationMinutes", "60");
-        builder.UseSetting("Seed:AdminEmails", "");
-        builder.UseSetting("Seed:CoordinatorEmails", "");
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = connectionString,
+            ["Google:ClientId"] = "test-google-client-id.apps.googleusercontent.com",
+            ["Jwt:SigningKey"] = TestSigningKey,
+            ["Jwt:Issuer"] = "FBus.Api",
+            ["Jwt:Audience"] = "FBus.Web",
+            ["Jwt:ExpirationMinutes"] = "60",
+            ["Seed:AdminEmails"] = "",
+            ["Seed:CoordinatorEmails"] = "",
+        };
+
+        // UseSetting: có sẵn cho phần Program.cs đọc ngay khi khởi tạo (Jwt:SigningKey).
+        foreach (var (key, value) in settings)
+            builder.UseSetting(key, value);
+
+        // Nạp lại SAU backend/FBus.Api/.env của máy dev ⇒ test không ghi vào DB dev thật.
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
 
         builder.ConfigureTestServices(services =>
         {

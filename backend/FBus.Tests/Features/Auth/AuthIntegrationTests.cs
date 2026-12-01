@@ -58,6 +58,45 @@ public sealed class AuthIntegrationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task GoogleLogin_UnverifiedEmail_Returns401AndCreatesNoUser()
+    {
+        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
+        var email = $"unverified.{Guid.NewGuid():N}@gmail.com";
+        factory.GoogleValidator.Register(
+            "unverified-token",
+            new GoogleTokenPayload($"google-sub-{Guid.NewGuid():N}", email, "Chưa Xác Minh", false));
+
+        using var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest("unverified-token"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var envelope = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(JsonOptions);
+        Assert.Equal(ErrorCodes.Unauthorized, envelope?.Error.Code);
+
+        await using var db = _postgres.CreateDbContext();
+        Assert.False(await db.Users.AnyAsync(u => u.Email == email));
+    }
+
+    [Fact]
+    public async Task GoogleLogin_ConcurrentFirstLogins_AllSucceedWithOneUser()
+    {
+        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
+        var email = $"double.click.{Guid.NewGuid():N}@gmail.com";
+        factory.GoogleValidator.Register(
+            "double-click-token",
+            new GoogleTokenPayload($"google-sub-{Guid.NewGuid():N}", email, "Bấm Đúp", true));
+        factory.GoogleValidator.HoldUntilConcurrentCalls(20);
+
+        using var client = factory.CreateClient();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest("double-click-token"))));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        await using var db = _postgres.CreateDbContext();
+        Assert.Equal(1, await db.Users.CountAsync(u => u.Email == email));
+    }
+
+    [Fact]
     public async Task GoogleLogin_SeededAdminAndCoordinator_KeepsSeededRoleAndLinksGoogleSubject()
     {
         var adminEmail = $"seeded.admin.{Guid.NewGuid():N}@gmail.com";

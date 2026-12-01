@@ -7,16 +7,32 @@ namespace FBus.Tests.Features.Auth;
 public sealed class FakeGoogleTokenValidator : IGoogleTokenValidator
 {
     private readonly Dictionary<string, GoogleTokenPayload> _tokens = new(StringComparer.Ordinal);
+    private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _waitFor;
+    private int _arrived;
 
     public void Register(string idToken, GoogleTokenPayload payload) => _tokens[idToken] = payload;
 
-    public Task<GoogleTokenPayload> ValidateAsync(string idToken, CancellationToken ct = default)
+    /// <summary>Giữ các lời gọi lại tới khi đủ <paramref name="count"/> request ⇒ chúng chạy tiếp cùng lúc (test tranh chấp).</summary>
+    public void HoldUntilConcurrentCalls(int count) => _waitFor = count;
+
+    public async Task<GoogleTokenPayload> ValidateAsync(string idToken, CancellationToken ct = default)
     {
         if (!_tokens.TryGetValue(idToken, out var payload))
         {
             throw new AppException(ErrorCodes.Unauthorized);
         }
 
-        return Task.FromResult(payload);
+        if (_waitFor > 0)
+        {
+            if (Interlocked.Increment(ref _arrived) >= _waitFor)
+            {
+                _gate.TrySetResult();
+            }
+
+            await _gate.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        }
+
+        return payload;
     }
 }
