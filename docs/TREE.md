@@ -66,6 +66,7 @@
 │   ├── 05-API-SPEC.md
 │   ├── 06-PLAN.md
 │   ├── 07-TECH-STACK.md
+│   ├── 08-MAIN-FEATURES.md
 │   ├── CONVENTIONS.md
 │   ├── TEAM.md
 │   ├── TREE.md

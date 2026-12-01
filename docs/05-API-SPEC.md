@@ -4,7 +4,10 @@
 
 - **Base URL:** `/api/v1`
 - **Content-Type:** `application/json; charset=utf-8`
-- **Xác thực & Phân quyền:** Mọi endpoint đều yêu cầu thông tin người dùng đã xác thực (ví dụ `Authorization: Bearer <token>`), từ đó backend xác định `currentUser.id` và `currentUser.role` (`STUDENT` | `COORDINATOR` | `ADMIN`).
+- **Xác thực & Phân quyền (RBAC):**
+  - Ngoại trừ các endpoint công khai (`POST /auth/google`, `POST /auth/dev-login` ở môi trường `Development`, và `/health`), mọi endpoint khác đều bắt buộc mang header `Authorization: Bearer <accessToken>` (`BR-25`).
+  - JWT do backend phát hành chứa `sub` = `currentUser.id` và `role` = `currentUser.role` (`STUDENT` | `COORDINATOR` | `ADMIN`).
+  - Mọi endpoint nghiệp vụ kiểm soát chặt theo vai trò được phép (`BR-27`); sai vai trò trả `403 FORBIDDEN_ROLE`, thiếu/sai/hết hạn token trả `401 UNAUTHORIZED`.
 - **Định dạng thời gian:** ISO-8601 UTC hoặc có offset múi giờ (vd: `2026-12-01T07:00:00+07:00`).
 
 ### 1.1. Cấu trúc Response chuẩn
@@ -34,8 +37,8 @@
 | HTTP | `error.code` | Ý nghĩa & BR liên quan |
 | :---: | :--- | :--- |
 | `400` | `VALIDATION_ERROR` | Dữ liệu đầu vào sai định dạng hoặc thiếu trường bắt buộc (`BR-04`). |
-| `401` | `UNAUTHORIZED` | Chưa đăng nhập hoặc token không hợp lệ. |
-| `403` | `FORBIDDEN_ROLE` | Sai vai trò (ví dụ `STUDENT` hoặc `COORDINATOR` gọi API dành riêng cho `ADMIN`). |
+| `401` | `UNAUTHORIZED` | Chưa đăng nhập, token không hợp lệ/hết hạn hoặc Google ID Token không hợp lệ (`BR-25`). |
+| `403` | `FORBIDDEN_ROLE` | Sai vai trò hoặc không có quyền thao tác tài nguyên (vd `STUDENT`/`COORDINATOR` gọi API dành riêng cho `ADMIN` — `BR-18`, `BR-22`, `BR-27`). |
 | `403` | `BOOKING_BANNED` | Sinh viên đang bị khóa đặt chỗ do vi phạm `NO_SHOW` (`BR-05`, `BR-22`). |
 | `404` | `RESOURCE_NOT_FOUND` | Không tìm thấy chuyến, vé, trạm hoặc thông báo. |
 | `409` | `TRIP_FULL` | Hết ghế trống khi `joinWaitlistIfFull = false` (`BR-07`). |
@@ -47,11 +50,73 @@
 | `422` | `OFFER_EXPIRED` | Quá hạn 5 phút xác nhận Offer (`BR-15`, `BR-16`). |
 | `500` | `INTERNAL_ERROR` | Lỗi hệ thống ngoài dự kiến; không trả chi tiết kỹ thuật cho client. |
 
+### 1.3. Ma trận phân quyền theo Endpoint (RBAC)
+| Nhóm API / Endpoint | Public | `STUDENT` | `COORDINATOR` | `ADMIN` | Ràng buộc bổ sung |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `POST /auth/google` | ✅ | ✅ | ✅ | ✅ | Email mới tự tạo `STUDENT`; không tự nâng quyền (`BR-26`). |
+| `POST /auth/dev-login` | ✅ *(Dev)* | — | — | — | Chỉ bật ở `Development`, tắt hoàn toàn ngoài `Development` (`BR-25`). |
+| `GET /stops`, `GET /trips` | ❌ | ✅ | ✅ | ✅ | Yêu cầu Bearer JWT hợp lệ. |
+| `POST /trips/{tripId}/bookings`, `GET /bookings/my` | ❌ | ✅ | ❌ | ❌ | Đặt chỗ kiểm tra không bị ban `NO_SHOW` (`BR-05`, `BR-22`). |
+| `POST /bookings/{bookingId}/cancel`, `/offer-response`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`, `BR-27`). |
+| `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
+| `POST/PATCH /admin/stops`, `POST/PATCH /admin/trips`, `POST /admin/trips/{tripId}/cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và lịch chuyến (`BR-04`, `BR-18`). |
+| `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` xem vi phạm và gỡ khóa (`BR-22`). |
+| `GET /notifications/my`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | ❌ | ✅ | ✅ | ✅ | Chỉ áp dụng trên thông báo của chính người dùng (`BR-24`, `BR-27`). |
+
 ---
 
-## 2. Nhóm API Danh mục & Tra cứu Chuyến (Chung / Sinh viên)
+## 2. Nhóm API Xác thực (`Auth`)
 
-### 2.1. Lấy danh sách điểm tập kết (`Stops`)
+### 2.1. Đăng nhập bằng tài khoản Google
+- **Endpoint:** `POST /auth/google`
+- **Role:** Public *(không yêu cầu Bearer token)*
+- **Request Body:**
+```json
+{
+  "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6..."
+}
+```
+- **Logic (`BR-25`, `BR-26`):**
+  - Backend xác thực Google ID Token (chữ ký, hạn sử dụng, `aud` khớp Google OAuth Client ID trong cấu hình server).
+  - Nếu `idToken` không hợp lệ/hết hạn/sai `aud` → trả `401 UNAUTHORIZED`.
+  - Tìm người dùng theo `google_subject` hoặc `email`:
+    - Nếu chưa tồn tại: tự tạo tài khoản mới với `role = STUDENT` (tên, email, `google_subject` từ Google).
+    - Nếu đã tồn tại (bao gồm tài khoản `COORDINATOR`/`ADMIN` đã seed sẵn): giữ nguyên `role`, đồng thời cập nhật `google_subject` nếu đang `NULL`.
+  - Phát hành JWT chứa `sub` (`user.id`) và `role` (`user.role`).
+- **Response `200 OK`:**
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expiresAt": "2026-12-01T15:00:00+07:00",
+    "user": {
+      "id": "uuid-user-1",
+      "fullName": "Nguyễn Văn A",
+      "email": "student@gmail.com",
+      "role": "STUDENT"
+    }
+  }
+}
+```
+
+### 2.2. Đăng nhập nhanh cho kiểm thử (`Development` only)
+- **Endpoint:** `POST /auth/dev-login`
+- **Role:** Public — **chỉ bật trong môi trường `Development`**, tắt hoàn toàn ở mọi môi trường khác (`BR-25`).
+- **Request Body:**
+```json
+{
+  "email": "admin@fbus.local"
+}
+```
+- **Logic:** Tìm tài khoản đã có trong `users` theo `email` để phát JWT phục vụ kiểm thử nhanh cả 3 vai trò (`STUDENT`, `COORDINATOR`, `ADMIN`) mà không cần gọi Google. Nếu không tìm thấy email → trả `404 RESOURCE_NOT_FOUND`.
+- **Response `200 OK`:** Cùng cấu trúc `data` như `POST /auth/google` (`accessToken`, `expiresAt`, `user`).
+
+---
+
+## 3. Nhóm API Danh mục & Tra cứu Chuyến (Chung / Sinh viên)
+
+### 3.1. Lấy danh sách điểm tập kết (`Stops`)
 - **Endpoint:** `GET /stops`
 - **Role:** `STUDENT`, `COORDINATOR`, `ADMIN`
 - **Response `200 OK`:**
@@ -67,7 +132,7 @@
 }
 ```
 
-### 2.2. Tra cứu chuyến theo ngày, chiều & điểm đón
+### 3.2. Tra cứu chuyến theo ngày, chiều & điểm đón
 - **Endpoint:** `GET /trips`
 - **Role:** `STUDENT`, `COORDINATOR`, `ADMIN`
 - **Query Params:**
@@ -103,9 +168,9 @@
 
 ---
 
-## 3. Nhóm API Đặt chỗ, Hàng chờ & Đổi chuyến (`STUDENT`)
+## 4. Nhóm API Đặt chỗ, Hàng chờ & Đổi chuyến (`STUDENT`)
 
-### 3.1. Đăng ký chỗ trên chuyến (Hỗ trợ concurrency ghế cuối)
+### 4.1. Đăng ký chỗ trên chuyến (Hỗ trợ concurrency ghế cuối)
 - **Endpoint:** `POST /trips/{tripId}/bookings`
 - **Role:** `STUDENT`
 - **Request Body:**
@@ -146,13 +211,13 @@
 }
 ```
 
-### 3.2. Xem danh sách vé của tôi (Màn hình vé)
+### 4.2. Xem danh sách vé của tôi (Màn hình vé)
 - **Endpoint:** `GET /bookings/my`
 - **Role:** `STUDENT`
 - **Query Params:** `statusGroup` (optional: `ACTIVE` | `HISTORY`)
 - **Response `200 OK`:** Trả về danh sách vé kèm thông tin chuyến, `status` (`CONFIRMED`, `WAITLISTED`, `OFFERED`, ...), `waitlistPosition` (tính động cho `WAITLISTED`), `offerExpiresAt` (nếu `OFFERED`), và cờ `canCancel` (`now < T - 30m`).
 
-### 3.3. Hủy vé đã đăng ký (Trước hạn 30 phút)
+### 4.3. Hủy vé đã đăng ký (Trước hạn 30 phút)
 - **Endpoint:** `POST /bookings/{bookingId}/cancel`
 - **Role:** `STUDENT` (chủ sở hữu vé)
 - **Logic:** Kiểm tra `now < T - 30 phút` (`BR-12`). Nếu vé đang `CONFIRMED`, tìm người `WAITLISTED` có `queueSeq` nhỏ nhất và đẩy sang `OFFERED` (5 phút) kèm tạo Notification (`BR-14`); nếu không có ai chờ thì tăng `availableSeats`.
@@ -168,7 +233,7 @@
 }
 ```
 
-### 3.4. Chấp nhận / Từ chối Offer hàng chờ (Trong 5 phút)
+### 4.4. Chấp nhận / Từ chối Offer hàng chờ (Trong 5 phút)
 - **Endpoint:** `POST /bookings/{bookingId}/offer-response`
 - **Role:** `STUDENT` (chủ sở hữu vé)
 - **Request Body:**
@@ -183,7 +248,7 @@
   - Nếu `DECLINE`: chuyển `DECLINED`; nếu `now < T - 15 phút` và còn người chờ kế tiếp → đẩy Offer 5 phút cho người tiếp theo (`BR-16`).
 - **Response `200 OK`:** Trả về trạng thái vé mới (`CONFIRMED` hoặc `DECLINED`).
 
-### 3.5. Đổi chuyến cùng khung slot
+### 4.5. Đổi chuyến cùng khung slot
 - **Endpoint:** `POST /bookings/{bookingId}/switch-trip`
 - **Role:** `STUDENT` (chủ sở hữu vé)
 - **Request Body:**
@@ -213,11 +278,11 @@
 
 ---
 
-## 4. Nhóm API Điều phối viên trực bến (`COORDINATOR`)
+## 5. Nhóm API Điều phối viên trực bến (`COORDINATOR`)
 
 > Điều phối viên chỉ thực hiện tác nghiệp tại điểm đón: xem danh sách, bắt đầu đón khách, điểm danh, đối chiếu sức chứa và hoàn tất chuyến.
 
-### 4.1. Xem riêng Danh sách có chỗ & Danh sách chờ
+### 5.1. Xem riêng Danh sách có chỗ & Danh sách chờ
 - **Endpoint:** `GET /coordinator/trips/{tripId}/roster`
 - **Role:** `COORDINATOR`
 - **Response `200 OK`:**
@@ -261,7 +326,7 @@
 }
 ```
 
-### 4.2. Bắt đầu đón khách & Điểm danh từng sinh viên
+### 5.2. Bắt đầu đón khách & Điểm danh từng sinh viên
 - **Bắt đầu đón khách:** `POST /coordinator/trips/{tripId}/start-boarding` → chuyển chuyến sang `BOARDING`.
 - **Đánh dấu sinh viên lên xe / vắng:** `PATCH /coordinator/trips/{tripId}/bookings/{bookingId}/attendance`
 - **Role:** `COORDINATOR`
@@ -274,7 +339,7 @@
   *(Giá trị hợp lệ: `"BOARDED"` | `"NO_SHOW"` | `"CONFIRMED"` để hoàn tác nếu tick nhầm trước khi Complete)*
 - **Response `200 OK`:** Trả về thông tin vé đã cập nhật cùng bộ đếm đối chiếu mới nhất (`boardedCount`, `confirmedCount`, `capacity`).
 
-### 4.3. Hoàn tất chuyến & Chốt No-Show
+### 5.3. Hoàn tất chuyến & Chốt No-Show
 - **Endpoint:** `POST /coordinator/trips/{tripId}/complete`
 - **Role:** `COORDINATOR`
 - **Logic (`BR-20`, `BR-21`):**
@@ -285,13 +350,13 @@
 
 ---
 
-## 5. Nhóm API Quản trị viên / Điều hành (`ADMIN`)
+## 6. Nhóm API Quản trị viên / Điều hành (`ADMIN`)
 
-### 5.1. Tạo & Cập nhật điểm tập kết (`Stops`)
+### 6.1. Tạo & Cập nhật điểm tập kết (`Stops`)
 - **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`) → `201 Created`
 - **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK`
 
-### 5.2. Mở đăng ký chuyến mới
+### 6.2. Mở đăng ký chuyến mới
 - **Endpoint:** `POST /admin/trips`
 - **Role:** `ADMIN`
 - **Request Body:**
@@ -309,7 +374,7 @@
 ```
 - **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`).
 
-### 5.3. Cập nhật giờ chạy hoặc Hủy chuyến
+### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
 - **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`
 ```json
 {
@@ -325,7 +390,7 @@
 ```
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
-### 5.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
+### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
 - **Xem vi phạm của sinh viên:** `GET /admin/students/{studentId}/violations` → `200 OK` (trả về danh sách `NoShowViolation` và `bookingBannedUntil`).
 - **Gỡ khóa đặt chỗ:** `POST /admin/students/{studentId}/unban`
 ```json
@@ -337,9 +402,9 @@
 
 ---
 
-## 6. Nhóm API Thông báo In-app (`STUDENT`, `COORDINATOR`, `ADMIN`)
+## 7. Nhóm API Thông báo In-app (`STUDENT`, `COORDINATOR`, `ADMIN`)
 
-### 6.1. Lấy danh sách thông báo của tôi
+### 7.1. Lấy danh sách thông báo của tôi
 - **Endpoint:** `GET /notifications/my?unreadOnly=false`
 - **Role:** `STUDENT`, `COORDINATOR`, `ADMIN`
 - **Response `200 OK`:**
@@ -364,6 +429,6 @@
 }
 ```
 
-### 6.2. Đánh dấu đã đọc
+### 7.2. Đánh dấu đã đọc
 - **Đánh dấu 1 thông báo:** `PATCH /notifications/{notificationId}/read` → `200 OK` (`isRead: true`)
 - **Đánh dấu tất cả đã đọc:** `POST /notifications/read-all` → `200 OK` (`unreadCount: 0`)

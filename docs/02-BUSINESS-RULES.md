@@ -123,3 +123,23 @@
   5. `NO_SHOW_WARNING` / `BOOKING_RESTRICTED`: Cảnh báo vắng mặt hoặc thông báo tạm khóa đặt chỗ.
 - **BR-24 (Quản lý trạng thái đã đọc):**
   Mỗi thông báo thuộc về duy nhất 1 người nhận (`userId`), có trạng thái `isRead` (`false` mặc định) và cho phép đánh dấu đã đọc từng thông báo hoặc tất cả thông báo.
+
+---
+
+## Nhóm 7: Xác thực & Phân quyền theo vai trò (`BR-25` – `BR-27`)
+
+- **BR-25 (Xác thực bằng tài khoản Google & phát hành JWT):**
+  - Người dùng đăng nhập bằng tài khoản Google (Gmail bất kỳ) thông qua Google ID Token (`POST /api/v1/auth/google`). Backend xác thực chữ ký và `aud` (khớp Google OAuth Client ID trong cấu hình server) rồi phát hành JWT của hệ thống chứa định danh người dùng (`sub = userId`) và vai trò (`role`).
+  - Ngoại trừ các endpoint đăng nhập (`POST /api/v1/auth/google`, `POST /api/v1/auth/dev-login`) và kiểm tra trạng thái hệ thống (`/health`), mọi endpoint khác đều bắt buộc gửi kèm `Authorization: Bearer <accessToken>`. Thiếu token, token sai chữ ký, hết hạn hoặc Google ID Token không hợp lệ đều bị từ chối với `401 UNAUTHORIZED`.
+  - Môi trường `Development` được phép bật endpoint `POST /api/v1/auth/dev-login` (nhận `email`) để kiểm thử thủ công các vai trò mà không cần gọi Google; endpoint này **bắt buộc tắt hoàn toàn** ngoài môi trường `Development`.
+- **BR-26 (Cấp vai trò mặc định & chống tự nâng quyền):**
+  - Khi người dùng đăng nhập Google bằng một `email` chưa tồn tại trong bảng `users`, hệ thống tự động tạo tài khoản mới với vai trò mặc định **`STUDENT`** (tên hiển thị, email và `google_subject` lấy từ Google ID Token).
+  - Các vai trò đặc quyền (**`COORDINATOR`**, **`ADMIN`**) chỉ được cấp thông qua dữ liệu khởi tạo (seed) hoặc cấu hình của quản trị hệ thống — luồng đăng nhập Google không bao giờ tự nâng quyền.
+  - Nếu `email` đã được seed sẵn với vai trò `COORDINATOR` hoặc `ADMIN` (và `google_subject` đang `NULL`), lần đăng nhập Google đầu tiên sẽ liên kết `google_subject` vào bản ghi đó và giữ nguyên vai trò đã cấp.
+- **BR-27 (Kiểm soát truy cập theo vai trò — RBAC & quyền sở hữu tài nguyên):**
+  - Mọi endpoint nghiệp vụ phải khai báo rõ tập vai trò được phép truy cập (`STUDENT`, `COORDINATOR`, `ADMIN`). Tài khoản đã xác thực nhưng không thuộc vai trò cho phép bị từ chối với `403 FORBIDDEN_ROLE`.
+  - Quyền hạn giữa 3 vai trò được tách bạch rõ:
+    - **`STUDENT`**: tra cứu trạm/chuyến; đặt chỗ/vào hàng chờ; xem vé cá nhân; hủy vé, phản hồi Offer, đổi chuyến trên vé của chính mình; xem và đánh dấu đã đọc thông báo của chính mình.
+    - **`COORDINATOR`**: tra cứu trạm/chuyến; xem danh sách có chỗ/hàng chờ (`roster`), bắt đầu đón khách (`BOARDING`), điểm danh (`BOARDED`/`NO_SHOW`), hoàn tất chuyến (`COMPLETED`); xem và đánh dấu đã đọc thông báo của chính mình. Không có quyền đặt vé, không được mở/sửa/hủy chuyến hay gỡ khóa vi phạm.
+    - **`ADMIN`**: tra cứu trạm/chuyến; quản lý điểm tập kết (`Stop`); mở/đổi giờ/hủy chuyến; xem nhật ký vi phạm `NO_SHOW` và gỡ khóa đặt chỗ cho sinh viên; xem và đánh dấu đã đọc thông báo của chính mình. Không thực hiện điểm danh thay `COORDINATOR` và không đặt vé như `STUDENT`.
+  - **Quyền sở hữu tài nguyên cá nhân (Ownership):** Các thao tác trên vé (`cancel`, `offer-response`, `switch-trip`) chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) mới được phép thực hiện; các thao tác trên thông báo (`read`) chỉ chủ sở hữu thông báo (`notification.user_id == currentUser.id`) mới được phép thực hiện.

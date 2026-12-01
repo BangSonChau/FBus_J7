@@ -1,4 +1,4 @@
-﻿# FBus_J7 — Hệ thống đăng ký chỗ F-BUS
+# FBus_J7 — Hệ thống đăng ký chỗ F-BUS
 
 Đặt chỗ xe bus tuyến cố định cho sinh viên Đại học FPT TP.HCM: tra chuyến, đặt chỗ / hàng chờ, đổi chuyến, hủy vé, điểm danh tại trạm.
 
@@ -14,7 +14,7 @@
 | 4 | [`docs/07-TECH-STACK.md`](docs/07-TECH-STACK.md) | Công nghệ + cách làm **bắt buộc** cho phần khó (ghế cuối, đổi chuyến, thời gian) |
 | 5 | Issue của bạn trên [bảng](https://github.com/users/BangSonChau/projects/6) | **Tiêu chí nghiệm thu** và **Phụ thuộc** (issue phụ thuộc chưa xong ⇒ chưa làm phần đó) |
 
-Nghiệp vụ chi tiết khi cần: [`01-TOPIC`](docs/01-TOPIC.md) · [`02-BUSINESS-RULES`](docs/02-BUSINESS-RULES.md) · [`03-USER-STORIES`](docs/03-USER-STORIES-AND-USE-CASES.md) · [`04-DATA-DICTIONARY`](docs/04-DATA-DICTIONARY.md) · [`05-API-SPEC`](docs/05-API-SPEC.md) · [`TEAM`](docs/TEAM.md)
+Nghiệp vụ chi tiết khi cần: [`01-TOPIC`](docs/01-TOPIC.md) · [`02-BUSINESS-RULES`](docs/02-BUSINESS-RULES.md) · [`03-USER-STORIES`](docs/03-USER-STORIES-AND-USE-CASES.md) · [`04-DATA-DICTIONARY`](docs/04-DATA-DICTIONARY.md) · [`05-API-SPEC`](docs/05-API-SPEC.md) · [`08-MAIN-FEATURES`](docs/08-MAIN-FEATURES.md) · [`TEAM`](docs/TEAM.md)
 
 ## Chạy trên máy
 

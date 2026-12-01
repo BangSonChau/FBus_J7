@@ -36,6 +36,31 @@
 
 ---
 
+### 4. Nhóm Xác thực & Phân quyền theo vai trò (Chung mọi Actor)
+
+| ID | User Story | Acceptance Criteria (Tiêu chí nghiệm thu) | BR liên quan |
+| :--- | :--- | :--- | :--- |
+| **US-14** | **Là Người dùng (`STUDENT` / `COORDINATOR` / `ADMIN`)**, tôi muốn đăng nhập bằng tài khoản Google và nhận phiên làm việc theo đúng vai trò của mình để truy cập đúng nhóm chức năng được cấp phép. | - Đăng nhập qua `POST /api/v1/auth/google` với Google ID Token; nhận JWT (`accessToken`, `expiresAt`) và thông tin người dùng (`id`, `fullName`, `email`, `role`).<br>- Email chưa tồn tại trong hệ thống tự động tạo tài khoản `STUDENT`.<br>- Tài khoản `COORDINATOR`/`ADMIN` đã seed sẵn giữ nguyên vai trò và liên kết `google_subject` khi đăng nhập Google (không cho tự nâng quyền).<br>- Frontend tự gắn `Authorization: Bearer`, điều hướng đúng màn hình theo `role` và hỗ trợ đăng xuất.<br>- Môi trường Development hỗ trợ `dev-login` (tắt hoàn toàn ở Production). | `BR-25`, `BR-26` |
+| **US-15** | **Là Hệ thống / Quản trị viên**, tôi muốn kiểm soát chặt chẽ quyền truy cập theo từng vai trò (RBAC) và quyền sở hữu tài nguyên để mỗi actor chỉ thao tác đúng chức năng được phép. | - Thiếu token, token sai hoặc hết hạn trả `401 UNAUTHORIZED` (FE xóa token và chuyển về trang đăng nhập).<br>- Gọi API không thuộc vai trò được cấp phép trả `403 FORBIDDEN_ROLE`.<br>- Thao tác trên vé hoặc thông báo không thuộc về chính mình bị từ chối.<br>- Quyền hạn của 3 vai trò tuân thủ đúng **Ma trận phân quyền RBAC** bên dưới. | `BR-05`, `BR-18`, `BR-22`, `BR-25`, `BR-27` |
+
+### 5. Ma trận phân quyền theo Actor (RBAC Matrix)
+
+| Nhóm chức năng / Thao tác | `STUDENT` | `COORDINATOR` | `ADMIN` | Ghi chú |
+| :--- | :---: | :---: | :---: | :--- |
+| Đăng nhập Google (`POST /auth/google`) & Đăng xuất | ✅ | ✅ | ✅ | Public endpoint; email mới mặc định `STUDENT` (`BR-26`). |
+| Xem danh sách trạm (`GET /stops`) & Tra cứu chuyến (`GET /trips`) | ✅ | ✅ | ✅ | `myBooking` chỉ có ý nghĩa với `STUDENT`. |
+| Đặt chỗ / Vào hàng chờ (`POST /trips/{id}/bookings`) | ✅ | ❌ | ❌ | Chặn nếu đang bị khóa `NO_SHOW` (`BR-05`, `BR-22`). |
+| Xem vé của tôi (`GET /bookings/my`) | ✅ | ❌ | ❌ | Chỉ trả vé của chính sinh viên đang đăng nhập. |
+| Hủy vé / Phản hồi Offer / Đổi chuyến (`POST /bookings/{id}/...`) | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`). |
+| Xem danh sách có chỗ & danh sách chờ (`GET /coordinator/trips/{id}/roster`) | ❌ | ✅ | ❌ | Tách biệt 2 danh sách phục vụ đón khách (`BR-18`). |
+| Bắt đầu đón khách, điểm danh, hoàn tất chuyến (`/coordinator/trips/{id}/...`) | ❌ | ✅ | ❌ | `start-boarding`, `attendance`, `complete` (`BR-19`, `BR-20`). |
+| Quản lý điểm tập kết (`POST/PATCH /admin/stops`) | ❌ | ❌ | ✅ | Tạo, sửa tên/địa chỉ, bật/tắt `isActive` (`BR-04`). |
+| Mở chuyến, đổi giờ chạy, hủy chuyến (`/admin/trips...`) | ❌ | ❌ | ✅ | Tự động gửi thông báo khi đổi giờ hoặc hủy (`BR-18`). |
+| Xem lịch sử vi phạm `NO_SHOW` & Gỡ khóa (`/admin/students/{id}/...`) | ❌ | ❌ | ✅ | Chỉ `ADMIN` được gỡ `bookingBannedUntil` (`BR-22`). |
+| Xem & đánh dấu đã đọc thông báo cá nhân (`/notifications/...`) | ✅ | ✅ | ✅ | Chỉ áp dụng cho thông báo của chính người dùng đó (`BR-24`, `BR-27`). |
+
+---
+
 ## Phần B: Use Cases trọng tâm
 
 ### UC-01: Đăng ký chỗ & Xử lý đồng thời ghế cuối (`US-02`)
@@ -117,3 +142,33 @@
      - Với mỗi vé `NO_SHOW`: tạo bản ghi `NoShowViolation`, đếm số lỗi trong `30 ngày` gần nhất:
        - `< 3` lần: gửi `NO_SHOW_WARNING`.
        - `>= 3` lần: đặt `bookingBannedUntil = now + 7 ngày` và gửi `BOOKING_RESTRICTED`.
+
+---
+
+### UC-05: Đăng nhập Google & Kiểm soát truy cập theo vai trò (RBAC) (`US-14`, `US-15`)
+- **Actor:** Người dùng (`STUDENT`, `COORDINATOR`, `ADMIN`), Google Identity Services
+- **Tiền điều kiện:**
+  - Google OAuth Client ID đã được cấu hình đồng bộ giữa Frontend và Backend.
+  - Tài khoản `COORDINATOR` và `ADMIN` (nếu có) đã được khởi tạo trước qua seed/config.
+- **Luồng chính (Đăng nhập Google & cấp JWT):**
+  1. Người dùng bấm **Đăng nhập bằng Google** trên giao diện và xác thực với Google Identity Services.
+  2. Frontend nhận `idToken` từ Google và gửi tới `POST /api/v1/auth/google`.
+  3. Backend xác thực chữ ký, hạn dùng và `aud` (khớp Google Client ID trong cấu hình) của `idToken`, trích xuất `sub` (`google_subject`), `email`, `name`.
+  4. Backend tìm tài khoản theo `google_subject` hoặc `email` trong bảng `users`:
+     - Nếu chưa tồn tại: tự tạo mới tài khoản với vai trò **`STUDENT`**, lưu `google_subject`, `email`, `full_name`.
+     - Nếu đã tồn tại (kể cả tài khoản `COORDINATOR` / `ADMIN` đã seed): giữ nguyên `role` hiện có; nếu `google_subject` đang `NULL` thì cập nhật để liên kết tài khoản.
+  5. Backend ký và trả về JWT (`accessToken`, `expiresAt`) chứa `sub = user.id` và `role = user.role`, kèm thông tin `user`.
+  6. Frontend lưu `accessToken`, gắn vào mọi request tiếp theo và điều hướng theo vai trò:
+     - `STUDENT` → Tra cứu chuyến / Vé của tôi.
+     - `COORDINATOR` → Màn hình chuyến đón & Điểm danh.
+     - `ADMIN` → Quản lý trạm / Mở & điều hành chuyến.
+- **Luồng rẽ nhánh — Kiểm soát truy cập (RBAC) trên mỗi API request:**
+  1. Client gửi request kèm header `Authorization: Bearer <accessToken>`.
+  2. Backend xác thực chữ ký và thời hạn JWT, trích xuất `currentUser.id` và `currentUser.role`.
+  3. Backend kiểm tra `currentUser.role` có thuộc danh sách vai trò cho phép của endpoint hay không.
+  4. Với endpoint tác động lên tài nguyên cá nhân (vé, thông báo), Backend đối chiếu tiếp quyền sở hữu (`student_id` / `user_id == currentUser.id`).
+- **Luồng rẽ nhánh — Đăng nhập nhanh khi kiểm thử (`Development`):**
+  - Chỉ trong môi trường `Development`, người phát triển có thể gọi `POST /api/v1/auth/dev-login` với `{ "email": "..." }` của tài khoản mẫu để nhận JWT theo đúng vai trò tương ứng. Endpoint này bị vô hiệu hóa hoàn toàn ngoài `Development`.
+- **Ngoại lệ:**
+  - `401 UNAUTHORIZED`: Google ID Token không hợp lệ/hết hạn/sai `aud`; hoặc request thiếu/sai/hết hạn JWT.
+  - `403 FORBIDDEN_ROLE`: Đã đăng nhập nhưng vai trò không được phép gọi endpoint (vd `STUDENT` gọi `/admin/trips` hoặc `COORDINATOR` gọi đặt chỗ).

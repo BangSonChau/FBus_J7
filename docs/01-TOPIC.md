@@ -33,6 +33,7 @@
 ## 5. Phạm vi dự án (Scope)
 
 ### 5.1. Trong phạm vi (In-Scope)
+- Xác thực người dùng bằng tài khoản Google (JWT) và phân quyền theo vai trò (RBAC) tách bạch cho `STUDENT`, `COORDINATOR`, `ADMIN` (email mới tự tạo `STUDENT`; vai trò đặc quyền cấp qua seed/config).
 - Quản lý danh mục điểm tập kết cố định (`Stop`) và các khung slot giờ chạy (`Slot`) cho `ADMIN`.
 - Mở chuyến, cập nhật giờ chạy, hủy chuyến cho `ADMIN`.
 - Tra cứu chuyến theo ngày, chiều di chuyển (`TO_CAMPUS` / `FROM_CAMPUS`) và điểm đón.
