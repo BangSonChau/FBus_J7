@@ -113,6 +113,9 @@
 │   ├── TREE.md
 │   └── WORKFLOW.md
 ├── frontend/
+│   ├── e2e/
+│   │   ├── auth.spec.ts
+│   │   └── fixtures.ts
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
@@ -175,7 +178,9 @@
 │   ├── components.json
 │   ├── index.html
 │   ├── package.json
+│   ├── playwright.config.ts
 │   ├── tsconfig.app.json
+│   ├── tsconfig.e2e.json
 │   ├── tsconfig.json
 │   ├── tsconfig.node.json
 │   └── vite.config.ts

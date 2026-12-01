@@ -11,7 +11,7 @@
 | Database | **PostgreSQL 18** | Local chạy bằng `docker compose up -d` |
 | Background jobs | `BackgroundService` (có sẵn trong .NET) | Không thêm Hangfire/Quartz |
 | Test backend | xUnit + **Testcontainers** (Postgres thật) | Bắt buộc cho test concurrency/time-window |
-| Frontend | React + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui | Web responsive (dùng được trên điện thoại); component dùng chung ở `src/shared/components/ui` |
+| Frontend | React + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui | Web responsive (dùng được trên điện thoại); component dùng chung ở `src/shared/components/ui`; E2E: Playwright (`frontend/e2e/`) |
 | Gọi API (FE) | TanStack Query + API client sinh từ OpenAPI | Không viết tay kiểu dữ liệu API |
 | Lint / format | `dotnet format` + `.editorconfig`; oxlint (mặc định của template Vite) + Prettier | CI chặn nếu sai |
 | CI / Merge | GitHub Actions + GitHub auto-merge | CI xanh là tự merge — xem `CONVENTIONS.md` §5 |
