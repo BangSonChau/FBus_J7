@@ -1,13 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle, Bus, Loader2 } from 'lucide-react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/components/ui/card'
+import { AlertCircle, Loader2 } from 'lucide-react'
+import { FBusLogo } from '@/shared/components/FBusLogo'
 import { getErrorMessage } from '@/shared/errorMessages'
 import { DevLoginPanel } from '../components/DevLoginPanel'
 import { GoogleLoginButton } from '../components/GoogleLoginButton'
@@ -58,67 +52,53 @@ export function LoginPage() {
         : null
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-muted/30 px-4 py-8">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <Bus className="size-6" />
+    <main className="flex min-h-svh flex-col items-center justify-center bg-muted/25 px-5 py-10">
+      <div className="w-full max-w-sm space-y-6">
+        <div className="flex flex-col items-center space-y-3 text-center">
+          <FBusLogo size="lg" />
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">F-BUS</h1>
+            <p className="text-sm text-muted-foreground">
+              Đăng nhập bằng tài khoản Google để tiếp tục
+            </p>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">F-BUS</h1>
-          <p className="text-sm text-muted-foreground">
-            Hệ thống đăng ký chỗ xe bus Đại học FPT TP.HCM
+        </div>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        <div className="space-y-4 rounded-2xl border border-border/80 bg-card p-6 shadow-xs">
+          <GoogleLoginButton
+            disabled={isPending}
+            onCredential={handleGoogleCredential}
+            onError={() => setGoogleClientError(true)}
+          />
+
+          {googleLogin.isPending && (
+            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" />
+              Đang xác thực tài khoản Google...
+            </p>
+          )}
+
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
+            Tài khoản mới đăng nhập lần đầu sẽ tự động là <strong>Sinh viên</strong>.
           </p>
         </div>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>Đăng nhập hệ thống</CardTitle>
-            <CardDescription>
-              Sử dụng tài khoản Google để tra cứu chuyến và đặt chỗ xe bus.
-            </CardDescription>
-          </CardHeader>
+        {import.meta.env.DEV && <DevLoginPanel isPending={isPending} onSubmit={handleDevSubmit} />}
 
-          <CardContent className="space-y-4">
-            {errorMessage && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <GoogleLoginButton
-                disabled={isPending}
-                onCredential={handleGoogleCredential}
-                onError={() => setGoogleClientError(true)}
-              />
-              {googleLogin.isPending && (
-                <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  Đang xác thực tài khoản Google...
-                </p>
-              )}
-            </div>
-
-            {import.meta.env.DEV && (
-              <>
-                <div className="relative py-1">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-border" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground">hoặc</span>
-                  </div>
-                </div>
-                <DevLoginPanel isPending={isPending} onSubmit={handleDevSubmit} />
-              </>
-            )}
-          </CardContent>
-        </Card>
+        <p className="text-center text-xs text-muted-foreground">
+          Xe bus tuyến cố định · Đại học FPT TP.HCM
+        </p>
       </div>
-    </div>
+    </main>
   )
 }

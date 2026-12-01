@@ -1,7 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
 import { authStore } from '@/features/auth/store'
-import type { AuthSession } from '@/features/auth/types'
 import { ApiError, extractApiError } from '@/shared/errorMessages'
 
 interface ApiEnvelope<T> {
@@ -9,56 +8,6 @@ interface ApiEnvelope<T> {
   data: T
   message?: string
 }
-
-interface ApiErrorEnvelope {
-  success: false
-  error: {
-    code: string
-    message: string
-    details?: Record<string, unknown>
-  }
-}
-
-/**
- * Fallback contract theo `docs/05-API-SPEC.md` §2 khi `src/api/schema.d.ts` chưa sinh từ BE (#5).
- * Khi chạy `npm run gen:api` sau khi #5 merge, `keyof paths` khác `never` và tự động dùng `paths`.
- */
-interface AuthFallbackPaths {
-  '/api/v1/auth/google': {
-    post: {
-      requestBody: {
-        content: {
-          'application/json': { idToken: string }
-        }
-      }
-      responses: {
-        200: { content: { 'application/json': ApiEnvelope<AuthSession> } }
-        400: { content: { 'application/json': ApiErrorEnvelope } }
-        401: { content: { 'application/json': ApiErrorEnvelope } }
-      }
-    }
-  }
-  '/api/v1/auth/dev-login': {
-    post: {
-      requestBody: {
-        content: {
-          'application/json': { email: string }
-        }
-      }
-      responses: {
-        200: { content: { 'application/json': ApiEnvelope<AuthSession> } }
-        400: { content: { 'application/json': ApiErrorEnvelope } }
-        404: { content: { 'application/json': ApiErrorEnvelope } }
-      }
-    }
-  }
-}
-
-/**
- * Khi `schema.d.ts` còn ở trạng thái placeholder (`Record<string, never>`), `string extends keyof paths` là `true`.
- * Sau khi chạy `npm run gen:api` từ Swagger (#5), `keyof paths` là tập đường dẫn cụ thể và tự chuyển sang `paths`.
- */
-type ApiPaths = string extends keyof paths ? AuthFallbackPaths : paths
 
 const PUBLIC_AUTH_PATHS = ['/api/v1/auth/google', '/api/v1/auth/dev-login']
 
@@ -93,10 +42,10 @@ const authMiddleware: Middleware = {
 }
 
 /**
- * Client gọi API duy nhất của frontend — kiểu dữ liệu lấy từ schema.d.ts (sinh bằng `npm run gen:api`).
+ * Client gọi API duy nhất của frontend — kiểu dữ liệu lấy trực tiếp từ `src/api/schema.d.ts` (sinh bằng `npm run gen:api`).
  * Dev: Vite proxy chuyển /api tới backend (vite.config.ts). Khác origin: đặt VITE_API_BASE_URL.
  */
-export const api = createClient<ApiPaths>({
+export const api = createClient<paths>({
   baseUrl: import.meta.env.VITE_API_BASE_URL ?? '',
 })
 
@@ -115,7 +64,12 @@ export function unwrapApiResponse<T>(result: {
   }
 
   const envelope = result.data as Partial<ApiEnvelope<T>> | undefined
-  if (!envelope || envelope.success === false || envelope.data === undefined) {
+  if (
+    !envelope ||
+    envelope.success === false ||
+    envelope.data === undefined ||
+    envelope.data === null
+  ) {
     throw new ApiError('INTERNAL_ERROR', result.response.status)
   }
 

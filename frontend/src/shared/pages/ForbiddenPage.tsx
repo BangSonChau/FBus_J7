@@ -4,13 +4,6 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/components/ui/card'
 import { getErrorMessage } from '@/shared/errorMessages'
 
 export function ForbiddenPage() {
@@ -18,22 +11,26 @@ export function ForbiddenPage() {
   const homePath = user ? ROLE_HOME_PATH[user.role] : '/login'
 
   return (
-    <div className="flex min-h-[70svh] items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-md text-center">
-        <CardHeader className="items-center space-y-2">
-          <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <ShieldAlert className="size-6" />
-          </div>
+    <div className="flex min-h-svh items-center justify-center bg-background px-5 py-12">
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center space-y-5 text-center">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+          <ShieldAlert className="size-6" />
+        </div>
+
+        <div className="space-y-2">
           <Badge variant="destructive">403 · FORBIDDEN_ROLE</Badge>
-          <CardTitle>Không có quyền truy cập</CardTitle>
-          <CardDescription>{getErrorMessage('FORBIDDEN_ROLE')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild className="w-full">
-            <Link to={homePath}>Quay về trang chính</Link>
-          </Button>
-        </CardContent>
-      </Card>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            Bạn không vào được mục này
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {getErrorMessage('FORBIDDEN_ROLE')}
+          </p>
+        </div>
+
+        <Button asChild size="lg" className="w-full max-w-56">
+          <Link to={homePath}>Quay về trang chính</Link>
+        </Button>
+      </div>
     </div>
   )
 }

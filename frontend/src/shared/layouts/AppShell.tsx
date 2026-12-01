@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bus, LogOut, Menu, X } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { ROLE_HOME_PATH, ROLE_LABELS } from '@/features/auth/types'
+import { FBusLogo } from '@/shared/components/FBusLogo'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -17,45 +18,53 @@ interface AppShellProps {
   navItems: NavItem[]
 }
 
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'U'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export function AppShell({ navItems }: AppShellProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const homePath = user ? ROLE_HOME_PATH[user.role] : '/login'
 
   function handleLogout() {
     logout()
-    setMobileMenuOpen(false)
     void navigate('/login', { replace: true })
   }
 
   return (
     <div className="flex min-h-svh flex-col bg-muted/20">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-6">
+      {/* Header tối giản cố định (Apple/Linear style) */}
+      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-5">
             <Link
               to={homePath}
-              className="flex items-center gap-2 font-semibold tracking-tight text-foreground"
+              className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-opacity hover:opacity-85"
             >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Bus className="size-4" />
-              </span>
-              <span>F-BUS</span>
+              <FBusLogo size="sm" />
+              <span className="text-[15px]">F-BUS</span>
             </Link>
 
-            <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 md:flex">
+            {/* Thanh điều hướng dạng segmented pill trên máy tính */}
+            <nav
+              aria-label="Điều hướng chính"
+              className="hidden items-center gap-1 rounded-xl bg-muted/70 p-1 md:flex"
+            >
               {navItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                      'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
                       isActive
-                        ? 'bg-secondary text-secondary-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
                     )
                   }
                 >
@@ -66,79 +75,78 @@ export function AppShell({ navItems }: AppShellProps) {
             </nav>
           </div>
 
-          <div className="hidden items-center gap-3 md:flex">
+          {/* Thông tin người dùng + nút đăng xuất (hiển thị gọn trên cả điện thoại và máy tính) */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {user && (
-              <div className="flex items-center gap-2">
-                <span className="max-w-44 truncate text-sm font-medium text-foreground">
-                  {user.fullName}
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+                  aria-hidden="true"
+                >
+                  {getInitials(user.fullName)}
                 </span>
-                <Badge variant="secondary">{ROLE_LABELS[user.role]}</Badge>
+                <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+                  <span className="max-w-28 truncate text-xs font-medium text-foreground sm:max-w-44 sm:text-sm">
+                    {user.fullName}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="hidden text-[11px] font-normal sm:inline-flex"
+                  >
+                    {ROLE_LABELS[user.role]}
+                  </Badge>
+                </div>
               </div>
             )}
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleLogout}
+              aria-label="Đăng xuất"
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
               <LogOut className="size-4" />
-              <span>Đăng xuất</span>
+              <span className="hidden sm:inline">Đăng xuất</span>
             </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-          >
-            {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </Button>
         </div>
-
-        {mobileMenuOpen && (
-          <div className="border-t border-border bg-background px-4 py-3 md:hidden">
-            <nav aria-label="Điều hướng di động" className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-secondary text-secondary-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )
-                  }
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </NavLink>
-              ))}
-            </nav>
-
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-              {user && (
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{user.fullName}</p>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    <Badge variant="secondary">{ROLE_LABELS[user.role]}</Badge>
-                    <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                  </div>
-                </div>
-              )}
-              <Button variant="outline" size="sm" onClick={handleLogout} className="shrink-0">
-                <LogOut className="size-4" />
-                <span>Đăng xuất</span>
-              </Button>
-            </div>
-          </div>
-        )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      {/* Vùng nội dung chính — chừa khoảng đáy cho thanh tab điện thoại */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 md:py-8">
         <Outlet />
       </main>
+
+      {/* Thanh điều hướng dưới cùng tiện bấm bằng ngón cái trên điện thoại */}
+      <nav
+        aria-label="Điều hướng di động"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur-md md:hidden"
+      >
+        <div
+          className={cn(
+            'mx-auto grid max-w-md px-2 py-1.5',
+            navItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
+          )}
+        >
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium transition-colors',
+                  isActive ? 'bg-muted/80 text-foreground' : 'text-muted-foreground',
+                )
+              }
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   )
 }

@@ -140,15 +140,16 @@
 │   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
-│   │   │   │   └── ui/
-│   │   │   │       ├── badge.tsx
-│   │   │   │       ├── button.tsx
-│   │   │   │       ├── card.tsx
-│   │   │   │       ├── dialog.tsx
-│   │   │   │       ├── input.tsx
-│   │   │   │       ├── label.tsx
-│   │   │   │       ├── select.tsx
-│   │   │   │       └── table.tsx
+│   │   │   │   ├── ui/
+│   │   │   │   │   ├── badge.tsx
+│   │   │   │   │   ├── button.tsx
+│   │   │   │   │   ├── card.tsx
+│   │   │   │   │   ├── dialog.tsx
+│   │   │   │   │   ├── input.tsx
+│   │   │   │   │   ├── label.tsx
+│   │   │   │   │   ├── select.tsx
+│   │   │   │   │   └── table.tsx
+│   │   │   │   └── FBusLogo.tsx
 │   │   │   ├── guards/
 │   │   │   │   ├── GuestRoute.tsx
 │   │   │   │   └── ProtectedRoute.tsx
