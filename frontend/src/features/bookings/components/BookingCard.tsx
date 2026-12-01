@@ -1,0 +1,84 @@
+import { ArrowRight, CalendarDays, Clock, Info } from 'lucide-react'
+import { Badge } from '@/shared/components/ui/badge'
+import { Card, CardContent } from '@/shared/components/ui/card'
+import { cn } from '@/shared/lib/utils'
+import type { BookingStatus, MyBooking } from '../types'
+
+const STATUS_BADGE: Record<BookingStatus, { label: string; className: string }> = {
+  CONFIRMED: { label: 'Đã có chỗ', className: 'bg-emerald-100 text-emerald-800' },
+  WAITLISTED: { label: 'Đang chờ', className: 'bg-amber-100 text-amber-800' },
+  BOARDED: { label: 'Đã lên xe', className: 'bg-sky-100 text-sky-800' },
+  NO_SHOW: { label: 'Vắng mặt', className: 'bg-destructive/10 text-destructive' },
+  CANCELLED: { label: 'Đã hủy', className: 'bg-muted text-muted-foreground' },
+  EXPIRED: { label: 'Hết hạn', className: 'bg-muted text-muted-foreground' },
+}
+
+const SLOT_LABELS: Record<string, string> = {
+  SLOT_1_MORNING: 'Ca 1 · Sáng',
+  SLOT_2_MORNING: 'Ca 2 · Sáng',
+  SLOT_3_AFTERNOON: 'Ca 3 · Chiều',
+  SLOT_4_EVENING: 'Ca 4 · Tối',
+}
+
+const TIME_ZONE = 'Asia/Ho_Chi_Minh'
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: TIME_ZONE,
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+const timeFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+export function BookingCard({ booking }: { booking: MyBooking }) {
+  const { trip, status } = booking
+  const departure = new Date(trip.departureTime)
+  const badge = STATUS_BADGE[status]
+  const isActive = status === 'CONFIRMED' || status === 'WAITLISTED'
+
+  return (
+    <Card size="sm">
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-medium text-foreground">
+            <span className="break-words">{trip.originStop.name}</span>
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-label="đến" />
+            <span className="break-words">{trip.destinationStop.name}</span>
+          </p>
+          <Badge className={cn('font-medium', badge.className)}>
+            {badge.label}
+            {status === 'WAITLISTED' && booking.waitlistPosition != null
+              ? ` #${booking.waitlistPosition}`
+              : ''}
+          </Badge>
+        </div>
+
+        <dl className="grid grid-cols-1 gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
+          <div className="flex items-center gap-1.5">
+            <CalendarDays className="size-4 shrink-0" aria-hidden />
+            <dt className="sr-only">Ngày</dt>
+            <dd>{dateFormat.format(departure)}</dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Clock className="size-4 shrink-0" aria-hidden />
+            <dt className="sr-only">Giờ khởi hành</dt>
+            <dd>
+              {timeFormat.format(departure)} · {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}
+            </dd>
+          </div>
+        </dl>
+
+        {isActive && !booking.canCancel && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Info className="size-3.5 shrink-0" aria-hidden />
+            Đã chốt danh sách, không thể hủy
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

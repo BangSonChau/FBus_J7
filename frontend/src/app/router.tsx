@@ -5,6 +5,7 @@ import { setUnauthorizedHandler } from '@/api/client'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
+import { MyTicketsPage } from '@/features/bookings/pages/MyTicketsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
 import { AdminLayout } from '@/shared/layouts/AdminLayout'
@@ -56,16 +57,7 @@ export function AppRouter() {
               />
             }
           />
-          <Route
-            path="/my-tickets"
-            element={
-              <PlaceholderPage
-                title="Vé của tôi"
-                description="Màn hình theo dõi trạng thái vé đã đặt và thứ tự hàng chờ sẽ được tích hợp ở issue #13."
-                badgeText="Phase 1 · Issue #13"
-              />
-            }
-          />
+          <Route path="/my-tickets" element={<MyTicketsPage />} />
         </Route>
       </Route>
 

@@ -124,19 +124,29 @@
 │   │   │   ├── providers.tsx
 │   │   │   └── router.tsx
 │   │   ├── features/
-│   │   │   └── auth/
+│   │   │   ├── auth/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── DevLoginPanel.tsx
+│   │   │   │   │   └── GoogleLoginButton.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useAuth.ts
+│   │   │   │   │   ├── useDevLogin.ts
+│   │   │   │   │   └── useGoogleLogin.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── LoginPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── auth.service.ts
+│   │   │   │   ├── store.ts
+│   │   │   │   └── types.ts
+│   │   │   └── bookings/
 │   │   │       ├── components/
-│   │   │       │   ├── DevLoginPanel.tsx
-│   │   │       │   └── GoogleLoginButton.tsx
+│   │   │       │   └── BookingCard.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useAuth.ts
-│   │   │       │   ├── useDevLogin.ts
-│   │   │       │   └── useGoogleLogin.ts
+│   │   │       │   └── useMyBookings.ts
 │   │   │       ├── pages/
-│   │   │       │   └── LoginPage.tsx
+│   │   │       │   └── MyTicketsPage.tsx
 │   │   │       ├── services/
-│   │   │       │   └── auth.service.ts
-│   │   │       ├── store.ts
+│   │   │       │   └── bookings.service.ts
 │   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
