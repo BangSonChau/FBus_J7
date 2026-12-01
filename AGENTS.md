@@ -40,7 +40,7 @@ The spec files are large (~2,000 words each); read only what the issue needs:
 3. Layer rules: `docs/CONVENTIONS.md` §2 (backend) or §3 (frontend); concurrency/time/`BR-09` work also `docs/07-TECH-STACK.md` §2.
 4. Locate files via `docs/TREE.md`; copy the pattern of the nearest existing feature.
 5. `git checkout main && git pull && git checkout -b feat/N-short-desc`; write tests for every criterion and error code; run the CI commands above.
-6. `git add -A && node scripts/tree.mjs`, commit, push, open a **Draft** PR (`Closes #N`). Tell the user it is ready to be marked Ready — do not mark it yourself unless asked.
+6. `git add -A && node scripts/tree.mjs`, commit, push, open a **Draft** PR whose body has `Closes #N` (only when the PR completes every acceptance criterion; partial or docs-only ⇒ `Related #N`). Pushing commits alone never changes the issue — the PR body keyword is what links and later closes it. Tell the user it is ready to be marked Ready — do not mark it yourself unless asked.
 
 Project skills (for the team lead) live in `.agents/skills/<name>/SKILL.md` — agents without skill support can read and follow those files directly (`.claude/skills/` only holds stubs pointing there). `/fbus-plan <phase>` (split a phase into issues and assign, after approval) and `/fbus-status` (progress report; also syncs Status on GitHub Project https://github.com/users/BangSonChau/projects/6 — IDs in `docs/WORKFLOW.md` §3). Team roster: `docs/TEAM.md`.
 
