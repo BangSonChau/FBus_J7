@@ -45,7 +45,7 @@ backend/
 │   │   ├── Configurations/            TripConfiguration.cs … (cột, index, ràng buộc)
 │   │   └── Migrations/                sinh bằng dotnet ef — không sửa tay
 │   ├── Common/                        ← DÙNG CHUNG: ErrorCodes, AppException, envelope, middleware lỗi
-│   ├── BackgroundJobs/                OfferExpiryWorker, TripLockWorker, PickupReminderWorker (Phase 2–3)
+│   ├── BackgroundJobs/                TripLockWorker, PickupReminderWorker (Phase 2–3)
 │   ├── Program.cs                     đăng ký DI ở khu "// Features"
 │   └── .env                           cấu hình riêng máy bạn (mẫu: .env.example, không commit)
 └── FBus.Tests/
@@ -147,7 +147,7 @@ frontend/src/
 - Mỗi issue nghiệp vụ phải có test cho **mọi tiêu chí nghiệm thu và mọi mã lỗi** ghi trong issue.
 - Bắt buộc có (theo `06-PLAN.md`):
   - Concurrency ghế cuối: 2–10 request song song ⇒ đúng 1 `CONFIRMED`.
-  - Mốc thời gian (`T-30p`, `T-15p`, TTL 5p): test bằng `FakeTimeProvider`, không `Thread.Sleep`.
+  - Mốc thời gian (đặt trước tối đa 30 ngày, chốt danh sách & khóa hủy `T - 12 giờ`, nhắc đón `T - 45 phút`): test bằng `FakeTimeProvider`, không `Thread.Sleep`.
 - Tên test: `Method_Scenario_ExpectedResult` (vd `Book_LastSeatConcurrent_OnlyOneConfirmed`).
 - **Frontend:** lint + typecheck + build phải qua; test UI không bắt buộc ở giai đoạn này.
 

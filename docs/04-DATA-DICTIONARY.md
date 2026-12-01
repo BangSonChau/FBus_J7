@@ -58,7 +58,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 | `destination_stop_id` | `UUID` | Có | `FK -> stops.id` | Điểm kết thúc cố định (`!= origin_stop_id`). |
 | `departure_time` | `DATETIME` | Có | Index | Thời điểm khởi hành dự kiến (`T`). |
 | `capacity` | `INT` | Có | `CHECK (capacity >= 1)` | Tổng số ghế tối đa của xe. |
-| `available_seats` | `INT` | Có | `CHECK (available_seats >= 0 AND available_seats <= capacity)` | Số ghế còn trống khả dụng để đặt ngay (đã trừ `CONFIRMED`, `OFFERED`, `BOARDED`, `NO_SHOW`). |
+| `available_seats` | `INT` | Có | `CHECK (available_seats >= 0 AND available_seats <= capacity)` | Số ghế còn trống khả dụng để đặt ngay (đã trừ `CONFIRMED`, `BOARDED`, `NO_SHOW`). |
 | `next_queue_seq` | `INT` | Có | Default `1` | Bộ đếm tăng dần cấp số thứ tự hàng chờ FIFO cho chuyến này. |
 | `vehicle_label` | `STRING(50)` | Không | — | Tên/biển số xe hiển thị hỗ trợ nhận diện tại điểm đón. |
 | `status` | `ENUM` | Có | Default `OPEN` | Trạng thái chuyến (xem mục 3.1). |
@@ -81,8 +81,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 | `direction` | `ENUM` | Có | `TO_CAMPUS` \| `FROM_CAMPUS` | Chiều di chuyển (phục vụ constraint chống trùng slot). |
 | `status` | `ENUM` | Có | Index | Trạng thái vé (xem mục 3.2). |
 | `queue_seq` | `INT` | Không | `NULL` nếu đặt thẳng `CONFIRMED` | Số thứ tự vào hàng chờ FIFO trên chuyến (chỉ cấp khi vào `WAITLISTED`). |
-| `offer_expires_at` | `DATETIME` | Không | Index, `NULL` | Hạn chót sinh viên phải Accept khi `status == OFFERED` (`now + 5 phút`). |
-| `is_active_slot_hold` | `BOOLEAN` | Có | Computed/Maintained | `true` khi `status IN ('CONFIRMED','WAITLISTED','OFFERED')`; `NULL`/`false` khi kết thúc. Dùng cho `UNIQUE (student_id, service_date, slot_key, direction) WHERE is_active_slot_hold = true` để đảm bảo `BR-09` ở tầng DB. |
+| `is_active_slot_hold` | `BOOLEAN` | Có | Computed/Maintained | `true` khi `status IN ('CONFIRMED','WAITLISTED')`; `NULL`/`false` khi kết thúc. Dùng cho `UNIQUE (student_id, service_date, slot_key, direction) WHERE is_active_slot_hold = true` để đảm bảo `BR-09` ở tầng DB. |
 | `boarded_at` | `DATETIME` | Không | `NULL` | Thời điểm Điều phối viên đánh dấu đã lên xe (`BOARDED`). |
 | `checked_by` | `UUID` | Không | `FK -> users.id`, `NULL` | Điều phối viên thực hiện điểm danh vé này. |
 | `cancelled_at` | `DATETIME` | Không | `NULL` | Thời điểm hủy vé (nếu có). |
@@ -122,45 +121,41 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 ### 3.1. `TripStatus`
 | Giá trị | Ý nghĩa | Chuyển đổi hợp lệ |
 | :--- | :--- | :--- |
-| `OPEN` | Đang mở cho sinh viên tra cứu và đăng ký. | → `LOCKED` (tại mốc `T - 30p`), → `CANCELLED` |
-| `LOCKED` | Đã chốt đăng ký & khóa hủy vé (trong vòng `30p` trước giờ chạy). | → `BOARDING`, → `CANCELLED` |
+| `OPEN` | Đang mở cho sinh viên tra cứu, đăng ký (trong vòng 30 ngày / 1 tháng tới) và hủy/đổi chuyến. | → `LOCKED` (tại mốc `T - 12 giờ`), → `CANCELLED` |
+| `LOCKED` | Đã chốt danh sách hành khách & khóa hủy vé (trong vòng `12 giờ` trước giờ chạy). | → `BOARDING`, → `CANCELLED` |
 | `BOARDING` | Điều phối viên đang đón khách và điểm danh tại trạm. | → `COMPLETED`, → `CANCELLED` |
 | `COMPLETED` | Chuyến đã khởi hành & chốt xong danh sách điểm danh. | *(Trạng thái kết thúc)* |
-| `CANCELLED` | Chuyến bị Điều phối viên hủy. | *(Trạng thái kết thúc)* |
+| `CANCELLED` | Chuyến bị Quản trị viên hủy. | *(Trạng thái kết thúc)* |
 
 ### 3.2. `BookingStatus`
 | Giá trị | Ý nghĩa | Chiếm ghế (`occupied`)? | Active Slot (`BR-09`)? |
 | :--- | :--- | :---: | :---: |
-| `CONFIRMED` | Đã có chỗ chính thức. | Có | Có |
+| `CONFIRMED` | Đã có chỗ chính thức (đặt trực tiếp hoặc tự động đẩy từ hàng chờ). | Có | Có |
 | `WAITLISTED` | Đang xếp hàng chờ theo `queue_seq`. | Không | Có |
-| `OFFERED` | Đang được giữ chỗ tạm 5 phút chờ sinh viên Accept. | Có | Có |
 | `BOARDED` | Đã lên xe (chốt từ `CONFIRMED`). | Có | Không |
 | `NO_SHOW` | Vắng mặt khi xe chạy (chốt từ `CONFIRMED`). | Có | Không |
-| `CANCELLED` | Đã hủy trước hạn 30p / do đổi chuyến / do chuyến hủy. | Không | Không |
-| `DECLINED` | Sinh viên từ chối Offer hàng chờ. | Không | Không |
-| `EXPIRED` | Quá 5 phút Offer chưa Accept hoặc đóng hàng chờ sát giờ. | Không | Không |
+| `CANCELLED` | Đã hủy trước mốc chốt danh sách 12 giờ / do đổi chuyến / do chuyến hủy. | Không | Không |
+| `EXPIRED` | Hết hạn hàng chờ khi chuyến chốt danh sách tại `T - 12 giờ` (hoặc bị bỏ qua do tài khoản đang bị ban). | Không | Không |
 
 **Sơ đồ chuyển trạng thái `BookingStatus`:**
 ```text
                  (Còn ghế)
 [Đăng ký mới] ──────────────► CONFIRMED ──► BOARDED   (Lên xe)
-      │                        │  ▲     └──► NO_SHOW   (Vắng mặt)
-      │                        │  │ (Accept trước 5p)
+      │                        │  ▲     └──► NO_SHOW   (Vắng mặt + cảnh báo)
+      │                        │  │ (Tự động đẩy lên khi có người hủy < T-12h)
       │ (Hết ghế)              ▼  │
-      ▼                     CANCELLED (Hủy < T-30p / Đổi chuyến / Hủy chuyến)
-  WAITLISTED ───(Có ghế)──► OFFERED
-      │                        ├──► DECLINED (Bấm từ chối)
-      │                        └──► EXPIRED  (Quá 5p / Đóng sát giờ)
-      ├──► CANCELLED (Tự hủy < T-30p / Hủy chuyến)
-      └──► EXPIRED   (Chuyến đóng waitlist sát giờ)
+      ▼                     CANCELLED (Hủy < T-12h / Đổi chuyến / Hủy chuyến)
+  WAITLISTED ─────────────────────┘
+      ├──► CANCELLED (Tự hủy < T-12h / Hủy chuyến)
+      └──► EXPIRED   (Chuyến chốt danh sách tại T-12h / Bị ban khi xét đẩy)
 ```
 
 ### 3.3. `NotificationType`
 - `PICKUP_REMINDER` — Nhắc giờ đón (trước `T - 45 phút`).
-- `TRIP_RESCHEDULED` — Điều phối viên đổi giờ khởi hành chuyến.
-- `TRIP_CANCELLED` — Điều phối viên hủy chuyến.
-- `WAITLIST_OFFER_RECEIVED` — Có ghế trống từ hàng chờ, giữ tạm 5 phút chờ xác nhận.
-- `WAITLIST_OFFER_EXPIRED` — Offer 5 phút đã hết hạn hoặc hàng chờ đóng sát giờ.
+- `TRIP_RESCHEDULED` — Quản trị viên đổi giờ khởi hành chuyến.
+- `TRIP_CANCELLED` — Quản trị viên hủy chuyến.
+- `WAITLIST_PROMOTED` — Tự động được đẩy từ hàng chờ lên `CONFIRMED` (kèm lời nhắc hủy trước mốc chốt danh sách `T - 12 giờ` nếu không còn nhu cầu đi để đẩy người đứng sau lên).
+- `WAITLIST_EXPIRED` — Chuyến đã chốt danh sách tại `T - 12 giờ` mà vé chờ chưa được đẩy lên (hoặc bị bỏ qua do đang bị khóa đặt chỗ).
 - `NO_SHOW_WARNING` — Cảnh báo vắng mặt (lần 1, lần 2).
 - `BOOKING_RESTRICTED` — Thông báo tạm khóa quyền đặt chỗ (khi đạt 3 lần `NO_SHOW`).
 

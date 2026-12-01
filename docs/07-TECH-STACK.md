@@ -41,17 +41,17 @@ Chặn ở tầng DB bằng unique partial index; trạng thái active lấy t�
 ```sql
 CREATE UNIQUE INDEX ux_bookings_active_slot
 ON bookings (student_id, service_date, slot_key, direction)
-WHERE status IN ('CONFIRMED', 'WAITLISTED', 'OFFERED');
+WHERE status IN ('CONFIRMED', 'WAITLISTED');
 ```
 
 Vi phạm index (Postgres `23505`) ⇒ map sang `409 SLOT_CONFLICT`.
 
 ### 2.3. Đổi chuyến (`BR-10`, `BR-11`)
-Một transaction: trừ ghế chuyến đích (như 2.1) → hủy vé cũ + trả ghế chuyến cũ → tạo vé mới. Trừ ghế đích thất bại ⇒ rollback, trả `409 TARGET_TRIP_FULL`, vé cũ giữ nguyên.
+Một transaction: trừ ghế chuyến đích (như 2.1) → hủy vé cũ + tự động đẩy người đầu hàng chờ chuyến cũ lên `CONFIRMED` hoặc trả ghế chuyến cũ → tạo vé mới. Trừ ghế đích thất bại ⇒ rollback, trả `409 TARGET_TRIP_FULL`, vé cũ giữ nguyên.
 
 ### 2.4. Thời gian
-- Lưu `timestamptz` (UTC). So sánh mốc `T - 30p`, `T - 15p`, TTL 5 phút ở backend bằng giờ server.
+- Lưu `timestamptz` (UTC). So sánh giới hạn đặt trước tối đa `30 ngày` (1 tháng), mốc chốt danh sách / khóa hủy `T - 12 giờ` và nhắc giờ đón `T - 45 phút` ở backend bằng giờ server.
 - Lấy giờ qua `TimeProvider` (inject) để test giả lập được thời gian — **không gọi `DateTime.UtcNow` trực tiếp** trong logic nghiệp vụ.
 
 ### 2.5. Background jobs (`06-PLAN.md` §3)
-`OfferExpiryWorker`, `TripLockWorker`, `PickupReminderWorker` — mỗi worker là một `BackgroundService` dùng `PeriodicTimer`, mỗi vòng mở scope + transaction riêng, thao tác idempotent (chạy lại không sinh trùng).
+`TripLockWorker`, `PickupReminderWorker` — mỗi worker là một `BackgroundService` dùng `PeriodicTimer`, mỗi vòng mở scope + transaction riêng, thao tác idempotent (chạy lại không sinh trùng).

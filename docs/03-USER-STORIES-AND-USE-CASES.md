@@ -7,12 +7,12 @@
 | ID | User Story | Acceptance Criteria (Tiêu chí nghiệm thu) | BR liên quan |
 | :--- | :--- | :--- | :--- |
 | **US-01** | **Là Sinh viên**, tôi muốn tra cứu chuyến xe theo ngày, chiều di chuyển và điểm đón/trả để xem giờ khởi hành, sức chứa và số chỗ còn lại. | - Lọc được theo `serviceDate`, `direction`, `originStopId` (hoặc `stopId`).<br>- Mỗi chuyến hiển thị rõ: tuyến (đầu → cuối), `slotKey`, `departureTime`, `capacity`, `availableSeats`, `waitlistCount`, `status`.<br>- Hiển thị kèm trạng thái vé hiện tại của chính sinh viên trên chuyến đó (nếu có). | `BR-01`, `BR-02`, `BR-03` |
-| **US-02** | **Là Sinh viên**, tôi muốn đăng ký chỗ cho một chuyến để có vé lên xe hoặc được xếp vào hàng chờ nếu xe đã hết ghế. | - Nếu còn chỗ (`availableSeats > 0`): tạo vé `CONFIRMED`, giảm `availableSeats` đi 1.<br>- Nếu hết chỗ và cho phép chờ: tạo vé `WAITLISTED` kèm `waitlistPosition`.<br>- Nếu 2 người cùng đặt ghế cuối: chỉ 1 người `CONFIRMED`, người còn lại `WAITLISTED` (hoặc `TRIP_FULL` nếu không vào chờ).<br>- Chặn nếu đã có vé active cùng `(serviceDate, slotKey, direction)` hoặc đang bị ban do `NO_SHOW`. | `BR-05`, `BR-06`, `BR-07`, `BR-08`, `BR-09`, `BR-22` |
-| **US-03** | **Là Sinh viên**, tôi muốn xem màn hình vé của tôi để biết mình đang "Đã có chỗ", "Đang chờ (kèm thứ tự chờ)" hay "Đang được giữ chỗ tạm (cần xác nhận)". | - Hiển thị danh sách vé của cá nhân, phân biệt rõ `CONFIRMED`, `WAITLISTED` (kèm `waitlistPosition`), `OFFERED` (kèm đồng hồ đếm ngược `offerExpiresAt`), `BOARDED`, `NO_SHOW`, `CANCELLED`, `EXPIRED`. | `BR-13`, `BR-14` |
-| **US-04** | **Là Sinh viên**, tôi muốn xác nhận hoặc từ chối khi nhận được Offer từ hàng chờ trong vòng 5 phút. | - Nút **Chấp nhận** chỉ hoạt động khi `status == OFFERED` và `now <= offerExpiresAt` (và chưa bị ban).<br>- Chấp nhận thành công → `CONFIRMED`.<br>- Từ chối → `DECLINED` và chuyển Offer cho người kế tiếp nếu còn trong cửa sổ cho phép. | `BR-14`, `BR-15`, `BR-16` |
-| **US-05** | **Là Sinh viên**, tôi muốn hủy lượt đã đăng ký trước giờ chạy ít nhất 30 phút khi tôi thay đổi kế hoạch. | - Chỉ hủy được khi `now < T - 30 phút`.<br>- Nếu `now >= T - 30 phút`: khóa nút hủy và trả lỗi `CANCELLATION_WINDOW_CLOSED`.<br>- Nếu hủy vé `CONFIRMED`: ghế trống phát Offer 5 phút cho người đầu hàng chờ (nếu có). | `BR-12`, `BR-14` |
-| **US-06** | **Là Sinh viên**, tôi muốn đổi sang chuyến khác còn trống trong cùng khung slot/chiều mà không phải tự hủy rồi mới đặt lại. | - Chỉ cho đổi sang chuyến có `availableSeats > 0` cùng `(serviceDate, slotKey, direction)` và cả 2 chuyến đều trước `T - 30 phút`.<br>- Không cho đổi sang chuyến đã hết chỗ.<br>- Thực hiện nguyên tử: chuyến mới `CONFIRMED` thành công thì vé cũ mới thành `CANCELLED` (và nhả chỗ cho waitlist chuyến cũ). | `BR-09`, `BR-10`, `BR-11` |
-| **US-07** | **Là Sinh viên**, tôi muốn xem thông báo nhắc giờ đón, thông báo đổi lịch chuyến, Offer hàng chờ và cảnh báo vắng mặt. | - Xem danh sách thông báo của cá nhân theo thời gian mới nhất, có đếm số chưa đọc và đánh dấu đã đọc. | `BR-23`, `BR-24` |
+| **US-02** | **Là Sinh viên**, tôi muốn đăng ký chỗ cho một chuyến trong vòng 1 tháng tới để có vé lên xe hoặc được xếp vào hàng chờ nếu xe đã hết ghế. | - Chỉ cho đặt chuyến đang `OPEN`, trước mốc chốt danh sách `T - 12 giờ` và có ngày chạy trong vòng tối đa `30 ngày` (1 tháng) tới.<br>- Nếu còn chỗ (`availableSeats > 0`): tạo vé `CONFIRMED`, giảm `availableSeats` đi 1.<br>- Nếu hết chỗ và cho phép chờ: tạo vé `WAITLISTED` kèm `waitlistPosition`.<br>- Nếu 2 người cùng đặt ghế cuối: chỉ 1 người `CONFIRMED`, người còn lại `WAITLISTED` (hoặc `TRIP_FULL` nếu không vào chờ).<br>- Chặn nếu đã có vé active cùng `(serviceDate, slotKey, direction)` hoặc đang bị ban do `NO_SHOW`. | `BR-05`, `BR-06`, `BR-07`, `BR-08`, `BR-09`, `BR-22` |
+| **US-03** | **Là Sinh viên**, tôi muốn xem màn hình vé của tôi để biết mình đang "Đã có chỗ" hay "Đang chờ (kèm thứ tự chờ)" và có còn được phép hủy vé hay không. | - Hiển thị danh sách vé của cá nhân, phân biệt rõ `CONFIRMED`, `WAITLISTED` (kèm `waitlistPosition`), `BOARDED`, `NO_SHOW`, `CANCELLED`, `EXPIRED`.<br>- Hiển thị rõ trạng thái nút **Hủy vé** (bật khi `now < T - 12 giờ`, **disabled** từ mốc `T - 12 giờ` trở đi). | `BR-12`, `BR-13`, `BR-14` |
+| **US-04** | **Là Sinh viên**, tôi muốn được hệ thống tự động đẩy từ hàng chờ lên có chỗ chính thức khi có người hủy trước mốc chốt danh sách 12 giờ, kèm thông báo nhắc hủy nếu tôi đổi kế hoạch. | - Khi có ghế `CONFIRMED` bị hủy trước `T - 12 giờ`, người đứng đầu `WAITLISTED` hợp lệ tự động chuyển thành `CONFIRMED`.<br>- Gửi ngay thông báo `WAITLIST_PROMOTED` cho sinh viên, nhắc rõ có thể hủy trước mốc `T - 12 giờ` nếu không còn nhu cầu đi để hệ thống đẩy người kế tiếp lên. | `BR-14`, `BR-15`, `BR-16` |
+| **US-05** | **Là Sinh viên**, tôi muốn hủy lượt đã đăng ký trước mốc chốt danh sách 12 giờ khi tôi thay đổi kế hoạch để nhường chỗ cho người khác. | - Chỉ hủy được khi `now < T - 12 giờ`.<br>- Từ mốc `T - 12 giờ` trở đi (`now >= T - 12 giờ`): **vô hiệu hóa (disabled) nút hủy** và trả lỗi `422 CANCELLATION_WINDOW_CLOSED`.<br>- Nếu hủy vé `CONFIRMED` trước hạn: hệ thống tự động đẩy người đứng đầu hàng chờ lên `CONFIRMED` và gửi thông báo (nếu có). | `BR-12`, `BR-14`, `BR-15` |
+| **US-06** | **Là Sinh viên**, tôi muốn đổi sang chuyến khác còn trống trong cùng khung slot/chiều mà không phải tự hủy rồi mới đặt lại. | - Chỉ cho đổi sang chuyến có `availableSeats > 0` cùng `(serviceDate, slotKey, direction)`, cả 2 chuyến đều trước `T - 12 giờ` và nằm trong phạm vi 30 ngày (1 tháng) tới.<br>- Không cho đổi sang chuyến đã hết chỗ.<br>- Thực hiện nguyên tử: chuyến mới `CONFIRMED` thành công thì vé cũ mới thành `CANCELLED` (và tự động đẩy hàng chờ chuyến cũ lên `CONFIRMED` nếu có). | `BR-06`, `BR-09`, `BR-10`, `BR-11` |
+| **US-07** | **Là Sinh viên**, tôi muốn xem thông báo nhắc giờ đón, thông báo đổi lịch/hủy chuyến, thông báo tự động được đẩy lên từ hàng chờ (kèm nhắc hủy) và cảnh báo vắng mặt (`NO_SHOW`). | - Xem danh sách thông báo của cá nhân theo thời gian mới nhất, có đếm số chưa đọc và đánh dấu đã đọc. | `BR-23`, `BR-24` |
 
 ---
 
@@ -20,7 +20,7 @@
 
 | ID | User Story | Acceptance Criteria (Tiêu chí nghiệm thu) | BR liên quan |
 | :--- | :--- | :--- | :--- |
-| **US-08** | **Là Điều phối viên**, tôi muốn xem tách biệt "Danh sách có chỗ" và "Danh sách chờ" của mỗi chuyến trong ngày để chuẩn bị đón khách. | - Xem riêng 2 danh sách: danh sách có chỗ (`CONFIRMED`, `OFFERED`, `BOARDED`, `NO_SHOW`) và danh sách chờ (`WAITLISTED` sắp xếp đúng thứ tự `queueSeq`).<br>- Không có quyền sửa lịch, mở hay hủy chuyến. | `BR-13`, `BR-18` |
+| **US-08** | **Là Điều phối viên**, tôi muốn xem tách biệt "Danh sách có chỗ" và "Danh sách chờ" của mỗi chuyến trong ngày để chuẩn bị đón khách. | - Xem riêng 2 danh sách: danh sách có chỗ (`CONFIRMED`, `BOARDED`, `NO_SHOW`) và danh sách chờ (`WAITLISTED` sắp xếp đúng thứ tự `queueSeq`).<br>- Không có quyền sửa lịch, mở hay hủy chuyến. | `BR-13`, `BR-18` |
 | **US-09** | **Là Điều phối viên**, tôi muốn đánh dấu từng sinh viên đã lên xe hoặc vắng mặt khi đón khách và đối chiếu tổng số với sức chứa. | - Mở trạng thái `BOARDING` cho chuyến.<br>- Tick từng vé `CONFIRMED` thành `BOARDED` hoặc `NO_SHOW` (cho phép sửa qua lại trước khi bấm Hoàn tất).<br>- Luôn hiển thị bộ số đối chiếu: `boardedCount / confirmedCount / capacity` và đảm bảo không vượt `capacity`. | `BR-19` |
 | **US-10** | **Là Điều phối viên**, tôi muốn hoàn tất chuyến sau khi xe chạy để hệ thống chốt danh sách vắng mặt và áp dụng cảnh báo/khóa tài khoản vi phạm. | - Chuyển mọi vé `CONFIRMED` chưa lên xe thành `NO_SHOW`, khóa chuyến sang `COMPLETED`.<br>- Tạo bản ghi vi phạm cho các `NO_SHOW`, tự động cảnh báo hoặc khóa 7 ngày nếu đạt 3 lần trong 30 ngày. | `BR-20`, `BR-21`, `BR-22` |
 
@@ -51,7 +51,7 @@
 | Xem danh sách trạm (`GET /stops`) & Tra cứu chuyến (`GET /trips`) | ✅ | ✅ | ✅ | `myBooking` chỉ có ý nghĩa với `STUDENT`. |
 | Đặt chỗ / Vào hàng chờ (`POST /trips/{id}/bookings`) | ✅ | ❌ | ❌ | Chặn nếu đang bị khóa `NO_SHOW` (`BR-05`, `BR-22`). |
 | Xem vé của tôi (`GET /bookings/my`) | ✅ | ❌ | ❌ | Chỉ trả vé của chính sinh viên đang đăng nhập. |
-| Hủy vé / Phản hồi Offer / Đổi chuyến (`POST /bookings/{id}/...`) | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`). |
+| Hủy vé / Đổi chuyến (`POST /bookings/{id}/cancel`, `/switch-trip`) | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) và trước mốc chốt `T - 12 giờ`. |
 | Xem danh sách có chỗ & danh sách chờ (`GET /coordinator/trips/{id}/roster`) | ❌ | ✅ | ❌ | Tách biệt 2 danh sách phục vụ đón khách (`BR-18`). |
 | Bắt đầu đón khách, điểm danh, hoàn tất chuyến (`/coordinator/trips/{id}/...`) | ❌ | ✅ | ❌ | `start-boarding`, `attendance`, `complete` (`BR-19`, `BR-20`). |
 | Quản lý điểm tập kết (`POST/PATCH /admin/stops`) | ❌ | ❌ | ✅ | Tạo, sửa tên/địa chỉ, bật/tắt `isActive` (`BR-04`). |
@@ -67,12 +67,12 @@
 - **Actor:** Sinh viên (`STUDENT`)
 - **Tiền điều kiện:**
   - Sinh viên đã đăng nhập và không bị ban (`bookingBannedUntil` không hiệu lực).
-  - Chuyến đang `OPEN` và `now < T - 30 phút`.
+  - Chuyến đang `OPEN`, `now < T - 12 giờ` và ngày chạy nằm trong vòng tối đa `30 ngày` (1 tháng) tới.
   - Sinh viên chưa có vé active nào ở cùng `(serviceDate, slotKey, direction)`.
 - **Luồng chính (Còn ghế):**
   1. Sinh viên chọn chuyến và gửi yêu cầu đặt chỗ (`joinWaitlistIfFull = true`).
   2. Hệ thống mở transaction và khóa bản ghi chuyến (hoặc cập nhật điều kiện nguyên tử).
-  3. Kiểm tra `availableSeats > 0` và không có `WAITLISTED`/`OFFERED`.
+  3. Kiểm tra `availableSeats > 0` và không có `WAITLISTED`.
   4. Tạo vé trạng thái `CONFIRMED`, giảm `availableSeats` đi `1`.
   5. Trả về thông tin vé `CONFIRMED`.
 - **Luồng rẽ nhánh — Hai sinh viên cùng đặt ghế cuối (`availableSeats == 1`):**
@@ -84,53 +84,50 @@
 - **Ngoại lệ:**
   - `403 BOOKING_BANNED`: Sinh viên đang bị khóa do vi phạm `NO_SHOW`.
   - `409 SLOT_CONFLICT`: Đã giữ 1 vé active khác ở cùng khung slot và chiều.
-  - `422 BOOKING_WINDOW_CLOSED`: Đã quá mốc `T - 30 phút` hoặc chuyến không còn `OPEN`.
+  - `422 BOOKING_WINDOW_CLOSED`: Chuyến không còn `OPEN`, đã quá mốc chốt danh sách `T - 12 giờ` hoặc vượt quá giới hạn đặt trước `30 ngày` (1 tháng).
 
 ---
 
-### UC-02: Hủy vé & Luân chuyển hàng chờ có TTL 5 phút (`US-04`, `US-05`)
+### UC-02: Hủy vé trước 12 giờ & Tự động đẩy Hàng chờ (`US-04`, `US-05`)
 - **Actor:** Sinh viên (`STUDENT`), Hệ thống (Scheduler/Timer)
-- **Tiền điều kiện:** Vé ở trạng thái `CONFIRMED`, `WAITLISTED` hoặc `OFFERED`; `now < T - 30 phút`.
+- **Tiền điều kiện:** Vé ở trạng thái `CONFIRMED` hoặc `WAITLISTED`; `now < T - 12 giờ`.
 - **Luồng chính (Hủy vé `CONFIRMED` khi có hàng chờ):**
   1. Sinh viên bấm Hủy vé.
-  2. Hệ thống kiểm tra `now < T - 30 phút`. Nếu vi phạm → trả lỗi `422 CANCELLATION_WINDOW_CLOSED`.
+  2. Hệ thống kiểm tra `now < T - 12 giờ`. Nếu vi phạm → nút Hủy trên UI đã **disabled**, API trả lỗi `422 CANCELLATION_WINDOW_CLOSED`.
   3. Chuyển vé của sinh viên sang `CANCELLED`.
-  4. Kiểm tra hàng chờ của chuyến: tìm vé `WAITLISTED` có `queueSeq` nhỏ nhất (gọi là Sinh viên X).
+  4. Kiểm tra hàng chờ của chuyến: tìm vé `WAITLISTED` có `queueSeq` nhỏ nhất mà sinh viên không đang bị khóa đặt chỗ (gọi là Sinh viên X; nếu gặp người bị ban thì chuyển vé người đó sang `EXPIRED` + gửi `WAITLIST_EXPIRED` rồi xét người kế tiếp).
   5. Nếu tìm thấy X:
-     - Chuyển vé của X từ `WAITLISTED` → `OFFERED`, đặt `offerExpiresAt = now + 5 phút`.
-     - Ghế này giữ trạng thái đang được hold (không tăng `availableSeats`).
-     - Tạo thông báo `WAITLIST_OFFER_RECEIVED` gửi cho X.
-  6. Nếu không có ai đang `WAITLISTED`: tăng `availableSeats` lên `1`.
-- **Luồng phản hồi Offer của Sinh viên X:**
-  - **Nhánh 1 (Accept trong 5 phút):** X bấm Chấp nhận trước `offerExpiresAt` (và X không bị ban) → Vé X chuyển sang `CONFIRMED`.
-  - **Nhánh 2 (Decline hoặc Hết hạn 5 phút):**
-    1. Vé X chuyển sang `DECLINED` (nếu chủ động từ chối) hoặc `EXPIRED` (nếu job quét quá hạn `offerExpiresAt`). Nếu hết hạn, gửi thông báo `WAITLIST_OFFER_EXPIRED` cho X.
-    2. Kiểm tra mốc đóng hàng chờ (`now < T - 15 phút`):
-       - Nếu còn `now < T - 15 phút` và còn người `WAITLISTED` kế tiếp (Y) → Chuyển vé Y sang `OFFERED` (`+5 phút`) và gửi thông báo cho Y.
-       - Nếu `now >= T - 15 phút` hoặc hết người chờ → Dừng phát Offer, đóng hàng chờ, cập nhật lại `availableSeats`.
+     - Chuyển thẳng vé của X từ `WAITLISTED` → `CONFIRMED` trong cùng transaction (ghế giữ nguyên trạng thái bị chiếm, không tăng `availableSeats`).
+     - Tạo thông báo `WAITLIST_PROMOTED` gửi cho X với nội dung thông báo đã có chỗ chính thức và **nhắc chủ động bấm Hủy trước mốc chốt danh sách (`T - 12 giờ`) nếu không còn nhu cầu đi để hệ thống đẩy người sau lên**.
+  6. Nếu không còn ai `WAITLISTED` hợp lệ: tăng `availableSeats` lên `1`.
+- **Luồng rẽ nhánh — Sinh viên X đổi ý muốn hủy sau khi được đẩy lên:**
+  - Nếu X bấm Hủy trước mốc `T - 12 giờ`: lặp lại bước 3–6 để tự động đẩy người đứng sau (Y) lên `CONFIRMED`.
+- **Luồng hệ thống — Chốt danh sách tại mốc `T - 12 giờ`:**
+  1. `TripLockWorker` chuyển chuyến `OPEN` → `LOCKED` (đóng đăng ký mới, đóng đổi chuyến, vô hiệu hóa nút hủy vé).
+  2. Toàn bộ vé vẫn còn `WAITLISTED` chuyển sang `EXPIRED` và gửi thông báo `WAITLIST_EXPIRED`.
 
 ---
 
 ### UC-03: Đổi chuyến cùng khung slot (`US-06`)
 - **Actor:** Sinh viên (`STUDENT`)
 - **Tiền điều kiện:**
-  - Sinh viên đang có 1 vé `CONFIRMED` (hoặc `WAITLISTED`/`OFFERED`) trên chuyến A.
+  - Sinh viên đang có 1 vé `CONFIRMED` (hoặc `WAITLISTED`) trên chuyến A.
   - Chuyến B cùng `(serviceDate, slotKey, direction)` với chuyến A, khác `tripId`.
-  - Cả A và B đều thỏa `now < T - 30 phút` và đang `OPEN`.
+  - Cả A và B đều đang `OPEN`, thỏa `now < T - 12 giờ` và nằm trong phạm vi đặt trước tối đa `30 ngày` (1 tháng).
 - **Luồng chính:**
   1. Sinh viên chọn Đổi từ vé hiện tại sang chuyến B.
   2. Hệ thống kiểm tra chuyến B phải còn chỗ trống thực sự (`availableSeats > 0` và không có hàng chờ). Nếu hết chỗ → trả lỗi `409 TARGET_TRIP_FULL` (không cho đổi sang hàng chờ).
   3. Trong cùng transaction:
      - Đặt 1 ghế `CONFIRMED` trên chuyến B (`availableSeats` của B giảm `1`).
      - Chuyển vé cũ trên chuyến A sang `CANCELLED`.
-     - Nếu vé cũ trên A đang giữ ghế (`CONFIRMED` hoặc `OFFERED`), kích hoạt quy trình phát Offer 5 phút cho hàng chờ của A (theo UC-02) hoặc cộng `availableSeats` của A lên `1`.
+     - Nếu vé cũ trên A đang giữ ghế (`CONFIRMED`), tự động đẩy người đứng đầu hàng chờ của A lên `CONFIRMED` + gửi `WAITLIST_PROMOTED` (theo UC-02) hoặc cộng `availableSeats` của A lên `1`.
   4. Trả về thông tin vé mới trên chuyến B.
 
 ---
 
 ### UC-04: Điểm danh lên xe, Đối chiếu sức chứa & Chốt No-Show (`US-09`, `US-10`)
 - **Actor:** Điều phối viên (`COORDINATOR`)
-- **Tiền điều kiện:** Chuyến đang ở trạng thái `LOCKED` (hoặc `OPEN` đã đến giờ đón từ `T - 30 phút`).
+- **Tiền điều kiện:** Chuyến đang ở trạng thái `LOCKED` (đã chốt danh sách từ mốc `T - 12 giờ` và đến giờ đón khách tại trạm).
 - **Luồng chính:**
   1. Điều phối viên mở chi tiết chuyến → xem riêng danh sách có chỗ và danh sách chờ.
   2. Điều phối viên bắt đầu đón khách (`BOARDING`).
@@ -140,7 +137,7 @@
      - Các vé `CONFIRMED` chưa lên xe được chuyển thành `NO_SHOW`.
      - Chuyến chuyển sang `COMPLETED`.
      - Với mỗi vé `NO_SHOW`: tạo bản ghi `NoShowViolation`, đếm số lỗi trong `30 ngày` gần nhất:
-       - `< 3` lần: gửi `NO_SHOW_WARNING`.
+       - `< 3` lần: gửi và hiển thị cảnh báo `NO_SHOW_WARNING`.
        - `>= 3` lần: đặt `bookingBannedUntil = now + 7 ngày` và gửi `BOOKING_RESTRICTED`.
 
 ---
