@@ -156,7 +156,7 @@ frontend/src/
   - Concurrency ghế cuối: 2–10 request song song ⇒ đúng 1 `CONFIRMED`.
   - Mốc thời gian (đặt trước tối đa 30 ngày, chốt danh sách & khóa hủy `T - 12 giờ`, nhắc đón `T - 45 phút`): test bằng `FakeTimeProvider`, không `Thread.Sleep`.
 - Tên test: `Method_Scenario_ExpectedResult` (vd `Book_LastSeatConcurrent_OnlyOneConfirmed`).
-- **Frontend:** lint + typecheck + build phải qua; test UI không bắt buộc ở giai đoạn này.
+- **Frontend:** lint + typecheck + build + **E2E Playwright** (`npm run test:e2e`, lần đầu `npx playwright install chromium`) phải qua. Mỗi màn hình mới có ít nhất 1 test trong `frontend/e2e/<tính-năng>.spec.ts` cho từng tiêu chí nghiệm thu nhìn thấy được; API backend giả lập bằng `mockApi`/`loginAs` trong `e2e/fixtures.ts` (không gọi backend thật). Test chạy ở cả cỡ desktop và điện thoại.
 
 ## 5. Git, PR & Merge
 
