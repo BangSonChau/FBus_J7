@@ -60,7 +60,7 @@ Three roles: `STUDENT` (search/book/waitlist/switch/cancel), `COORDINATOR` (rost
 | `04-DATA-DICTIONARY.md` | Tables (`users`, `stops`, `trips`, `bookings`, `no_show_violations`, `notifications`) and state machines (`TripStatus`, `BookingStatus`, `NotificationType`) | — |
 | `05-API-SPEC.md` | REST contract, base `/api/v1`, standard `{success,data,message}` / `{success:false,error:{code,message,details}}` envelope, business error-code table | error codes |
 | `06-PLAN.md` | 3-phase delivery plan, traceability matrix (feature → US → BR → endpoint), background jobs, system-wide DoD | — |
-| `08-MAIN-FEATURES.md` | Main features catalog grouped by actor (`STUDENT`, `COORDINATOR`, `ADMIN`, `SYSTEM`), mapped to US/BR/API/Phase | `F-01`…`F-20` |
+| `08-MAIN-FEATURES.md` | Main features catalog grouped by actor (`STUDENT`, `COORDINATOR`, `ADMIN`, `SYSTEM`), mapped to US/BR/API/Phase | `F-01`…`F-19` |
 | `07-TECH-STACK.md`, `CONVENTIONS.md`, `WORKFLOW.md`, `TEAM.md` | How the team builds it (see above) | — |
 
 When implementing or changing behavior, trace it through the matrix in `06-PLAN.md` §2 and keep code, error codes, and BR references consistent with the docs. If a change contradicts a spec, update the spec in the same change or flag it.
@@ -71,11 +71,11 @@ These are the cross-cutting rules most likely to be broken; they span multiple d
 
 - **Last-seat concurrency (`BR-07`)**: concurrent bookings on the last seat must yield exactly one `CONFIRMED`; the rest become `WAITLISTED` (ordered by `queueSeq`) or `409 TRIP_FULL`. Requires a transaction/lock, not a read-then-write.
 - **One active ticket per `(service_date, slot_key, direction)` (`BR-09`)** → `409 SLOT_CONFLICT`. Switch-trip (`BR-10`/`BR-11`) must be atomic: if the target is full (`409 TARGET_TRIP_FULL`) the original ticket is kept.
-- **Time windows relative to departure `T`**: booking and cancellation close at `T-30m` (`422`); waitlist offers (`OFFERED`) have a 5-minute TTL and are only passed down the queue while `now < T-15m`.
+- **Time windows relative to departure `T`**: students can only book up to 30 days (1 month) in advance (`BR-06`); trip roster locks at `T-12h` (`OPEN` → `LOCKED`), closing booking, switch-trip, and disabling cancellation (`422`); cancelling a `CONFIRMED` ticket before `T-12h` auto-promotes the first eligible `WAITLISTED` student straight to `CONFIRMED` with a `WAITLIST_PROMOTED` notification reminding them to cancel before `T-12h` if plans change.
 - **Counts**: `available_seats >= 0` and `boarded_count <= confirmed_count <= capacity` at all times.
 - **No-show penalty (`BR-20`–`BR-22`)**: 3 violations in 30 days → 7-day booking ban (`403 BOOKING_BANNED`); only `ADMIN` can unban.
 
-Three background jobs are required (`06-PLAN.md` §3): `OfferExpiryWorker` (15–30s), `TripLockWorker` (1m), `PickupReminderWorker` (5m, `T-45m` reminder, idempotent via `reminder_sent_at`).
+Two background jobs are required (`06-PLAN.md` §3): `TripLockWorker` (1m, locks trips at `T-12h` and expires remaining `WAITLISTED`), `PickupReminderWorker` (5m, `T-45m` reminder, idempotent via `reminder_sent_at`).
 
 ## `open-sdlc-skills/`
 

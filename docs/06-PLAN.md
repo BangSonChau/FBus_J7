@@ -15,30 +15,30 @@
    - Seed dữ liệu các điểm tập kết cố định (`FPTU_HCM`, `VINHOMES`, `KTX_DHQG`, `DH_GTVT`) và tài khoản mẫu `STUDENT` / `COORDINATOR` / `ADMIN`.
    - API quản lý trạm (`POST/PATCH /admin/stops`), mở chuyến (`POST /admin/trips`) & tra cứu chuyến (`GET /stops`, `GET /trips`).
 3. **Core Booking & Concurrency:**
-   - Ràng buộc 1 vé active trên cùng `(serviceDate, slotKey, direction)` (`BR-09`).
+   - Ràng buộc 1 vé active trên cùng `(serviceDate, slotKey, direction)` (`BR-09`) và giới hạn đặt trước tối đa **1 tháng (30 ngày)**, trước mốc chốt danh sách **12 giờ** (`BR-06`).
    - API đặt chỗ (`POST /trips/{tripId}/bookings`) với transaction / locking xử lý đồng thời ghế cuối (`BR-07`).
-   - API xem vé cá nhân (`GET /bookings/my`).
+   - API xem vé cá nhân (`GET /bookings/my`) kèm cờ `canCancel` (`now < T - 12 giờ`).
 4. **Kiểm thử bắt buộc Phase 1:**
    - Test xác thực & RBAC: thiếu/sai/hết hạn token hoặc Google ID Token sai → `401 UNAUTHORIZED`; gọi API sai vai trò → `403 FORBIDDEN_ROLE`; email mới không tự nâng quyền lên `ADMIN`/`COORDINATOR`.
+   - Test cửa sổ đặt chỗ: đặt chuyến quá `30 ngày` (1 tháng) hoặc đã qua mốc `T - 12 giờ` → `422 BOOKING_WINDOW_CLOSED`.
    - Test đồng thời 2–10 request đặt ghế cuối cùng → đúng **1** `CONFIRMED`, các request còn lại vào `WAITLISTED` hoặc `409 TRIP_FULL`.
    - Test đặt 2 chuyến khác nhau nhưng cùng khung slot + chiều → chặn với `409 SLOT_CONFLICT`.
 
 ---
 
-### Phase 2: Hàng chờ 5 phút, Hủy trước 30 phút & Đổi chuyến
-**Mục tiêu:** Hoàn thiện vòng đời vé tự phục vụ cho sinh viên và tự động luân chuyển ghế trống.
-1. **Hủy vé & Khóa sát giờ:**
-   - API hủy vé (`POST /bookings/{bookingId}/cancel`) kiểm tra chặt mốc `T - 30 phút` (`BR-12`).
-2. **Waitlist Offer có TTL 5 phút:**
-   - Khi hủy vé `CONFIRMED` trước `T - 30p`, phát `OFFERED` (`+5 phút`) cho người đứng đầu `WAITLISTED`.
-   - API phản hồi Offer (`POST /bookings/{bookingId}/offer-response`) với `ACCEPT` / `DECLINE`.
-   - **Background Job 1 (`OfferExpiryWorker`):** Quét các vé `OFFERED` quá `offer_expires_at` mỗi 15–30 giây → chuyển `EXPIRED` và đẩy tiếp cho người kế tiếp nếu `now < T - 15 phút` (`BR-16`).
-   - **Background Job 2 (`TripLockWorker`):** Chuyển các chuyến `OPEN` sang `LOCKED` tại mốc `T - 30 phút` và đóng các vé `WAITLISTED` còn lại khi qua cửa sổ chờ (`BR-17`).
+### Phase 2: Chốt danh sách 12 giờ, Tự động đẩy Hàng chờ & Đổi chuyến
+**Mục tiêu:** Hoàn thiện vòng đời vé tự phục vụ cho sinh viên và tự động luân chuyển ghế trống theo hàng chờ FIFO.
+1. **Hủy vé & Chốt danh sách trước 12 giờ:**
+   - API hủy vé (`POST /bookings/{bookingId}/cancel`) kiểm tra chặt mốc `T - 12 giờ` (`BR-12`); từ `T - 12 giờ` trở đi nút Hủy bị vô hiệu hóa (`disabled`) và trả `422 CANCELLATION_WINDOW_CLOSED`.
+2. **Tự động đẩy hàng chờ (`WAITLISTED → CONFIRMED`) & Thông báo nhắc hủy:**
+   - Khi hủy vé `CONFIRMED` trước `T - 12 giờ`, tự động chọn người đầu `WAITLISTED` hợp lệ (bỏ qua nếu đang bị ban theo `BR-16`) đẩy thẳng lên `CONFIRMED` và sinh thông báo `WAITLIST_PROMOTED` (nhắc chủ động hủy trước `T - 12 giờ` nếu không còn nhu cầu đi để đẩy người sau lên — `BR-14`, `BR-15`).
+   - **Background Job 1 (`TripLockWorker`):** Tại mốc `T - 12 giờ`, chuyển các chuyến `OPEN` sang `LOCKED` để chốt danh sách, đồng thời đóng các vé `WAITLISTED` còn lại sang `EXPIRED` và gửi thông báo `WAITLIST_EXPIRED` (`BR-17`).
 3. **Đổi chuyến nguyên tử:**
-   - API đổi chuyến (`POST /bookings/{bookingId}/switch-trip`) kiểm tra chuyến mới còn ghế trống (`BR-10`, `BR-11`).
+   - API đổi chuyến (`POST /bookings/{bookingId}/switch-trip`) kiểm tra chuyến mới còn ghế trống, cả 2 chuyến đều trước `T - 12 giờ` và trong phạm vi `30 ngày` (`BR-06`, `BR-10`, `BR-11`).
 4. **Kiểm thử bắt buộc Phase 2:**
-   - Test hủy sau `T - 30p` bị chặn `422`.
-   - Test Offer hết 5p tự hết hạn và chuyển đúng sang `queueSeq` tiếp theo.
+   - Test hủy từ `T - 12 giờ` trở đi bị chặn `422 CANCELLATION_WINDOW_CLOSED`.
+   - Test hủy vé `CONFIRMED` trước `T - 12 giờ` tự động đẩy đúng người có `queueSeq` nhỏ nhất lên `CONFIRMED` (bỏ qua người đang bị ban) và sinh thông báo `WAITLIST_PROMOTED`; nếu người đó tiếp tục hủy trước `T - 12 giờ` thì đẩy tiếp người kế tiếp.
+   - Test `TripLockWorker` tại `T - 12 giờ` khóa chuyến sang `LOCKED` và chuyển toàn bộ `WAITLISTED` còn lại sang `EXPIRED`.
    - Test Đổi chuyến sang chuyến đầy bị chặn `409 TARGET_TRIP_FULL` và vé cũ không bị mất.
 
 ---
@@ -53,7 +53,7 @@
    - API cho `ADMIN` xem vi phạm & gỡ khóa (`GET /admin/students/{id}/violations`, `POST .../unban`).
 3. **Hệ thống In-app Notification:**
    - API thông báo (`GET /notifications/my`, `PATCH .../read`, `POST .../read-all`).
-   - **Background Job 3 (`PickupReminderWorker`):** Quét các chuyến sắp chạy tại mốc `T - 45 phút` để tạo thông báo `PICKUP_REMINDER` cho các vé `CONFIRMED`.
+   - **Background Job 2 (`PickupReminderWorker`):** Quét các chuyến sắp chạy tại mốc `T - 45 phút` để tạo thông báo `PICKUP_REMINDER` cho các vé `CONFIRMED`.
    - Tích hợp sinh thông báo vào luồng đổi giờ/hủy chuyến của `ADMIN` (`BR-18`, `BR-23`).
 
 ---
@@ -65,9 +65,8 @@
 | Đăng nhập Google & Phân quyền RBAC | `US-14`, `US-15` | `BR-25` – `BR-27` | `POST /auth/google`, `POST /auth/dev-login` *(Dev)* |
 | Tra cứu điểm đón & chuyến | `US-01` | `BR-01` – `BR-03` | `GET /stops`, `GET /trips` |
 | Đặt chỗ & Concurrency ghế cuối | `US-02`, `US-03` | `BR-05` – `BR-09` | `POST /trips/{tripId}/bookings`, `GET /bookings/my` |
-| Hủy vé trước 30 phút | `US-05` | `BR-12` | `POST /bookings/{bookingId}/cancel` |
-| Hàng chờ & Offer 5 phút | `US-03`, `US-04` | `BR-13` – `BR-17` | `POST /bookings/{bookingId}/offer-response` |
-| Đổi chuyến cùng khung slot | `US-06` | `BR-09` – `BR-11` | `POST /bookings/{bookingId}/switch-trip` |
+| Hủy vé trước 12 giờ & Tự động đẩy hàng chờ | `US-03`, `US-04`, `US-05` | `BR-12` – `BR-17` | `POST /bookings/{bookingId}/cancel` |
+| Đổi chuyến cùng khung slot | `US-06` | `BR-06`, `BR-09` – `BR-11` | `POST /bookings/{bookingId}/switch-trip` |
 | Xem danh sách & Điểm danh (`COORDINATOR`) | `US-08`, `US-09` | `BR-18`, `BR-19` | `GET /coordinator/trips/{id}/roster`, `POST .../start-boarding`, `PATCH .../attendance` |
 | Hoàn tất & Chốt No-Show (`COORDINATOR`) | `US-10` | `BR-20` – `BR-22` | `POST /coordinator/trips/{id}/complete` |
 | Quản lý trạm & Mở/Sửa/Hủy chuyến (`ADMIN`) | `US-11`, `US-12` | `BR-04`, `BR-18` | `POST/PATCH /admin/stops`, `POST/PATCH /admin/trips`, `POST .../cancel` |
@@ -79,8 +78,7 @@
 ## 3. Các Background Jobs / Scheduled Tasks cần có
 | Tên Job | Tần suất gợi ý | Nhiệm vụ chính |
 | :--- | :--- | :--- |
-| `OfferExpiryWorker` | Mỗi 15–30 giây | Tìm `bookings` có `status = OFFERED` và `offer_expires_at < now` → chuyển `EXPIRED`, gửi thông báo, đẩy Offer sang người tiếp theo nếu `now < T - 15p`. |
-| `TripLockWorker` | Mỗi 1 phút | Tìm `trips` có `status = OPEN` và `departure_time - 30m <= now` → chuyển `LOCKED`; đóng `WAITLISTED` còn lại khi qua `T - 15p` (hoặc khi chuyển `BOARDING`). |
+| `TripLockWorker` | Mỗi 1 phút | Tìm `trips` có `status = OPEN` và `departure_time - 12h <= now` → chuyển `LOCKED` (chốt danh sách & khóa nút hủy); đóng toàn bộ vé `WAITLISTED` còn lại sang `EXPIRED` và gửi thông báo `WAITLIST_EXPIRED`. |
 | `PickupReminderWorker` | Mỗi 5 phút | Tìm `trips` có `departure_time` nằm trong khoảng `45 phút` tới và `reminder_sent_at IS NULL` → sinh `PICKUP_REMINDER` cho các vé `CONFIRMED`, đồng thời cập nhật `reminder_sent_at = now`. |
 
 ---
@@ -90,4 +88,4 @@
 - Không tồn tại trạng thái bất biến bị phá vỡ: `available_seats >= 0`, `boarded_count <= confirmed_count <= capacity`.
 - Hai request đồng thời vào ghế cuối luôn cho kết quả xác định (1 thắng, các request sau vào hàng chờ hoặc `409 TRIP_FULL`).
 - Một sinh viên không bao giờ giữ quá 1 vé active trên cùng `(service_date, slot_key, direction)`.
-- Mọi thao tác hủy, đổi chuyến, phản hồi Offer đều tuân thủ chặt các mốc thời gian (`T - 30p`, `5p` TTL, `T - 15p`).
+- Mọi thao tác đặt chỗ, hủy vé, đổi chuyến đều tuân thủ chặt các mốc thời gian (đặt trước tối đa `30 ngày`, chốt danh sách & vô hiệu hóa nút hủy tại `T - 12 giờ`, tự động đẩy hàng chờ kèm thông báo nhắc hủy).
