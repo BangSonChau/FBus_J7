@@ -158,6 +158,8 @@ frontend/src/
 - **Commit:** [Conventional Commits](https://www.conventionalcommits.org/) tiếng Anh: `feat: add booking endpoint`, `fix: ...`, `test: ...`, `docs: ...`, `chore: ...`.
 - **PR:**
   - Một PR = một issue. Mô tả ghi `Closes #<issue>` và các `BR-xx` liên quan (template có sẵn).
+  - Chỉ commit/push thì issue **không đổi gì**. Issue gắn với PR và **tự đóng khi PR merge** nhờ `Closes #N` (hoặc `Fixes`/`Resolves`) **trong mô tả PR** — quên dòng này ⇒ merge xong issue vẫn mở.
+  - PR chỉ làm **một phần** issue, hoặc chỉ sửa tài liệu liên quan ⇒ ghi `Related #N` (không đóng issue); chỉ ghi `Closes` khi PR làm xong trọn tiêu chí nghiệm thu.
   - **Chưa xong ⇒ mở dạng Draft.** PR Draft không bị merge.
   - Chuyển sang **Ready for review** = tuyên bố đã xong: workflow sẽ bật auto-merge, **CI xanh là tự squash merge, không cần ai duyệt**.
   - Vì không có người duyệt, người mở PR tự chịu trách nhiệm test đủ tiêu chí nghiệm thu.
