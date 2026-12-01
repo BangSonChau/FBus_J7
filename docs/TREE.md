@@ -30,10 +30,28 @@
 │   │   ├── Common/
 │   │   │   ├── ApiResponse.cs
 │   │   │   ├── AppException.cs
+│   │   │   ├── AuthExtensions.cs
 │   │   │   ├── ErrorCodes.cs
 │   │   │   ├── ErrorHandlingMiddleware.cs
 │   │   │   └── ValidationErrors.cs
 │   │   ├── Features/
+│   │   │   └── Auth/
+│   │   │       ├── Controllers/
+│   │   │       │   └── AuthController.cs
+│   │   │       ├── Dtos/
+│   │   │       │   ├── AuthResponse.cs
+│   │   │       │   ├── DevLoginRequest.cs
+│   │   │       │   └── GoogleLoginRequest.cs
+│   │   │       ├── Options/
+│   │   │       │   ├── GoogleAuthOptions.cs
+│   │   │       │   └── JwtOptions.cs
+│   │   │       ├── Repositories/
+│   │   │       │   └── AuthRepository.cs
+│   │   │       └── Services/
+│   │   │           ├── AuthService.cs
+│   │   │           ├── GoogleTokenValidator.cs
+│   │   │           ├── IGoogleTokenValidator.cs
+│   │   │           └── JwtTokenGenerator.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
@@ -65,6 +83,11 @@
 │   │   │   ├── ErrorCodesTests.cs
 │   │   │   └── ErrorHandlingMiddlewareTests.cs
 │   │   ├── Features/
+│   │   │   └── Auth/
+│   │   │       ├── AuthIntegrationTests.cs
+│   │   │       ├── AuthPipelineTests.cs
+│   │   │       ├── AuthWebApplicationFactory.cs
+│   │   │       └── FakeGoogleTokenValidator.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
 │   │   │   ├── PostgresFixture.cs

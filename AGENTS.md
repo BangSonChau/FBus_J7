@@ -21,6 +21,8 @@ npm run gen:api                                        # regenerate src/api/sche
 
 CI (`.github/workflows/ci.yml`) runs jobs `backend` and `frontend`; both must pass for auto-merge.
 
+**Local Auth / Google Client ID setup:** copy `backend/FBus.Api/.env.example` → `backend/FBus.Api/.env` and set `Google:ClientId=<web-oauth-client-id>` (plus `Seed:AdminEmails`, `Seed:CoordinatorEmails`); copy `frontend/.env.example` → `frontend/.env` and set `VITE_GOOGLE_CLIENT_ID=<same-client-id>`. Do not use or commit a Google Client Secret. Development includes a default `Jwt:SigningKey` in `appsettings.Development.json` and enables `POST /api/v1/auth/dev-login` (disabled outside Development); Production requires `Jwt:SigningKey` (>= 32 chars).
+
 **Finding files:** read `docs/TREE.md` (auto-generated tree of every tracked file) first to locate the file to change, instead of searching the repo. After adding, removing or renaming files: `git add -A && node scripts/tree.mjs`, then commit `docs/TREE.md` — CI fails if it is stale. Never edit `docs/TREE.md` by hand; on a merge conflict in it, just rerun the script.
 
 Stack is decided: ASP.NET Core (.NET 10 LTS) Web API organized by feature folders, each split into Controller → Service → Repository (`docs/CONVENTIONS.md` §2) + EF Core + PostgreSQL 18, React + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui (components in `src/shared/components/ui`; also feature folders: Page/Component → Hook → Service → `src/api/client`, `docs/CONVENTIONS.md` §3), xUnit + Testcontainers. Before writing code read:
