@@ -1,0 +1,285 @@
+using FBus.Api.Infrastructure;
+using FBus.Api.Infrastructure.Configurations;
+using FBus.Api.Infrastructure.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+
+namespace FBus.Tests.Infrastructure;
+
+[Collection(PostgresCollection.Name)]
+public class SchemaConstraintsTests(PostgresFixture fixture)
+{
+    [Fact]
+    public async Task SeededStops_AfterMigration_ContainsAllFourStops()
+    {
+        await using var db = fixture.CreateDbContext();
+
+        var stops = await db.Stops.AsNoTracking().ToListAsync();
+
+        Assert.Equal(4, stops.Count);
+        Assert.Contains(stops, s => s.Code == "FPTU_HCM" && s.IsCampus && s.IsActive);
+        Assert.Contains(stops, s => s.Code == "VINHOMES" && !s.IsCampus && s.IsActive);
+        Assert.Contains(stops, s => s.Code == "KTX_DHQG" && !s.IsCampus && s.IsActive);
+        Assert.Contains(stops, s => s.Code == "DH_GTVT" && !s.IsCampus && s.IsActive);
+    }
+
+    [Fact]
+    public async Task Trip_NegativeAvailableSeats_RejectedByCheckConstraint()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+
+        db.Trips.Add(BuildTrip(admin.Id, capacity: 10, availableSeats: -1));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Fact]
+    public async Task Trip_AvailableSeatsExceedsCapacity_RejectedByCheckConstraint()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+
+        db.Trips.Add(BuildTrip(admin.Id, capacity: 10, availableSeats: 11));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Fact]
+    public async Task Trip_ZeroCapacity_RejectedByCheckConstraint()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+
+        db.Trips.Add(BuildTrip(admin.Id, capacity: 0, availableSeats: 0));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Fact]
+    public async Task Trip_SameOriginAndDestinationStop_RejectedByCheckConstraint()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+
+        var trip = BuildTrip(admin.Id, capacity: 10, availableSeats: 10);
+        trip.DestinationStopId = trip.OriginStopId;
+        db.Trips.Add(trip);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Theory]
+    [InlineData(BookingStatus.CONFIRMED, BookingStatus.CONFIRMED)]
+    [InlineData(BookingStatus.CONFIRMED, BookingStatus.WAITLISTED)]
+    [InlineData(BookingStatus.WAITLISTED, BookingStatus.WAITLISTED)]
+    public async Task Booking_TwoActiveInSameSlotAndDirection_RejectedByPartialUniqueIndex(
+        BookingStatus firstStatus,
+        BookingStatus secondStatus)
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var serviceDate = new DateOnly(2026, 12, 10);
+        var trip1 = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        var trip2 = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        db.Trips.AddRange(trip1, trip2);
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip1, student.Id, firstStatus, firstStatus == BookingStatus.WAITLISTED ? 1 : null));
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip2, student.Id, secondStatus, secondStatus == BookingStatus.WAITLISTED ? 1 : null));
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgEx.SqlState);
+        Assert.Equal("ux_bookings_active_slot", pgEx.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Booking_OppositeDirectionInSameSlot_Allowed()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var serviceDate = new DateOnly(2026, 12, 11);
+        var toCampus = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        var fromCampus = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_1_MORNING", direction: TripDirection.FROM_CAMPUS);
+        db.Trips.AddRange(toCampus, fromCampus);
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(toCampus, student.Id, BookingStatus.CONFIRMED));
+        db.Bookings.Add(BuildBooking(fromCampus, student.Id, BookingStatus.CONFIRMED));
+        await db.SaveChangesAsync();
+
+        var count = await db.Bookings.CountAsync(b => b.StudentId == student.Id);
+        Assert.Equal(2, count);
+    }
+
+    [Fact]
+    public async Task Booking_NewActiveAfterCancelledInSameSlot_Allowed()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var serviceDate = new DateOnly(2026, 12, 12);
+        var trip1 = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_2_MORNING", direction: TripDirection.TO_CAMPUS);
+        var trip2 = BuildTrip(admin.Id, serviceDate: serviceDate, slotKey: "SLOT_2_MORNING", direction: TripDirection.TO_CAMPUS);
+        db.Trips.AddRange(trip1, trip2);
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip1, student.Id, BookingStatus.CANCELLED));
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip2, student.Id, BookingStatus.CONFIRMED));
+        await db.SaveChangesAsync();
+
+        var activeCount = await db.Bookings.CountAsync(b => b.StudentId == student.Id && b.Status == BookingStatus.CONFIRMED);
+        Assert.Equal(1, activeCount);
+    }
+
+    [Fact]
+    public async Task DatabaseSeeder_ConfiguredEmails_SeedsIdempotentlyAndCreatesSampleTrips()
+    {
+        await using var db = fixture.CreateDbContext();
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2030, 5, 1, 10, 0, 0, TimeSpan.FromHours(7)));
+        var adminEmail = $"admin-{Guid.NewGuid():N}@gmail.com";
+        var coordEmail = $"coord-{Guid.NewGuid():N}@gmail.com";
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Seed:AdminEmails"] = $"{adminEmail}, {adminEmail}",
+                ["Seed:CoordinatorEmails"] = coordEmail
+            })
+            .Build();
+
+        await DatabaseSeeder.SeedAsync(db, config, fakeTime);
+        await DatabaseSeeder.SeedAsync(db, config, fakeTime);
+
+        var adminCount = await db.Users.CountAsync(u => u.Email == adminEmail && u.Role == UserRole.ADMIN);
+        var coordCount = await db.Users.CountAsync(u => u.Email == coordEmail && u.Role == UserRole.COORDINATOR);
+        var sampleDate = new DateOnly(2030, 5, 1).AddDays(DatabaseSeeder.SampleTripDaysAhead);
+        var sampleTrips = await db.Trips.CountAsync(t => t.ServiceDate == sampleDate);
+
+        Assert.Equal(1, adminCount);
+        Assert.Equal(1, coordCount);
+        Assert.Equal(3, sampleTrips);
+    }
+
+    [Fact]
+    public async Task DatabaseSeeder_EmailAlreadySignedInAsStudent_PromotedToConfiguredRole()
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2030, 7, 1, 10, 0, 0, TimeSpan.FromHours(7)));
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Seed:CoordinatorEmails"] = student.Email.ToUpperInvariant() })
+            .Build();
+
+        await DatabaseSeeder.SeedAsync(db, config, fakeTime);
+
+        await using var check = fixture.CreateDbContext();
+        var role = await check.Users.Where(u => u.Id == student.Id).Select(u => u.Role).SingleAsync();
+        Assert.Equal(UserRole.COORDINATOR, role);
+    }
+
+    [Fact]
+    public async Task Booking_DuplicateQueueSeqInSameTrip_RejectedByUniqueIndex()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var s1 = await CreateUserAsync(db, UserRole.STUDENT);
+        var s2 = await CreateUserAsync(db, UserRole.STUDENT);
+        var trip = BuildTrip(admin.Id, serviceDate: new DateOnly(2026, 12, 13));
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip, s1.Id, BookingStatus.WAITLISTED, 1));
+        await db.SaveChangesAsync();
+
+        db.Bookings.Add(BuildBooking(trip, s2.Id, BookingStatus.WAITLISTED, 1));
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal("ux_bookings_trip_queue_seq", pgEx.ConstraintName);
+    }
+
+    [Fact]
+    public async Task DatabaseSeeder_UnconfiguredEmails_DoesNotThrow()
+    {
+        await using var db = fixture.CreateDbContext();
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2030, 6, 1, 10, 0, 0, TimeSpan.FromHours(7)));
+        var config = new ConfigurationBuilder().Build();
+
+        var exception = await Record.ExceptionAsync(() => DatabaseSeeder.SeedAsync(db, config, fakeTime));
+
+        Assert.Null(exception);
+    }
+
+    private static async Task<User> CreateUserAsync(AppDbContext db, UserRole role)
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = $"{role.ToString().ToLowerInvariant()}-{Guid.NewGuid():N}@fpt.edu.vn",
+            FullName = $"Test {role}",
+            Role = role,
+            StudentCode = role == UserRole.STUDENT ? $"SE{Random.Shared.Next(100000, 999999)}" : null
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
+    private static Trip BuildTrip(
+        Guid createdBy,
+        int capacity = 45,
+        int availableSeats = 45,
+        DateOnly? serviceDate = null,
+        string slotKey = "SLOT_1_MORNING",
+        TripDirection direction = TripDirection.TO_CAMPUS)
+    {
+        var date = serviceDate ?? new DateOnly(2026, 12, 10);
+        return new Trip
+        {
+            Id = Guid.NewGuid(),
+            TripCode = $"FB-{Guid.NewGuid():N}"[..20],
+            ServiceDate = date,
+            SlotKey = slotKey,
+            Direction = direction,
+            OriginStopId = direction == TripDirection.TO_CAMPUS ? StopConfiguration.VinhomesId : StopConfiguration.FptuHcmId,
+            DestinationStopId = direction == TripDirection.TO_CAMPUS ? StopConfiguration.FptuHcmId : StopConfiguration.VinhomesId,
+            DepartureTime = new DateTimeOffset(date.ToDateTime(new TimeOnly(6, 30)), TimeSpan.FromHours(7)).ToUniversalTime(),
+            Capacity = capacity,
+            AvailableSeats = availableSeats,
+            Status = TripStatus.OPEN,
+            CreatedBy = createdBy
+        };
+    }
+
+    private static Booking BuildBooking(Trip trip, Guid studentId, BookingStatus status, int? queueSeq = null) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TripId = trip.Id,
+            StudentId = studentId,
+            ServiceDate = trip.ServiceDate,
+            SlotKey = trip.SlotKey,
+            Direction = trip.Direction,
+            Status = status,
+            QueueSeq = queueSeq
+        };
+}

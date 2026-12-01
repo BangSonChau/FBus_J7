@@ -121,7 +121,7 @@ frontend/src/
 - **Migration EF — cách đồng bộ DB cho cả nhóm:** mỗi người một DB riêng trên máy (`docker compose up -d`); thứ được chia sẻ là **file migration trong Git** (`backend/FBus.Api/Infrastructure/Migrations/`).
   - Lần đầu sau khi clone: `dotnet tool restore` (cài đúng bản `dotnet ef` theo `dotnet-tools.json`).
   - Đổi schema (thêm/sửa entity, cấu hình) ⇒ tạo migration, commit cùng code:
-    `dotnet ef migrations add 20261201_MoTaNgan --project backend/FBus.Api --output-dir Infrastructure/Migrations`
+    `dotnet ef migrations add TenMoTaNgan --project backend/FBus.Api --output-dir Infrastructure/Migrations` (EF tự thêm thời gian vào tên file, đừng ghi ngày)
   - Người khác: `git pull` rồi chạy API ⇒ ở Development migration **tự áp** vào DB của mình (hoặc `dotnet ef database update --project backend/FBus.Api`).
   - DB local hỏng / muốn làm lại từ đầu: `docker compose down -v && docker compose up -d`.
   - Conflict migration (thường ở `AppDbContextModelSnapshot.cs`) ⇒ xóa migration của mình (`dotnet ef migrations remove --project backend/FBus.Api`), merge `main`, tạo lại. Không sửa tay file migration đã merge.

@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using FBus.Api.Common;
+using FBus.Api.Features.Auth.Repositories;
+using FBus.Api.Features.Auth.Services;
 using FBus.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -22,6 +24,11 @@ builder.Services.AddDbContext<AppDbContext>(options => AppDbContext.Configure(op
 
 // Features — mỗi tính năng đăng ký Service + Repository ở đây (docs/CONVENTIONS.md §2), vd:
 // builder.Services.AddScoped<BookingRepository>(); builder.Services.AddScoped<BookingService>();
+builder.Services.AddFBusAuthentication(builder.Configuration);
+builder.Services.AddScoped<AuthRepository>();
+builder.Services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+builder.Services.AddSingleton<JwtTokenGenerator>();
+builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -35,14 +42,17 @@ app.UseMiddleware<ErrorHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi(); // /openapi/v1.json — nguồn để frontend sinh API client
+    app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json — nguồn để frontend sinh API client
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "FBus API v1")); // /swagger
 
     // Dev: tự áp migration mới khi chạy API ⇒ git pull + chạy là DB đồng bộ. Prod áp migration riêng, có kiểm soát.
     using var scope = app.Services.CreateScope();
     try
     {
-        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.Migrate();
+        var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        await DatabaseSeeder.SeedAsync(db, app.Configuration, timeProvider);
     }
     catch (Exception ex) // vẫn cho API chạy (Swagger, gen:api) khi chưa bật DB
     {
@@ -50,9 +60,10 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
 

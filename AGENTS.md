@@ -9,7 +9,7 @@ Project skeleton is in place (`backend/`, `frontend/`, CI); no business code yet
 ```bash
 dotnet tool restore                                    # once after clone: installs dotnet-ef (dotnet-tools.json)
 docker compose up -d                                   # PostgreSQL 18 on localhost:5432 (db/user/pass: fbus)
-dotnet ef migrations add 20261201_Desc --project backend/FBus.Api --output-dir Infrastructure/Migrations   # after schema change; Dev auto-applies migrations on API start
+dotnet ef migrations add AddSomething --project backend/FBus.Api --output-dir Infrastructure/Migrations   # after schema change; Dev auto-applies migrations on API start
 dotnet run --project backend/FBus.Api                  # API http://localhost:5080, Swagger /swagger
 dotnet test backend                                    # all tests (Testcontainers tests need Docker running)
 dotnet test backend --filter "FullyQualifiedName~Bookings"   # a subset / single test
@@ -20,6 +20,8 @@ npm run gen:api                                        # regenerate src/api/sche
 ```
 
 CI (`.github/workflows/ci.yml`) runs jobs `backend` and `frontend`; both must pass for auto-merge.
+
+**Local Auth / Google Client ID setup:** copy `backend/FBus.Api/.env.example` → `backend/FBus.Api/.env` and set `Google:ClientId=<web-oauth-client-id>` (plus `Seed:AdminEmails`, `Seed:CoordinatorEmails`); copy `frontend/.env.example` → `frontend/.env` and set `VITE_GOOGLE_CLIENT_ID=<same-client-id>`. Do not use or commit a Google Client Secret. Development includes a default `Jwt:SigningKey` in `appsettings.Development.json` and enables `POST /api/v1/auth/dev-login` (disabled outside Development); Production requires `Jwt:SigningKey` (>= 32 chars).
 
 **Finding files:** read `docs/TREE.md` (auto-generated tree of every tracked file) first to locate the file to change, instead of searching the repo. After adding, removing or renaming files: `git add -A && node scripts/tree.mjs`, then commit `docs/TREE.md` — CI fails if it is stale. Never edit `docs/TREE.md` by hand; on a merge conflict in it, just rerun the script.
 

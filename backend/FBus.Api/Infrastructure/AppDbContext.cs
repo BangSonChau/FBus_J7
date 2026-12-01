@@ -1,10 +1,15 @@
+using FBus.Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace FBus.Api.Infrastructure;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
-    // DbSet<...> được thêm bởi issue schema (#4). Cấu hình entity đặt trong Infrastructure/Configurations/*.cs (IEntityTypeConfiguration).
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Stop> Stops => Set<Stop>();
+    public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
