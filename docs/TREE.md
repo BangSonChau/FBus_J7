@@ -85,6 +85,7 @@
 │   │   ├── Features/
 │   │   │   └── Auth/
 │   │   │       ├── AuthIntegrationTests.cs
+│   │   │       ├── AuthPipelineTests.cs
 │   │   │       ├── AuthWebApplicationFactory.cs
 │   │   │       └── FakeGoogleTokenValidator.cs
 │   │   ├── Infrastructure/

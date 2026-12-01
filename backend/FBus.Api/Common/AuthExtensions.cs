@@ -5,6 +5,7 @@ using FBus.Api.Features.Auth.Options;
 using FBus.Api.Infrastructure.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace FBus.Api.Common;
@@ -20,14 +21,12 @@ public static class AuthExtensions
         services.Configure<GoogleAuthOptions>(configuration.GetSection(GoogleAuthOptions.SectionName));
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
 
-        var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-        if (string.IsNullOrWhiteSpace(jwtOptions.SigningKey) || jwtOptions.SigningKey.Length < MinimumSigningKeyLength)
+        var initialJwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+        if (string.IsNullOrWhiteSpace(initialJwt.SigningKey) || initialJwt.SigningKey.Length < MinimumSigningKeyLength)
         {
             throw new InvalidOperationException(
                 $"Missing or too short 'Jwt:SigningKey' (must be at least {MinimumSigningKeyLength} characters).");
         }
-
-        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey));
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -35,8 +34,11 @@ public static class AuthExtensions
 
         services
             .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<TimeProvider>((options, timeProvider) =>
+            .Configure<IOptions<JwtOptions>, TimeProvider>((options, jwtOptionsAccessor, timeProvider) =>
             {
+                var jwtOptions = jwtOptionsAccessor.Value;
+                var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey));
+
                 options.MapInboundClaims = false;
                 options.TimeProvider = timeProvider;
                 options.TokenValidationParameters = new TokenValidationParameters

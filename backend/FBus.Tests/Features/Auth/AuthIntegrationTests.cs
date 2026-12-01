@@ -6,12 +6,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Dtos;
-using FBus.Api.Features.Auth.Options;
 using FBus.Api.Features.Auth.Services;
 using FBus.Api.Infrastructure.Entities;
 using FBus.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace FBus.Tests.Features.Auth;
 
@@ -120,48 +118,6 @@ public sealed class AuthIntegrationTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task GoogleLogin_InvalidIdToken_Returns401UnauthorizedEnvelope()
-    {
-        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
-        using var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/auth/google",
-            new GoogleLoginRequest("invalid-google-token"));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        await AssertErrorEnvelopeAsync(response, ErrorCodes.Unauthorized);
-    }
-
-    [Fact]
-    public async Task GoogleLogin_MissingIdToken_Returns400ValidationErrorEnvelope()
-    {
-        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
-        using var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync("/api/v1/auth/google", new { });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
-    }
-
-    [Fact]
-    public async Task ProtectedEndpoint_WithoutTokenOrMalformedToken_Returns401UnauthorizedEnvelope()
-    {
-        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
-        using var client = factory.CreateClient();
-
-        var noTokenRes = await client.GetAsync("/_test/protected");
-        Assert.Equal(HttpStatusCode.Unauthorized, noTokenRes.StatusCode);
-        await AssertErrorEnvelopeAsync(noTokenRes, ErrorCodes.Unauthorized);
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "not-a-valid-jwt");
-        var badTokenRes = await client.GetAsync("/_test/protected");
-        Assert.Equal(HttpStatusCode.Unauthorized, badTokenRes.StatusCode);
-        await AssertErrorEnvelopeAsync(badTokenRes, ErrorCodes.Unauthorized);
-    }
-
-    [Fact]
     public async Task ProtectedEndpoint_ExpiredJwt_Returns401UnauthorizedEnvelope()
     {
         await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
@@ -172,6 +128,7 @@ public sealed class AuthIntegrationTests(PostgresFixture postgres)
 
         using var client = factory.CreateClient();
         var loginRes = await client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequest("expiring-token"));
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
         var loginBody = await loginRes.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOptions);
         Assert.NotNull(loginBody);
 
@@ -240,53 +197,6 @@ public sealed class AuthIntegrationTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
-    }
-
-    [Fact]
-    public async Task DevLogin_OutsideDevelopment_IsDisabledAndReturns404()
-    {
-        var email = $"prod.user.{Guid.NewGuid():N}@gmail.com";
-        await using (var db = _postgres.CreateDbContext())
-        {
-            db.Users.Add(new User
-            {
-                Id = Guid.NewGuid(),
-                Email = email,
-                FullName = "Prod User",
-                Role = UserRole.ADMIN,
-                CreatedAt = DateTimeOffset.UtcNow,
-            });
-            await db.SaveChangesAsync();
-        }
-
-        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString, environmentName: "Production");
-        using var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync("/api/v1/auth/dev-login", new DevLoginRequest(email));
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
-    }
-
-    [Fact]
-    public async Task HealthEndpoint_WithoutToken_RemainsAnonymousAndReturns200()
-    {
-        await using var factory = new AuthWebApplicationFactory(_postgres.ConnectionString);
-        using var client = factory.CreateClient();
-
-        var response = await client.GetAsync("/health");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GoogleTokenValidator_MissingClientId_ThrowsUnauthorizedWithoutNetwork()
-    {
-        var validator = new GoogleTokenValidator(Options.Create(new GoogleAuthOptions { ClientId = string.Empty }));
-
-        var ex = await Assert.ThrowsAsync<AppException>(() => validator.ValidateAsync("any-token"));
-
-        Assert.Equal(ErrorCodes.Unauthorized, ex.Code);
     }
 
     private static async Task<string> DevLoginTokenAsync(HttpClient client, string email)

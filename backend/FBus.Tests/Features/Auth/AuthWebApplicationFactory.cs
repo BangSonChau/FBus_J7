@@ -2,13 +2,10 @@ using FBus.Api.Common;
 using FBus.Api.Features.Auth.Services;
 using FBus.Api.Infrastructure.Entities;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -28,20 +25,15 @@ public sealed class AuthWebApplicationFactory(
     {
         builder.UseEnvironment(environmentName);
 
-        builder.ConfigureAppConfiguration((_, config) =>
-        {
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Default"] = connectionString,
-                ["Google:ClientId"] = "test-google-client-id.apps.googleusercontent.com",
-                ["Jwt:SigningKey"] = TestSigningKey,
-                ["Jwt:Issuer"] = "FBus.Api",
-                ["Jwt:Audience"] = "FBus.Web",
-                ["Jwt:ExpirationMinutes"] = "60",
-                ["Seed:AdminEmails"] = "",
-                ["Seed:CoordinatorEmails"] = "",
-            });
-        });
+        // UseSetting nạp trước khi Program.cs chạy WebApplication.CreateBuilder (cả DB lẫn Jwt:SigningKey).
+        builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("Google:ClientId", "test-google-client-id.apps.googleusercontent.com");
+        builder.UseSetting("Jwt:SigningKey", TestSigningKey);
+        builder.UseSetting("Jwt:Issuer", "FBus.Api");
+        builder.UseSetting("Jwt:Audience", "FBus.Web");
+        builder.UseSetting("Jwt:ExpirationMinutes", "60");
+        builder.UseSetting("Seed:AdminEmails", "");
+        builder.UseSetting("Seed:CoordinatorEmails", "");
 
         builder.ConfigureTestServices(services =>
         {
@@ -51,34 +43,30 @@ public sealed class AuthWebApplicationFactory(
             services.RemoveAll<IGoogleTokenValidator>();
             services.AddSingleton<IGoogleTokenValidator>(GoogleValidator);
 
-            // Chỉ gắn route kiểm thử RBAC trong test host, không thêm route ngoài spec vào FBus.Api.
-            services.AddSingleton<IStartupFilter, TestRbacEndpointsStartupFilter>();
+            // Chỉ đăng ký controller test RBAC trong test host, không thêm route ngoài spec vào FBus.Api.
+            services.AddControllers().AddApplicationPart(typeof(TestRbacController).Assembly);
         });
     }
+}
 
-    private sealed class TestRbacEndpointsStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+[ApiController]
+[Route("_test")]
+public sealed class TestRbacController : ControllerBase
+{
+    [HttpGet("protected")]
+    public ActionResult<ApiResponse<object>> Protected() =>
+        Ok(ApiResponse.Ok<object>(new
         {
-            next(app);
+            userId = User.GetUserId(),
+            role = User.GetUserRole().ToString(),
+        }));
 
-            if (app is IEndpointRouteBuilder endpoints)
-            {
-                endpoints.MapGet("/_test/protected", (HttpContext ctx) =>
-                    Results.Ok(ApiResponse.Ok(new
-                    {
-                        userId = ctx.User.GetUserId(),
-                        role = ctx.User.GetUserRole().ToString(),
-                    })));
-
-                endpoints.MapGet("/_test/admin-only", (HttpContext ctx) =>
-                    Results.Ok(ApiResponse.Ok(new
-                    {
-                        userId = ctx.User.GetUserId(),
-                        role = ctx.User.GetUserRole().ToString(),
-                    })))
-                    .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(UserRole.ADMIN) });
-            }
-        };
-    }
+    [HttpGet("admin-only")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    public ActionResult<ApiResponse<object>> AdminOnly() =>
+        Ok(ApiResponse.Ok<object>(new
+        {
+            userId = User.GetUserId(),
+            role = User.GetUserRole().ToString(),
+        }));
 }
