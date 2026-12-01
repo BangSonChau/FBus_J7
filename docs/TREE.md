@@ -35,7 +35,22 @@
 │   │   │   └── ValidationErrors.cs
 │   │   ├── Features/
 │   │   ├── Infrastructure/
-│   │   │   └── AppDbContext.cs
+│   │   │   ├── Configurations/
+│   │   │   │   ├── BookingConfiguration.cs
+│   │   │   │   ├── StopConfiguration.cs
+│   │   │   │   ├── TripConfiguration.cs
+│   │   │   │   └── UserConfiguration.cs
+│   │   │   ├── Entities/
+│   │   │   │   ├── Booking.cs
+│   │   │   │   ├── Stop.cs
+│   │   │   │   ├── Trip.cs
+│   │   │   │   └── User.cs
+│   │   │   ├── Migrations/
+│   │   │   │   ├── 20261201165725_20261201_InitialSchema.Designer.cs
+│   │   │   │   ├── 20261201165725_20261201_InitialSchema.cs
+│   │   │   │   └── AppDbContextModelSnapshot.cs
+│   │   │   ├── AppDbContext.cs
+│   │   │   └── DatabaseSeeder.cs
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
 │   │   ├── .env.example
@@ -50,7 +65,8 @@
 │   │   ├── Features/
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
-│   │   │   └── PostgresFixture.cs
+│   │   │   ├── PostgresFixture.cs
+│   │   │   └── SchemaConstraintsTests.cs
 │   │   └── FBus.Tests.csproj
 │   ├── .gitignore
 │   ├── FBus.slnx

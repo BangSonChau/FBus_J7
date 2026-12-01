@@ -42,7 +42,10 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     try
     {
-        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.Migrate();
+        var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        await DatabaseSeeder.SeedAsync(db, app.Configuration, timeProvider);
     }
     catch (Exception ex) // vẫn cho API chạy (Swagger, gen:api) khi chưa bật DB
     {
