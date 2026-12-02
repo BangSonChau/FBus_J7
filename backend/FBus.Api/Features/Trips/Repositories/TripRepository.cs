@@ -1,0 +1,119 @@
+using FBus.Api.Features.Trips.Dtos;
+using FBus.Api.Infrastructure;
+using FBus.Api.Infrastructure.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace FBus.Api.Features.Trips.Repositories;
+
+public sealed class TripRepository(AppDbContext db)
+{
+    private readonly AppDbContext _db = db;
+
+    public async Task<IReadOnlyList<TripSummaryResponse>> SearchAsync(
+        DateOnly serviceDate,
+        TripDirection? direction,
+        Guid? originStopId,
+        Guid? destinationStopId,
+        string? slotKey,
+        Guid currentUserId,
+        CancellationToken ct = default)
+    {
+        var query = _db.Trips
+            .AsNoTracking()
+            .Where(t => t.ServiceDate == serviceDate);
+
+        if (direction.HasValue)
+        {
+            query = query.Where(t => t.Direction == direction.Value);
+        }
+
+        if (originStopId.HasValue)
+        {
+            query = query.Where(t => t.OriginStopId == originStopId.Value);
+        }
+
+        if (destinationStopId.HasValue)
+        {
+            query = query.Where(t => t.DestinationStopId == destinationStopId.Value);
+        }
+
+        if (!string.IsNullOrEmpty(slotKey))
+        {
+            query = query.Where(t => t.SlotKey == slotKey);
+        }
+
+        var trips = await query
+            .OrderBy(t => t.DepartureTime)
+            .ThenBy(t => t.TripCode)
+            .Select(t => new
+            {
+                t.Id,
+                t.TripCode,
+                t.ServiceDate,
+                t.SlotKey,
+                t.Direction,
+                OriginStop = new TripStopDto(t.OriginStop.Id, t.OriginStop.Code, t.OriginStop.Name),
+                DestinationStop = new TripStopDto(t.DestinationStop.Id, t.DestinationStop.Code, t.DestinationStop.Name),
+                t.DepartureTime,
+                t.VehicleLabel,
+                t.Capacity,
+                t.AvailableSeats,
+                t.Status,
+            })
+            .ToListAsync(ct);
+
+        if (trips.Count == 0)
+        {
+            return [];
+        }
+
+        var tripIds = trips.Select(t => t.Id).ToList();
+
+        var waitlistCounts = await _db.Bookings
+            .AsNoTracking()
+            .Where(b => tripIds.Contains(b.TripId) && b.Status == BookingStatus.WAITLISTED)
+            .GroupBy(b => b.TripId)
+            .Select(g => new { TripId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TripId, x => x.Count, ct);
+
+        var myBookings = await _db.Bookings
+            .AsNoTracking()
+            .Where(b => tripIds.Contains(b.TripId) &&
+                        b.StudentId == currentUserId &&
+                        (b.Status == BookingStatus.CONFIRMED || b.Status == BookingStatus.WAITLISTED))
+            .Select(b => new
+            {
+                b.TripId,
+                b.Id,
+                b.Status,
+                WaitlistPosition = b.Status == BookingStatus.WAITLISTED
+                    ? (int?)(1 + _db.Bookings.Count(other =>
+                        other.TripId == b.TripId &&
+                        other.Status == BookingStatus.WAITLISTED &&
+                        other.QueueSeq < b.QueueSeq))
+                    : null,
+            })
+            .ToDictionaryAsync(
+                x => x.TripId,
+                x => new MyTripBookingDto(x.Id, x.Status, x.WaitlistPosition),
+                ct);
+
+        return trips
+            .Select(t => new TripSummaryResponse(
+                t.Id,
+                t.TripCode,
+                t.ServiceDate,
+                t.SlotKey,
+                t.Direction,
+                t.OriginStop,
+                t.DestinationStop,
+                t.DepartureTime,
+                t.VehicleLabel,
+                t.Capacity,
+                t.AvailableSeats,
+                waitlistCounts.GetValueOrDefault(t.Id),
+                t.Status,
+                myBookings.GetValueOrDefault(t.Id)))
+            .ToList();
+    }
+}

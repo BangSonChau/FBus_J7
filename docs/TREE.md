@@ -35,23 +35,33 @@
 │   │   │   ├── ErrorHandlingMiddleware.cs
 │   │   │   └── ValidationErrors.cs
 │   │   ├── Features/
-│   │   │   └── Auth/
+│   │   │   ├── Auth/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── AuthController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── AuthResponse.cs
+│   │   │   │   │   ├── DevLoginRequest.cs
+│   │   │   │   │   └── GoogleLoginRequest.cs
+│   │   │   │   ├── Options/
+│   │   │   │   │   ├── GoogleAuthOptions.cs
+│   │   │   │   │   └── JwtOptions.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── AuthRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       ├── AuthService.cs
+│   │   │   │       ├── GoogleTokenValidator.cs
+│   │   │   │       ├── IGoogleTokenValidator.cs
+│   │   │   │       └── JwtTokenGenerator.cs
+│   │   │   └── Trips/
 │   │   │       ├── Controllers/
-│   │   │       │   └── AuthController.cs
+│   │   │       │   └── TripsController.cs
 │   │   │       ├── Dtos/
-│   │   │       │   ├── AuthResponse.cs
-│   │   │       │   ├── DevLoginRequest.cs
-│   │   │       │   └── GoogleLoginRequest.cs
-│   │   │       ├── Options/
-│   │   │       │   ├── GoogleAuthOptions.cs
-│   │   │       │   └── JwtOptions.cs
+│   │   │       │   ├── TripSearchQuery.cs
+│   │   │       │   └── TripSummaryResponse.cs
 │   │   │       ├── Repositories/
-│   │   │       │   └── AuthRepository.cs
+│   │   │       │   └── TripRepository.cs
 │   │   │       └── Services/
-│   │   │           ├── AuthService.cs
-│   │   │           ├── GoogleTokenValidator.cs
-│   │   │           ├── IGoogleTokenValidator.cs
-│   │   │           └── JwtTokenGenerator.cs
+│   │   │           └── TripService.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
@@ -83,11 +93,14 @@
 │   │   │   ├── ErrorCodesTests.cs
 │   │   │   └── ErrorHandlingMiddlewareTests.cs
 │   │   ├── Features/
-│   │   │   └── Auth/
-│   │   │       ├── AuthIntegrationTests.cs
-│   │   │       ├── AuthPipelineTests.cs
-│   │   │       ├── AuthWebApplicationFactory.cs
-│   │   │       └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Auth/
+│   │   │   │   ├── AuthIntegrationTests.cs
+│   │   │   │   ├── AuthPipelineTests.cs
+│   │   │   │   ├── AuthWebApplicationFactory.cs
+│   │   │   │   └── FakeGoogleTokenValidator.cs
+│   │   │   └── Trips/
+│   │   │       ├── TripsIntegrationTests.cs
+│   │   │       └── TripsWebApplicationFactory.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
 │   │   │   ├── PostgresFixture.cs
