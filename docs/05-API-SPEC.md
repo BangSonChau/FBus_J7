@@ -59,7 +59,7 @@
 | `POST /bookings/{bookingId}/cancel`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) và trước mốc chốt `T - 12 giờ` (`BR-12`, `BR-27`). |
 | `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
 | `POST/PATCH /admin/stops`, `POST/PATCH /admin/trips`, `POST /admin/trips/{tripId}/cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và lịch chuyến (`BR-04`, `BR-18`). |
-| `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` xem vi phạm và gỡ khóa (`BR-22`). |
+| `GET /admin/students?search=`, `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tìm sinh viên, xem vi phạm và gỡ khóa (`BR-22`). |
 | `GET /notifications/my`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | ❌ | ✅ | ✅ | ✅ | Chỉ áp dụng trên thông báo của chính người dùng (`BR-24`, `BR-27`). |
 
 ---
@@ -403,6 +403,7 @@
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
 ### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
+- **Tìm sinh viên:** `GET /admin/students?search=<text>` (`ADMIN`) → `200 OK`, mảng tối đa 20 sinh viên sắp xếp theo `fullName`, mỗi phần tử gồm `id`, `fullName`, `email`, `studentCode`, `bookingBannedUntil`. Tìm không phân biệt hoa/thường theo chuỗi con của `email`, `fullName` hoặc `studentCode`, chỉ trả user có vai trò `STUDENT`. `search` bắt buộc, tối thiểu 2 ký tự (sau khi cắt khoảng trắng); thiếu hoặc ngắn hơn ⇒ `400 VALIDATION_ERROR`. Mã lỗi: `400`, `401`, `403 FORBIDDEN_ROLE`.
 - **Xem vi phạm của sinh viên:** `GET /admin/students/{studentId}/violations` (`ADMIN`) → `200 OK`
   - Trả về `studentId`, `fullName`, `studentCode`, `bookingBannedUntil` và `violations` (`id`, `bookingId`, `tripId`, `tripCode`, `occurredAt`) sắp xếp mới nhất trước.
   - Tài khoản không tồn tại hoặc không phải `STUDENT` → `404 RESOURCE_NOT_FOUND`.

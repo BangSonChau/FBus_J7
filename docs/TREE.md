@@ -96,6 +96,15 @@
 │   │   │   │   │   └── StopRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── StopService.cs
+│   │   │   ├── Students/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── StudentsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── StudentDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── StudentRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── StudentService.cs
 │   │   │   ├── Trips/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── TripsController.cs
@@ -179,6 +188,8 @@
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
+│   │   │   ├── Students/
+│   │   │   │   └── StudentsSearchIntegrationTests.cs
 │   │   │   ├── Trips/
 │   │   │   │   ├── AdminTripCancelIntegrationTests.cs
 │   │   │   │   ├── AdminTripRescheduleIntegrationTests.cs
