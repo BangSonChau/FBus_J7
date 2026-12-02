@@ -25,6 +25,7 @@ public sealed class AuthWebApplicationFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environmentName);
+        builder.UseSetting("BackgroundJobs:Enabled", "false");
 
         var settings = new Dictionary<string, string?>
         {

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FBus.Api.BackgroundJobs;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Features.Auth.Services;
@@ -41,6 +42,12 @@ builder.Services.AddScoped<TripRepository>();
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<BookingRepository>();
 builder.Services.AddScoped<BookingService>();
+
+// Background jobs (docs/06-PLAN.md §3). Test API tắt bằng BackgroundJobs:Enabled=false để worker không đụng dữ liệu test.
+if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
+{
+    builder.Services.AddHostedService<TripLockWorker>();
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))

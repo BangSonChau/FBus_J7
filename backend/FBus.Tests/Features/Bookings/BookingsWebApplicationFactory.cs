@@ -15,6 +15,7 @@ public sealed class BookingsWebApplicationFactory(string connectionString, TimeP
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("BackgroundJobs:Enabled", "false");
 
         var settings = new Dictionary<string, string?>
         {
