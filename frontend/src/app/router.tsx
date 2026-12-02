@@ -11,6 +11,7 @@ import { CoordinatorTripsPage } from '@/features/coordinator/pages/CoordinatorTr
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage'
 import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
+import { AdminViolationsPage } from '@/features/violations/pages/AdminViolationsPage'
 import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
@@ -68,6 +69,7 @@ export function AppRouter() {
         <Route element={<AdminLayout />}>
           <Route path="/admin/stops" element={<AdminStopsPage />} />
           <Route path="/admin/trips" element={<AdminTripsPage />} />
+          <Route path="/admin/violations" element={<AdminViolationsPage />} />
         </Route>
       </Route>
 

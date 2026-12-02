@@ -229,6 +229,7 @@
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
+│   │   ├── admin-violations.spec.ts
 │   │   ├── auth.spec.ts
 │   │   ├── coordinator.spec.ts
 │   │   ├── fixtures.ts
@@ -308,27 +309,38 @@
 │   │   │   │   │   └── AdminStopsPage.tsx
 │   │   │   │   └── services/
 │   │   │   │       └── stop.service.ts
-│   │   │   └── trips/
+│   │   │   ├── trips/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── CancelTripDialog.tsx
+│   │   │   │   │   ├── OpenTripForm.tsx
+│   │   │   │   │   ├── RescheduleTripDialog.tsx
+│   │   │   │   │   ├── SlotIcon.tsx
+│   │   │   │   │   ├── TripCard.tsx
+│   │   │   │   │   └── TripSearchFiltersBar.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useActiveStops.ts
+│   │   │   │   │   ├── useBookTrip.ts
+│   │   │   │   │   ├── useCancelTrip.ts
+│   │   │   │   │   ├── useCreateTrip.ts
+│   │   │   │   │   ├── useRescheduleTrip.ts
+│   │   │   │   │   ├── useSearchTrips.ts
+│   │   │   │   │   └── useTripsByDate.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   ├── AdminTripsPage.tsx
+│   │   │   │   │   └── StudentTripsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── trip.service.ts
+│   │   │   │   └── types.ts
+│   │   │   └── violations/
 │   │   │       ├── components/
-│   │   │       │   ├── CancelTripDialog.tsx
-│   │   │       │   ├── OpenTripForm.tsx
-│   │   │       │   ├── RescheduleTripDialog.tsx
-│   │   │       │   ├── SlotIcon.tsx
-│   │   │       │   ├── TripCard.tsx
-│   │   │       │   └── TripSearchFiltersBar.tsx
+│   │   │       │   ├── StudentViolationsPanel.tsx
+│   │   │       │   └── UnbanStudentDialog.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useActiveStops.ts
-│   │   │       │   ├── useBookTrip.ts
-│   │   │       │   ├── useCancelTrip.ts
-│   │   │       │   ├── useCreateTrip.ts
-│   │   │       │   ├── useRescheduleTrip.ts
-│   │   │       │   ├── useSearchTrips.ts
-│   │   │       │   └── useTripsByDate.ts
+│   │   │       │   └── useViolations.ts
 │   │   │       ├── pages/
-│   │   │       │   ├── AdminTripsPage.tsx
-│   │   │       │   └── StudentTripsPage.tsx
+│   │   │       │   └── AdminViolationsPage.tsx
 │   │   │       ├── services/
-│   │   │       │   └── trip.service.ts
+│   │   │       │   └── violations.service.ts
 │   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
