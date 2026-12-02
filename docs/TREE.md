@@ -92,6 +92,7 @@
 │   │   │       │   └── TripsController.cs
 │   │   │       ├── Dtos/
 │   │   │       │   ├── CreateTripRequest.cs
+│   │   │       │   ├── RescheduleTripRequest.cs
 │   │   │       │   ├── TripSearchQuery.cs
 │   │   │       │   └── TripSummaryResponse.cs
 │   │   │       ├── Repositories/
@@ -158,6 +159,7 @@
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
 │   │   │   └── Trips/
+│   │   │       ├── AdminTripRescheduleIntegrationTests.cs
 │   │   │       ├── AdminTripsIntegrationTests.cs
 │   │   │       ├── TripsIntegrationTests.cs
 │   │   │       └── TripsWebApplicationFactory.cs
