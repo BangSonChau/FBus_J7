@@ -197,3 +197,175 @@ test('API hủy vé trả CANCELLATION_WINDOW_CLOSED ⇒ hiện thông báo lỗ
     ERROR_MESSAGES.CANCELLATION_WINDOW_CLOSED,
   )
 })
+
+test('đổi chuyến thành công sang chuyến còn ghế cùng khung giờ', async ({ page }) => {
+  let activeBookings = [booking('01', 'CONFIRMED')]
+
+  await page.route('**/api/v1/bookings/my*', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: activeBookings, message: 'OK' }),
+    }),
+  )
+
+  await page.route('**/api/v1/trips?*', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: [
+          {
+            id: 'trip-01',
+            tripCode: 'FB-20261205-M1-01',
+            serviceDate: '2026-12-05',
+            slotKey: 'SLOT_1_MORNING',
+            direction: 'TO_CAMPUS',
+            originStop: KTX,
+            destinationStop: FPTU,
+            departureTime: '2026-12-05T06:30:00+07:00',
+            vehicleLabel: '51B-101.01',
+            capacity: 45,
+            availableSeats: 5,
+            waitlistCount: 0,
+            status: 'OPEN',
+            myBooking: null,
+          },
+          {
+            id: 'trip-target',
+            tripCode: 'FB-20261205-M1-02',
+            serviceDate: '2026-12-05',
+            slotKey: 'SLOT_1_MORNING',
+            direction: 'TO_CAMPUS',
+            originStop: { id: 's-vh', code: 'VINHOMES', name: 'Vinhomes Grand Park' },
+            destinationStop: FPTU,
+            departureTime: '2026-12-05T06:45:00+07:00',
+            vehicleLabel: '51B-202.02',
+            capacity: 45,
+            availableSeats: 8,
+            waitlistCount: 0,
+            status: 'OPEN',
+            myBooking: null,
+          },
+          {
+            id: 'trip-full',
+            tripCode: 'FB-20261205-M1-FULL',
+            serviceDate: '2026-12-05',
+            slotKey: 'SLOT_1_MORNING',
+            direction: 'TO_CAMPUS',
+            originStop: { id: 's-gtvt', code: 'DH_GTVT', name: 'ĐH GTVT' },
+            destinationStop: FPTU,
+            departureTime: '2026-12-05T06:40:00+07:00',
+            vehicleLabel: null,
+            capacity: 45,
+            availableSeats: 0,
+            waitlistCount: 3,
+            status: 'OPEN',
+            myBooking: null,
+          },
+        ],
+        message: 'OK',
+      }),
+    }),
+  )
+
+  let switchedTargetTripId: string | null = null
+  await page.route('**/api/v1/bookings/01/switch-trip', (route) => {
+    const body = route.request().postDataJSON() as { targetTripId: string }
+    switchedTargetTripId = body.targetTripId
+    activeBookings = [
+      booking('09', 'CONFIRMED', {
+        trip: {
+          id: 'trip-target',
+          tripCode: 'FB-20261205-M1-02',
+          serviceDate: '2026-12-05',
+          slotKey: 'SLOT_1_MORNING',
+          direction: 'TO_CAMPUS',
+          originStop: { id: 's-vh', code: 'VINHOMES', name: 'Vinhomes Grand Park' },
+          destinationStop: FPTU,
+          departureTime: '2026-12-05T06:45:00+07:00',
+          vehicleLabel: '51B-202.02',
+          status: 'OPEN',
+        },
+      }),
+    ]
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          cancelledBookingId: '01',
+          newBooking: { bookingId: '09', tripId: 'trip-target', status: 'CONFIRMED' },
+        },
+        message: 'OK',
+      }),
+    })
+  })
+
+  await page.goto('/my-tickets')
+  await page.getByRole('button', { name: 'Đổi chuyến' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  // Chỉ hiện chuyến khác còn ghế (FB-20261205-M1-02), không hiện chuyến đầy (FULL)
+  await expect(dialog.getByText('FB-20261205-M1-02')).toBeVisible()
+  await expect(dialog.getByText('FB-20261205-M1-FULL')).toHaveCount(0)
+
+  await dialog.getByRole('radio').click()
+  await dialog.getByRole('button', { name: 'Xác nhận đổi chuyến' }).click()
+
+  expect(switchedTargetTripId).toBe('trip-target')
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('status')).toContainText(
+    'Đã đổi sang chuyến FB-20261205-M1-02 thành công.',
+  )
+  await expect(page.getByText('Vinhomes Grand Park')).toBeVisible()
+})
+
+test('API đổi chuyến trả TARGET_TRIP_FULL ⇒ hiện thông báo lỗi tiếng Việt trong dialog', async ({
+  page,
+}) => {
+  await mockMyBookings(page, {
+    ACTIVE: [booking('01', 'CONFIRMED')],
+  })
+  await page.route('**/api/v1/trips?*', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: [
+          {
+            id: 'trip-target',
+            tripCode: 'FB-20261205-M1-02',
+            serviceDate: '2026-12-05',
+            slotKey: 'SLOT_1_MORNING',
+            direction: 'TO_CAMPUS',
+            originStop: { id: 's-vh', code: 'VINHOMES', name: 'Vinhomes Grand Park' },
+            destinationStop: FPTU,
+            departureTime: '2026-12-05T06:45:00+07:00',
+            vehicleLabel: null,
+            capacity: 45,
+            availableSeats: 1,
+            waitlistCount: 0,
+            status: 'OPEN',
+            myBooking: null,
+          },
+        ],
+        message: 'OK',
+      }),
+    }),
+  )
+  await mockApi(
+    page,
+    '/bookings/01/switch-trip',
+    { code: 'TARGET_TRIP_FULL', message: 'target trip full' },
+    409,
+  )
+
+  await page.goto('/my-tickets')
+  await page.getByRole('button', { name: 'Đổi chuyến' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Xác nhận đổi chuyến' }).click()
+
+  await expect(dialog.getByRole('alert')).toContainText(ERROR_MESSAGES.TARGET_TRIP_FULL)
+})

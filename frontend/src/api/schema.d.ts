@@ -465,6 +465,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/{bookingId}/switch-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bookingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SwitchTripRequest"];
+                    "text/json": components["schemas"]["SwitchTripRequest"];
+                    "application/*+json": components["schemas"]["SwitchTripRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bookings/my": {
         parameters: {
             query?: never;
@@ -815,6 +926,11 @@ export interface components {
             data: null | components["schemas"]["StopResponse"];
             message: string;
         };
+        ApiResponseOfSwitchTripResponse: {
+            success: boolean;
+            data: null | components["schemas"]["SwitchTripResponse"];
+            message: string;
+        };
         ApiResponseOfTripSummaryResponse: {
             success: boolean;
             data: null | components["schemas"]["TripSummaryResponse"];
@@ -936,6 +1052,22 @@ export interface components {
             address: null | string;
             isCampus: boolean;
             isActive: boolean;
+        };
+        SwitchTripNewBookingDto: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            tripId: string;
+            status: components["schemas"]["BookingStatus"];
+        };
+        SwitchTripRequest: {
+            /** Format: uuid */
+            targetTripId: string;
+        };
+        SwitchTripResponse: {
+            /** Format: uuid */
+            cancelledBookingId: string;
+            newBooking: components["schemas"]["SwitchTripNewBookingDto"];
         };
         TripDirection: number;
         TripStatus: number;

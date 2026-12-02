@@ -1,5 +1,5 @@
 import { api, unwrapApiResponse } from '@/api/client'
-import type { CancelBookingResult, MyBooking, StatusGroup } from '../types'
+import type { CancelBookingResult, MyBooking, StatusGroup, SwitchTripResult } from '../types'
 
 export const bookingsService = {
   async getMyBookings(statusGroup: StatusGroup): Promise<MyBooking[]> {
@@ -15,5 +15,13 @@ export const bookingsService = {
       params: { path: { bookingId } },
     })
     return unwrapApiResponse<CancelBookingResult>(result)
+  },
+
+  async switchTrip(bookingId: string, targetTripId: string): Promise<SwitchTripResult> {
+    const result = await api.POST('/api/v1/bookings/{bookingId}/switch-trip', {
+      params: { path: { bookingId } },
+      body: { targetTripId },
+    })
+    return unwrapApiResponse<SwitchTripResult>(result)
   },
 }
