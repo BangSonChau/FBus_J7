@@ -16,6 +16,35 @@ public sealed class BookingService(BookingRepository repository, TimeProvider ti
     private readonly BookingRepository _repository = repository;
     private readonly TimeProvider _timeProvider = timeProvider;
 
+    public async Task<IReadOnlyList<MyBookingResponse>> GetMyBookingsAsync(
+        Guid studentId,
+        BookingStatusGroup? statusGroup,
+        CancellationToken ct = default)
+    {
+        var now = _timeProvider.GetUtcNow().ToUniversalTime();
+        var rows = await _repository.GetMyBookingsAsync(studentId, statusGroup, ct);
+
+        return rows
+            .Select(r =>
+            {
+                var isActive = r.Status is BookingStatus.CONFIRMED or BookingStatus.WAITLISTED;
+                var canCancel = isActive
+                                && r.Trip.Status == TripStatus.OPEN
+                                && now < r.Trip.DepartureTime.AddHours(-TripLockHours);
+
+                return new MyBookingResponse(
+                    r.BookingId,
+                    r.Status,
+                    r.WaitlistPosition,
+                    canCancel,
+                    r.BoardedAt,
+                    r.CancelledAt,
+                    r.CreatedAt,
+                    r.Trip);
+            })
+            .ToList();
+    }
+
     public async Task<CreateBookingResponse> CreateBookingAsync(
         Guid tripId,
         Guid studentId,
