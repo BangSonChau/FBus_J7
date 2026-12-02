@@ -116,4 +116,16 @@ public sealed class TripRepository(AppDbContext db)
                 myBookings.GetValueOrDefault(t.Id)))
             .ToList();
     }
+
+    public async Task<Dictionary<Guid, Stop>> FindStopsByIdsAsync(
+        IReadOnlyCollection<Guid> stopIds,
+        CancellationToken ct = default) =>
+        await _db.Stops
+            .AsNoTracking()
+            .Where(s => stopIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, ct);
+
+    public void Add(Trip trip) => _db.Trips.Add(trip);
+
+    public Task<int> SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 }
