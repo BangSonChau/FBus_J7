@@ -5,6 +5,7 @@ import { setUnauthorizedHandler } from '@/api/client'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
+import { MyTicketsPage } from '@/features/bookings/pages/MyTicketsPage'
 import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
 import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
@@ -50,16 +51,7 @@ export function AppRouter() {
       <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
         <Route element={<StudentLayout />}>
           <Route path="/trips" element={<StudentTripsPage />} />
-          <Route
-            path="/my-tickets"
-            element={
-              <PlaceholderPage
-                title="Vé của tôi"
-                description="Màn hình theo dõi trạng thái vé đã đặt và thứ tự hàng chờ sẽ được tích hợp ở issue #13."
-                badgeText="Phase 1 · Issue #13"
-              />
-            }
-          />
+          <Route path="/my-tickets" element={<MyTicketsPage />} />
         </Route>
       </Route>
 

@@ -162,6 +162,7 @@
 │   │   ├── admin-trips.spec.ts
 │   │   ├── auth.spec.ts
 │   │   ├── fixtures.ts
+│   │   ├── my-tickets.spec.ts
 │   │   └── student-trips.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
@@ -187,6 +188,16 @@
 │   │   │   │   ├── services/
 │   │   │   │   │   └── auth.service.ts
 │   │   │   │   ├── store.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── bookings/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── BookingCard.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useMyBookings.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── MyTicketsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── bookings.service.ts
 │   │   │   │   └── types.ts
 │   │   │   ├── stops/
 │   │   │   │   ├── components/

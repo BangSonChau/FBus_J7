@@ -1,0 +1,10 @@
+import type { components } from '@/api/schema'
+
+export type BookingStatus =
+  'CONFIRMED' | 'WAITLISTED' | 'BOARDED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED'
+
+export type StatusGroup = 'ACTIVE' | 'HISTORY'
+
+export type MyBooking = Omit<components['schemas']['MyBookingResponse'], 'status'> & {
+  status: BookingStatus
+}
