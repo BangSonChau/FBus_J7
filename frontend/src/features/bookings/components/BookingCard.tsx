@@ -1,4 +1,5 @@
 import { Bus, CalendarDays, Clock, Info } from 'lucide-react'
+import { formatSlotLabel } from '@/features/trips/types'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
@@ -11,13 +12,6 @@ const STATUS_BADGE: Record<BookingStatus, { label: string; className: string }> 
   NO_SHOW: { label: 'Vắng mặt', className: 'bg-destructive/10 text-destructive' },
   CANCELLED: { label: 'Đã hủy', className: 'bg-muted text-muted-foreground' },
   EXPIRED: { label: 'Hết hạn', className: 'bg-muted text-muted-foreground' },
-}
-
-const SLOT_LABELS: Record<string, string> = {
-  SLOT_1_MORNING: 'Ca 1 · Sáng',
-  SLOT_2_MORNING: 'Ca 2 · Sáng',
-  SLOT_3_AFTERNOON: 'Ca 3 · Chiều',
-  SLOT_4_EVENING: 'Ca 4 · Tối',
 }
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
@@ -86,7 +80,7 @@ export function BookingCard({ booking }: { booking: MyBooking }) {
             <Clock className="size-4 shrink-0 text-primary" aria-hidden />
             <dt className="sr-only">Giờ khởi hành</dt>
             <dd>
-              {timeFormat.format(departure)} · {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}
+              {timeFormat.format(departure)} · {formatSlotLabel(trip.slotKey)}
             </dd>
           </div>
         </dl>

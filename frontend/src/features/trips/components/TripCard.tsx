@@ -6,8 +6,8 @@ import { cn } from '@/shared/lib/utils'
 import {
   BOOKING_STATUS_LABELS,
   DIRECTION_LABELS,
-  SLOT_LABELS,
   TRIP_STATUS_LABELS,
+  formatSlotLabel,
   formatTimeVN,
   type MyTripBooking,
   type TripSummary,
@@ -48,7 +48,7 @@ export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
               </Badge>
               <Badge variant="secondary" className="gap-1 text-xs">
                 <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
-                <span>{SLOT_LABELS[trip.slotKey] ?? trip.slotKey}</span>
+                <span>{formatSlotLabel(trip.slotKey)}</span>
               </Badge>
               <Badge variant="outline" className="text-xs">
                 {DIRECTION_LABELS[trip.direction]}

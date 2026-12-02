@@ -4,7 +4,7 @@ export type StopItem = components['schemas']['StopResponse']
 
 export type TripDirection = 'TO_CAMPUS' | 'FROM_CAMPUS'
 export type TripStatus = 'OPEN' | 'LOCKED' | 'BOARDING' | 'COMPLETED' | 'CANCELLED'
-export type SlotKey = 'SLOT_1_MORNING' | 'SLOT_2_MORNING' | 'SLOT_3_AFTERNOON' | 'SLOT_4_EVENING'
+export type SlotKey = string
 export type BookingStatus =
   'CONFIRMED' | 'WAITLISTED' | 'BOARDED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED'
 
@@ -14,11 +14,17 @@ export interface SlotOption {
   defaultTime: string
 }
 
+export interface DynamicSlotOption {
+  value: string
+  label: string
+  times: string[]
+}
+
 export const SLOT_OPTIONS: SlotOption[] = [
-  { value: 'SLOT_1_MORNING', label: 'Slot 1 · Sáng sớm', defaultTime: '06:30' },
-  { value: 'SLOT_2_MORNING', label: 'Slot 2 · Sáng muộn', defaultTime: '09:30' },
-  { value: 'SLOT_3_AFTERNOON', label: 'Slot 3 · Chiều', defaultTime: '13:00' },
-  { value: 'SLOT_4_EVENING', label: 'Slot 4 · Tối / Tan học', defaultTime: '17:30' },
+  { value: 'SLOT_1_MORNING', label: 'Slot 1 · Sáng sớm (06:30)', defaultTime: '06:30' },
+  { value: 'SLOT_2_MORNING', label: 'Slot 2 · Sáng muộn (09:30)', defaultTime: '09:30' },
+  { value: 'SLOT_3_AFTERNOON', label: 'Slot 3 · Chiều (13:00)', defaultTime: '13:00' },
+  { value: 'SLOT_4_EVENING', label: 'Slot 4 · Tối / Tan học (17:30)', defaultTime: '17:30' },
 ]
 
 export const SLOT_LABELS: Record<string, string> = {
@@ -26,6 +32,10 @@ export const SLOT_LABELS: Record<string, string> = {
   SLOT_2_MORNING: 'Slot 2 · Sáng',
   SLOT_3_AFTERNOON: 'Slot 3 · Chiều',
   SLOT_4_EVENING: 'Slot 4 · Tối',
+}
+
+export function formatSlotLabel(slotKey: string): string {
+  return SLOT_LABELS[slotKey] ?? slotKey
 }
 
 export const DIRECTION_LABELS: Record<TripDirection, string> = {
@@ -142,8 +152,35 @@ export function formatTimeVN(isoDateTime: string): string {
   const date = new Date(isoDateTime)
   if (Number.isNaN(date.getTime())) return isoDateTime
   return date.toLocaleTimeString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   })
+}
+
+/**
+ * Tạo danh sách khung giờ động từ các chuyến thực tế để bộ lọc không bị cố định vào 4 slot cứng.
+ * Mỗi nhóm slot hiển thị rõ giờ khởi hành (vd: "06:30 · Slot 1 · Sáng") và sắp xếp theo giờ sớm nhất.
+ */
+export function buildDynamicSlotOptions(trips: TripSummary[]): DynamicSlotOption[] {
+  const grouped = new Map<string, Set<string>>()
+
+  for (const trip of trips) {
+    const times = grouped.get(trip.slotKey) ?? new Set<string>()
+    times.add(formatTimeVN(trip.departureTime))
+    grouped.set(trip.slotKey, times)
+  }
+
+  return Array.from(grouped.entries())
+    .map(([value, timeSet]) => {
+      const times = Array.from(timeSet).sort()
+      const slotName = formatSlotLabel(value)
+      return {
+        value,
+        times,
+        label: `${times.join(', ')} · ${slotName}`,
+      }
+    })
+    .sort((a, b) => (a.times[0] ?? '').localeCompare(b.times[0] ?? ''))
 }

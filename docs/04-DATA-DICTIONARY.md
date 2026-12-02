@@ -52,7 +52,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 | `id` | `UUID` | Có | `PK` | Mã chuyến. |
 | `trip_code` | `STRING(30)` | Có | `UNIQUE` | Mã chuyến dễ đọc (vd: `FB-20261201-M1-01`). |
 | `service_date` | `DATE` | Có | Index | Ngày chạy của chuyến (`YYYY-MM-DD`). |
-| `slot_key` | `STRING(30)` | Có | Index | Mã khung slot cố định (vd: `SLOT_1_MORNING`, `SLOT_2_MORNING`, `SLOT_3_AFTERNOON`, `SLOT_4_EVENING`). |
+| `slot_key` | `STRING(30)` | Có | Index | Mã khung giờ / slot (vd: `SLOT_1_MORNING`, `SLOT_2_MORNING`, `SLOT_3_AFTERNOON`, `SLOT_4_EVENING` hoặc mã tùy chỉnh). |
 | `direction` | `ENUM` | Có | `TO_CAMPUS` \| `FROM_CAMPUS` | Chiều di chuyển: đến ĐH FPT hoặc rời ĐH FPT. |
 | `origin_stop_id` | `UUID` | Có | `FK -> stops.id` | Điểm xuất phát cố định. |
 | `destination_stop_id` | `UUID` | Có | `FK -> stops.id` | Điểm kết thúc cố định (`!= origin_stop_id`). |

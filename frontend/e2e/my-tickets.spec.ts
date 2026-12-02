@@ -66,7 +66,7 @@ test('tab Đang hoạt động: tuyến, ngày giờ, ca, nhãn trạng thái v�
   await expect(page.getByText('Đã có chỗ')).toBeVisible()
   await expect(page.getByText('Đang chờ #3')).toBeVisible()
   await expect(page.getByText('KTX ĐHQG')).toHaveCount(2)
-  await expect(page.getByText('06:30 · Ca 1 · Sáng')).toHaveCount(2)
+  await expect(page.getByText('06:30 · Slot 1 · Sáng')).toHaveCount(2)
   await expect(page.getByText('05/12/2026').first()).toBeVisible()
   // Chỉ vé canCancel = false mới có chú thích.
   await expect(page.getByText('Đã chốt danh sách, không thể hủy')).toHaveCount(1)

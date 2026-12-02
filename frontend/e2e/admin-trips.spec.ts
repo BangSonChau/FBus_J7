@@ -103,6 +103,14 @@ test('ADMIN mở chuyến: đổi chiều tự giới hạn điểm đầu/cuố
   const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
   await expect(listView.getByText('FB-20261203-NEW001')).toBeVisible()
   await expect(listView.getByText('45/45')).toBeVisible()
+
+  // Mở chuyến với mã khung giờ tùy chỉnh và giờ chạy tự do
+  await page.locator('#trip-slot').click()
+  await page.getByRole('option', { name: /Tùy chỉnh/ }).click()
+  await page.locator('#trip-slot-custom').fill('CA_TRUA_11H')
+  await page.getByLabel('Giờ khởi hành *').fill('11:15')
+  await page.getByRole('button', { name: 'Mở chuyến xe' }).click()
+  await expect(listView.getByText('CA_TRUA_11H')).toBeVisible()
 })
 
 test('validate client (capacity < 1, giờ quá khứ) và hiển thị VALIDATION_ERROR từ server', async ({

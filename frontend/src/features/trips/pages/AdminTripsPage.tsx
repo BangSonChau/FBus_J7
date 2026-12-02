@@ -19,9 +19,9 @@ import { SlotIcon } from '../components/SlotIcon'
 import { useActiveStops } from '../hooks/useActiveStops'
 import { useTripsByDate } from '../hooks/useTripsByDate'
 import {
-  SLOT_LABELS,
   TRIP_STATUS_LABELS,
   formatLocalDateInput,
+  formatSlotLabel,
   formatTimeVN,
   getTomorrowDateInput,
   type TripSummary,
@@ -176,7 +176,7 @@ export function AdminTripsPage() {
                               </p>
                               <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                                 <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
-                                <span>{SLOT_LABELS[trip.slotKey] ?? trip.slotKey}</span>
+                                <span>{formatSlotLabel(trip.slotKey)}</span>
                               </p>
                             </TableCell>
                             <TableCell className="whitespace-normal">
@@ -228,8 +228,7 @@ export function AdminTripsPage() {
                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1">
                             <Clock className="size-3.5" />
-                            {formatTimeVN(trip.departureTime)} ·{' '}
-                            {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}
+                            {formatTimeVN(trip.departureTime)} · {formatSlotLabel(trip.slotKey)}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Users className="size-3.5" />

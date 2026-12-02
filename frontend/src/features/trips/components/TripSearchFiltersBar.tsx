@@ -14,9 +14,9 @@ import {
 import { cn } from '@/shared/lib/utils'
 import {
   DIRECTION_LABELS,
-  SLOT_OPTIONS,
   formatLocalDateInput,
   getTomorrowDateInput,
+  type DynamicSlotOption,
   type SlotKey,
   type StopItem,
   type TripDirection,
@@ -28,6 +28,7 @@ interface TripSearchFiltersBarProps {
   direction: TripDirection | 'ALL'
   stopId: string
   slotKey: SlotKey | 'ALL'
+  slotOptions: DynamicSlotOption[]
   stops: StopItem[]
   stopsLoading: boolean
   onDateChange: (date: string) => void
@@ -42,6 +43,7 @@ export function TripSearchFiltersBar({
   direction,
   stopId,
   slotKey,
+  slotOptions,
   stops,
   stopsLoading,
   onDateChange,
@@ -177,17 +179,17 @@ export function TripSearchFiltersBar({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="search-slot">Khung slot</Label>
+            <Label htmlFor="search-slot">Khung giờ</Label>
             <Select
               value={slotKey}
               onValueChange={(value) => onSlotChange(value as SlotKey | 'ALL')}
             >
               <SelectTrigger id="search-slot" className="h-9 w-full">
-                <SelectValue placeholder="Tất cả slot" />
+                <SelectValue placeholder="Tất cả khung giờ" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Tất cả slot</SelectItem>
-                {SLOT_OPTIONS.map((option) => (
+                <SelectItem value="ALL">Tất cả khung giờ</SelectItem>
+                {slotOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     <span className="inline-flex items-center gap-2">
                       <SlotIcon slotKey={option.value} className="size-3.5 text-primary" />

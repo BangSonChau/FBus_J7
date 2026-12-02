@@ -211,6 +211,16 @@ test('STUDENT tra cứu chuyến theo bộ lọc, xem đủ thông tin và đặ
   await expect.poll(() => getTripsCalls).toBeGreaterThan(callsBeforeWaitlist)
   await expect(page.getByText('Vé của tôi: Đang chờ #5')).toBeVisible()
 
+  // Mở bộ lọc Khung giờ: hiển thị động các khung giờ từ danh sách chuyến kèm giờ khởi hành rõ ràng
+  await page.getByRole('combobox', { name: 'Khung giờ' }).click()
+  await expect(page.getByRole('option', { name: '06:30 · Slot 1 · Sáng' })).toBeVisible()
+  await expect(page.getByRole('option', { name: '09:30 · Slot 2 · Sáng' })).toBeVisible()
+  await expect(page.getByRole('option', { name: '13:00 · Slot 3 · Chiều' })).toBeVisible()
+  await page.getByRole('option', { name: '06:30 · Slot 1 · Sáng' }).click()
+  await expect(page.getByText('1 chuyến')).toBeVisible()
+  await expect(page.getByText('FB-20261202-01')).toBeVisible()
+  await page.getByRole('button', { name: 'Đặt lại bộ lọc' }).click()
+
   // Lọc theo chiều TO_CAMPUS + điểm đón Vinhomes Grand Park
   await page.getByRole('button', { name: 'Đến ĐH FPT' }).click()
   await page.getByRole('combobox', { name: 'Điểm đón' }).click()
