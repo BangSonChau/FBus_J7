@@ -15,6 +15,7 @@ public sealed class TripsWebApplicationFactory(string connectionString) : WebApp
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("BackgroundJobs:Enabled", "false");
 
         var settings = new Dictionary<string, string?>
         {

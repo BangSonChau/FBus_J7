@@ -27,6 +27,7 @@
 ├── backend/
 │   ├── FBus.Api/
 │   │   ├── BackgroundJobs/
+│   │   │   └── TripLockWorker.cs
 │   │   ├── Common/
 │   │   │   ├── ApiResponse.cs
 │   │   │   ├── AppException.cs
@@ -116,6 +117,8 @@
 │   │   ├── appsettings.Development.json
 │   │   └── appsettings.json
 │   ├── FBus.Tests/
+│   │   ├── BackgroundJobs/
+│   │   │   └── TripLockWorkerTests.cs
 │   │   ├── Common/
 │   │   │   ├── ErrorCodesTests.cs
 │   │   │   └── ErrorHandlingMiddlewareTests.cs
