@@ -67,6 +67,15 @@
 │   │   │   │   │   └── BookingRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── BookingService.cs
+│   │   │   ├── Coordinator/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── CoordinatorController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── CoordinatorDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── CoordinatorRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── CoordinatorService.cs
 │   │   │   ├── Notifications/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── NotificationsController.cs
@@ -163,6 +172,8 @@
 │   │   │   │   ├── CancelBookingIntegrationTests.cs
 │   │   │   │   ├── MyBookingsIntegrationTests.cs
 │   │   │   │   └── SwitchTripIntegrationTests.cs
+│   │   │   ├── Coordinator/
+│   │   │   │   └── CoordinatorIntegrationTests.cs
 │   │   │   ├── Notifications/
 │   │   │   │   └── NotificationsIntegrationTests.cs
 │   │   │   ├── Stops/
