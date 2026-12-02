@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { AlertCircle, Bus, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { useAuth } from '@/features/auth/hooks/useAuth'
+import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
 import { Badge } from '@/shared/components/ui/badge'
 import { getErrorMessage } from '@/shared/errorMessages'
 import { TripCard } from '../components/TripCard'
@@ -21,6 +23,7 @@ interface BookingFeedback {
 }
 
 export function StudentTripsPage() {
+  const { user } = useAuth()
   const [date, setDate] = useState(() => formatLocalDateInput(new Date()))
   const [direction, setDirection] = useState<TripDirection | 'ALL'>('ALL')
   const [stopId, setStopId] = useState('ALL')
@@ -77,6 +80,12 @@ export function StudentTripsPage() {
   const loadError = stopsError ?? tripsError
   const activeError = bookingError ?? loadError
 
+  function handleResetFilters() {
+    setDirection('ALL')
+    setStopId('ALL')
+    setSlotKey('ALL')
+  }
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -84,14 +93,16 @@ export function StudentTripsPage() {
           Tra cứu & Đặt chỗ chuyến xe
         </h1>
         <p className="text-sm text-muted-foreground">
-          Chọn ngày, chiều di chuyển và điểm đón/trả để xem lịch xe và đặt chỗ nhanh chóng.
+          {user?.fullName
+            ? `Chào ${user.fullName}, chọn chuyến xe phù hợp cho lịch trình của bạn nhé.`
+            : 'Chọn ngày, chiều di chuyển và điểm đón/trả để xem lịch xe và đặt chỗ nhanh chóng.'}
         </p>
       </div>
 
       {bookingFeedback && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-xs"
+          className="animate-in fade-in slide-in-from-top-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-orange-50/70 px-4 py-3 text-sm text-foreground shadow-xs duration-200"
         >
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="size-4 shrink-0 text-primary" />
@@ -111,7 +122,7 @@ export function StudentTripsPage() {
       {activeError !== null && activeError !== undefined && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="animate-in fade-in slide-in-from-top-2 flex items-start gap-2.5 rounded-2xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive duration-200"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{getErrorMessage(activeError)}</span>
@@ -129,6 +140,7 @@ export function StudentTripsPage() {
         onDirectionChange={setDirection}
         onStopChange={setStopId}
         onSlotChange={setSlotKey}
+        onResetFilters={handleResetFilters}
       />
 
       <div className="space-y-3">
@@ -142,10 +154,8 @@ export function StudentTripsPage() {
             Đang tải danh sách chuyến xe...
           </div>
         ) : trips.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center">
-            <div className="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <Bus className="size-5" />
-            </div>
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-primary/30 bg-card px-4 py-12 text-center shadow-xs">
+            <CuteBusIllustration className="mb-3" />
             <p className="text-sm font-medium text-foreground">Không có chuyến xe phù hợp</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Thử đổi ngày chạy, chiều di chuyển hoặc điểm đón/trả khác.

@@ -203,6 +203,7 @@
 │   │   │   └── trips/
 │   │   │       ├── components/
 │   │   │       │   ├── OpenTripForm.tsx
+│   │   │       │   ├── SlotIcon.tsx
 │   │   │       │   ├── TripCard.tsx
 │   │   │       │   └── TripSearchFiltersBar.tsx
 │   │   │       ├── hooks/
@@ -228,6 +229,7 @@
 │   │   │   │   │   ├── label.tsx
 │   │   │   │   │   ├── select.tsx
 │   │   │   │   │   └── table.tsx
+│   │   │   │   ├── CuteBusIllustration.tsx
 │   │   │   │   └── FBusLogo.tsx
 │   │   │   ├── guards/
 │   │   │   │   ├── GuestRoute.tsx

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AlertCircle, ArrowRight, Calendar, CheckCircle2, Clock, Users } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Users } from 'lucide-react'
+import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
@@ -14,11 +15,13 @@ import {
 } from '@/shared/components/ui/table'
 import { getErrorMessage } from '@/shared/errorMessages'
 import { OpenTripForm } from '../components/OpenTripForm'
+import { SlotIcon } from '../components/SlotIcon'
 import { useActiveStops } from '../hooks/useActiveStops'
 import { useTripsByDate } from '../hooks/useTripsByDate'
 import {
   SLOT_LABELS,
   TRIP_STATUS_LABELS,
+  formatLocalDateInput,
   formatTimeVN,
   getTomorrowDateInput,
   type TripSummary,
@@ -41,6 +44,8 @@ export function AdminTripsPage() {
   }
 
   const loadError = stopsError ?? tripsError
+  const [todayDate] = useState(() => formatLocalDateInput(new Date()))
+  const [tomorrowDate] = useState(getTomorrowDateInput)
 
   return (
     <div className="space-y-6">
@@ -48,15 +53,12 @@ export function AdminTripsPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Mở & theo dõi chuyến xe
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Khởi tạo chuyến xe bus theo ngày, khung slot và kiểm tra lịch chạy hiện có.
-        </p>
       </div>
 
       {createdTrip && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-xs"
+          className="animate-in fade-in slide-in-from-top-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-orange-50/70 px-4 py-3 text-sm text-foreground shadow-xs duration-200"
         >
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="size-4 shrink-0 text-primary" />
@@ -92,14 +94,38 @@ export function AdminTripsPage() {
         </div>
 
         <div className="space-y-4 lg:col-span-7">
-          <Card>
+          <Card className="rounded-2xl border-border/80 shadow-xs">
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <CardTitle>Chuyến xe trong ngày</CardTitle>
                 <Badge variant="outline">{trips.length}</Badge>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayDate)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      selectedDate === todayDate
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Hôm nay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(tomorrowDate)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      selectedDate === tomorrowDate
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Ngày mai
+                  </button>
+                </div>
                 <Label htmlFor="filter-trips-date" className="sr-only">
                   Lọc danh sách chuyến theo ngày
                 </Label>
@@ -108,7 +134,7 @@ export function AdminTripsPage() {
                   type="date"
                   value={selectedDate}
                   onChange={(event) => setSelectedDate(event.target.value)}
-                  className="h-8 w-full bg-background sm:w-44"
+                  className="h-8 w-full bg-background sm:w-40"
                 />
               </div>
             </CardHeader>
@@ -120,9 +146,7 @@ export function AdminTripsPage() {
                 </div>
               ) : trips.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-12 text-center">
-                  <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                    <Calendar className="size-5" />
-                  </div>
+                  <CuteBusIllustration className="mb-3" />
                   <p className="text-sm font-medium text-foreground">
                     Chưa có chuyến nào trong ngày này
                   </p>
@@ -145,13 +169,14 @@ export function AdminTripsPage() {
                       </TableHeader>
                       <TableBody>
                         {trips.map((trip) => (
-                          <TableRow key={trip.id}>
+                          <TableRow key={trip.id} className="hover:bg-orange-50/40">
                             <TableCell className="pl-4 align-top">
                               <p className="font-mono text-xs font-semibold text-foreground">
                                 {trip.tripCode}
                               </p>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}
+                              <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
+                                <span>{SLOT_LABELS[trip.slotKey] ?? trip.slotKey}</span>
                               </p>
                             </TableCell>
                             <TableCell className="whitespace-normal">

@@ -100,7 +100,7 @@ export function AdminStopsPage() {
       {feedback && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-xs"
+          className="animate-in fade-in slide-in-from-top-2 flex items-center gap-2.5 rounded-2xl border border-primary/25 bg-orange-50/70 px-4 py-3 text-sm text-foreground shadow-xs duration-200"
         >
           <CheckCircle2 className="size-4 shrink-0 text-primary" />
           <span>{feedback}</span>

@@ -52,11 +52,14 @@ export function LoginPage() {
         : null
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center bg-muted/25 px-5 py-10">
+    <main className="flex min-h-svh flex-col items-center justify-center bg-gradient-to-br from-orange-50/70 via-background to-amber-50/45 px-5 py-10">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center space-y-3 text-center">
-          <FBusLogo size="lg" />
-          <div className="space-y-1">
+          <FBusLogo size="lg" className="shadow-md shadow-primary/20" />
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-0.5 text-xs font-medium text-primary">
+              FPTU Shuttle Bus · TP.HCM
+            </span>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">F-BUS</h1>
             <p className="text-sm text-muted-foreground">
               Đăng nhập bằng tài khoản Google để tiếp tục
