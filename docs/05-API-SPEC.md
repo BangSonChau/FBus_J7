@@ -167,7 +167,7 @@
       "direction": "TO_CAMPUS",
       "originStop": { "id": "uuid-ktx", "code": "KTX_DHQG", "name": "Trạm xe bus KTX ĐHQG TP.HCM" },
       "destinationStop": { "id": "uuid-fptu", "code": "FPTU_HCM", "name": "Đại học FPT TP.HCM" },
-      "departureTime": "2026-12-01T06:45:00+07:00",
+      "departureTime": "2026-12-01T06:15:00+07:00",
       "vehicleLabel": "F-Bus 01 (51B-123.45)",
       "capacity": 45,
       "availableSeats": 3,
@@ -368,7 +368,8 @@
   "vehicleLabel": "F-Bus 01 (51B-123.45)"
 }
 ```
-- **Ràng buộc `slotKey` & `departureTime` (`BR-03`, giờ Việt Nam, gồm cả 2 biên; sai ⇒ `400 VALIDATION_ERROR`):** `slotKey` chỉ nhận 1 trong 4 ca cố định; `TO_CAMPUS` xuất phát trong `[slotStart − 90 phút, slotStart − 30 phút]`, `FROM_CAMPUS` trong `[slotEnd + 15 phút, slotEnd + 60 phút]`.
+- **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`).
+- **Ràng buộc giờ theo Slot (`BR-03`):** `slotKey` phải thuộc 4 khung ca cấu hình trong hệ thống (`SLOT_1_MORNING` `07:00–09:15`, `SLOT_2_MORNING` `09:30–11:45`, `SLOT_3_AFTERNOON` `12:30–14:45`, `SLOT_4_EVENING` `15:00–17:15`). `departureTime` (tính theo `+07:00`) phải nằm trong `[slotStart - 90p, slotStart - 30p]` với `TO_CAMPUS`, hoặc `[slotEnd + 15p, slotEnd + 60p]` với `FROM_CAMPUS` — sai trả `400 VALIDATION_ERROR`.
 
 | `slotKey` | Giờ ca | `TO_CAMPUS` | `FROM_CAMPUS` |
 | :--- | :--- | :--- | :--- |
@@ -376,8 +377,6 @@
 | `SLOT_2_MORNING` | 09:30–11:45 | 08:00–09:00 | 12:00–12:45 |
 | `SLOT_3_AFTERNOON` | 12:30–14:45 | 11:00–12:00 | 15:00–15:45 |
 | `SLOT_4_EVENING` | 15:00–17:15 | 13:30–14:30 | 17:30–18:15 |
-
-- **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`).
 
 ### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
 - **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`

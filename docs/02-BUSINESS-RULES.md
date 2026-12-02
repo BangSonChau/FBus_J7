@@ -14,10 +14,18 @@
   Mọi chuyến đều đi theo một trong hai chiều:
   - `TO_CAMPUS`: Từ một trạm tập kết (Vinhomes, KTX ĐHQG TP.HCM, ĐH GTVT, ...) → Đại học FPT.
   - `FROM_CAMPUS`: Từ Đại học FPT → một trạm tập kết.
-- **BR-03 (Chạy theo khung slot cố định):**
-  Mỗi chuyến phải gắn với một **ngày chạy (`serviceDate`)**, một **khung slot (`slotKey`)** và một **giờ khởi hành (`departureTime`)** cố định nhằm đưa/đón sinh viên trước hoặc sau giờ vào slot học.
-  - `slotKey` chỉ gồm **4 ca học cố định** của FPTU (giờ Việt Nam): `SLOT_1_MORNING` 07:00–09:15, `SLOT_2_MORNING` 09:30–11:45, `SLOT_3_AFTERNOON` 12:30–14:45, `SLOT_4_EVENING` 15:00–17:15. Không cho tạo mã slot tự do (sẽ làm sai `BR-09`/`BR-10`).
-  - Giờ khởi hành phải nằm trong khung (gồm cả 2 biên): chiều `TO_CAMPUS` theo **giờ bắt đầu** ca — `[slotStart − 90 phút, slotStart − 30 phút]`; chiều `FROM_CAMPUS` theo **giờ kết thúc** ca — `[slotEnd + 15 phút, slotEnd + 60 phút]`. Ngoài khung ⇒ `400 VALIDATION_ERROR` (xem bảng trong `05-API-SPEC.md` §6.2).
+- **BR-03 (Khung ca `slotKey` theo giờ học ĐH FPT & kiểm soát khoảng giờ khởi hành):**
+  Mỗi chuyến phải gắn với một **ngày chạy (`serviceDate`)**, một **khung ca (`slotKey`)** và một **giờ khởi hành (`departureTime`)** cụ thể do Quản trị viên (`ADMIN`) thiết lập khi mở chuyến.
+  - Bốn khung giờ học chuẩn của ĐH FPT TP.HCM được lưu trong cấu hình hệ thống *(không cần bảng DB riêng)*:
+    - `SLOT_1_MORNING`: `07:00 – 09:15`
+    - `SLOT_2_MORNING`: `09:30 – 11:45`
+    - `SLOT_3_AFTERNOON`: `12:30 – 14:45`
+    - `SLOT_4_EVENING`: `15:00 – 17:15`
+  - Các trạm khác nhau và hai chiều đi/về (`TO_CAMPUS`, `FROM_CAMPUS`) được phép có **giờ khởi hành khác nhau**, **nhưng bắt buộc phải nằm trong khoảng giờ hợp lệ của `slotKey` theo chiều (theo múi giờ Việt Nam `+07:00`)** để không quá sớm hoặc quá trễ so với ca học:
+    - Chiều **`TO_CAMPUS`** (từ trạm đến ĐH FPT — trễ nhất **30 phút trước giờ vào slot** tùy khoảng cách để kịp giờ học): nằm trong `[slotStart - 90 phút, slotStart - 30 phút]` *(cấu hình: `TO_CAMPUS_EARLY_MINUTES = 90`, `TO_CAMPUS_LATEST_BEFORE_START_MINUTES = 30`)*.
+    - Chiều **`FROM_CAMPUS`** (từ ĐH FPT về trạm — xuất phát **sớm nhất 15 phút** và **trễ nhất 60 phút** sau khi kết thúc slot): nằm trong `[slotEnd + 15 phút, slotEnd + 60 phút]` *(cấu hình: `FROM_CAMPUS_MIN_AFTER_END_MINUTES = 15`, `FROM_CAMPUS_MAX_AFTER_END_MINUTES = 60`)*.
+    - Nếu `departureTime` nằm ngoài khoảng hợp lệ của `(slotKey, direction)` → từ chối với `400 VALIDATION_ERROR`.
+  - `slotKey` dùng ở tầng nghiệp vụ để **gom theo ca học** phục vụ giới hạn tối đa 1 vé active/ca (`BR-09`) và đổi chuyến cùng ca (`BR-10`); giao diện sinh viên phải hiển thị **giờ khởi hành thực tế (`departureTime`)** của từng chuyến theo trạm và chiều, không dùng nhãn ca cố định gây hiểu nhầm mọi trạm chạy cùng giờ.
 - **BR-04 (Sức chứa & thời gian mở chuyến hợp lệ):**
   Khi Quản trị viên (`ADMIN`) mở chuyến, sức chứa (`capacity`) phải là số nguyên dương (`capacity >= 1`) và `departureTime` phải nằm ở tương lai so với thời điểm tạo chuyến. `ADMIN` chịu trách nhiệm quản lý danh mục điểm tập kết (`Stop`).
 
