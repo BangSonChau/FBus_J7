@@ -51,6 +51,7 @@ builder.Services.AddScoped<NotificationService>();
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
 {
     builder.Services.AddHostedService<TripLockWorker>();
+    builder.Services.AddHostedService<PickupReminderWorker>();
 }
 
 builder.Services.AddControllers()
