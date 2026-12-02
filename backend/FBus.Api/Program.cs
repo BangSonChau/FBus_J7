@@ -5,6 +5,8 @@ using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Features.Auth.Services;
 using FBus.Api.Features.Bookings.Repositories;
 using FBus.Api.Features.Bookings.Services;
+using FBus.Api.Features.Coordinator.Repositories;
+using FBus.Api.Features.Coordinator.Services;
 using FBus.Api.Features.Notifications.Repositories;
 using FBus.Api.Features.Notifications.Services;
 using FBus.Api.Features.Stops.Repositories;
@@ -50,6 +52,8 @@ builder.Services.AddScoped<NotificationRepository>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ViolationRepository>();
 builder.Services.AddScoped<ViolationService>();
+builder.Services.AddScoped<CoordinatorRepository>();
+builder.Services.AddScoped<CoordinatorService>();
 
 // Background jobs (docs/06-PLAN.md §3). Test API tắt bằng BackgroundJobs:Enabled=false để worker không đụng dữ liệu test.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))

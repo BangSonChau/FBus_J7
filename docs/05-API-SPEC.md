@@ -334,6 +334,8 @@
 ```
   *(Giá trị hợp lệ: `"BOARDED"` | `"NO_SHOW"` | `"CONFIRMED"` để hoàn tác nếu tick nhầm trước khi Complete)*
 - **Response `200 OK`:** Trả về thông tin vé đã cập nhật cùng bộ đếm đối chiếu mới nhất (`boardedCount`, `confirmedCount`, `capacity`).
+- **Quy tắc (`BR-19`):** `start-boarding` chỉ chuyển được từ `LOCKED` sang `BOARDING`; `attendance` chỉ dùng khi chuyến đang `BOARDING` và vé đang `CONFIRMED`/`BOARDED`/`NO_SHOW` (đổi qua lại tự do trước khi hoàn tất; đặt lại cùng trạng thái vẫn `200`). `BOARDED` ghi `boardedAt` + `checkedBy`, `NO_SHOW` ghi `checkedBy` (xóa `boardedAt`), hoàn tác về `CONFIRMED` xóa cả hai. `confirmedCount` là số vé đang chiếm ghế (`CONFIRMED` + `BOARDED` + `NO_SHOW`), nên luôn `boardedCount <= confirmedCount <= capacity`.
+- **Mã lỗi (§5.1 – §5.2):** `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE` (chỉ `COORDINATOR`), `404 RESOURCE_NOT_FOUND` (chuyến không tồn tại, hoặc vé không thuộc chuyến), `409 INVALID_STATE_TRANSITION` (chuyến/vé sai trạng thái), `400 VALIDATION_ERROR` (`status` thiếu hoặc không thuộc `BOARDED`/`NO_SHOW`/`CONFIRMED`).
 
 ### 5.3. Hoàn tất chuyến & Chốt No-Show
 - **Endpoint:** `POST /coordinator/trips/{tripId}/complete`
