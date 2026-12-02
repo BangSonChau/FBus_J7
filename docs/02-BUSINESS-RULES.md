@@ -26,8 +26,10 @@
     - Chiều **`FROM_CAMPUS`** (từ ĐH FPT về trạm — xuất phát **sớm nhất 15 phút** và **trễ nhất 60 phút** sau khi kết thúc slot): nằm trong `[slotEnd + 15 phút, slotEnd + 60 phút]` *(cấu hình: `FROM_CAMPUS_MIN_AFTER_END_MINUTES = 15`, `FROM_CAMPUS_MAX_AFTER_END_MINUTES = 60`)*.
     - Nếu `departureTime` nằm ngoài khoảng hợp lệ của `(slotKey, direction)` → từ chối với `400 VALIDATION_ERROR`.
   - `slotKey` dùng ở tầng nghiệp vụ để **gom theo ca học** phục vụ giới hạn tối đa 1 vé active/ca (`BR-09`) và đổi chuyến cùng ca (`BR-10`); giao diện sinh viên phải hiển thị **giờ khởi hành thực tế (`departureTime`)** của từng chuyến theo trạm và chiều, không dùng nhãn ca cố định gây hiểu nhầm mọi trạm chạy cùng giờ.
-- **BR-04 (Sức chứa & thời gian mở chuyến hợp lệ):**
-  Khi Quản trị viên (`ADMIN`) mở chuyến, sức chứa (`capacity`) phải là số nguyên dương (`capacity >= 1`) và `departureTime` phải nằm ở tương lai so với thời điểm tạo chuyến. `ADMIN` chịu trách nhiệm quản lý danh mục điểm tập kết (`Stop`).
+- **BR-04 (Quản lý đội xe, Sức chứa & Thời gian mở chuyến hợp lệ):**
+  - Hệ thống quản lý danh mục **Xe bus (`Vehicle`)** gồm: tên/mã xe (`name`), biển số chuẩn hóa duy nhất (`licensePlate`), màu xe (`color`), số ghế thật (`capacity >= 1`), **trạm ngoài trường phụ trách bắt buộc (`assignedStopId`, với `isCampus = false`)** và trạng thái hoạt động (`isActive`). Không xóa cứng xe đã từng gắn chuyến để giữ lịch sử; khi sửa giảm `capacity` của xe, hệ thống chặn nếu nhỏ hơn số ghế đã giữ trên bất kỳ chuyến tương lai chưa kết thúc nào.
+  - Khi Quản trị viên (`ADMIN`) mở chuyến (`POST /admin/trips`), **bắt buộc chọn 1 xe (`vehicleId`)** đang hoạt động (`isActive = true`) thuộc đúng trạm ngoài trường của tuyến. Hệ thống tự động lấy sức chứa mặc định từ `vehicle.capacity` (cho phép giữ nguyên hoặc điều chỉnh `1 <= capacity <= vehicle.capacity`, từ chối nếu vượt số ghế thật của xe), và `departureTime` phải nằm ở tương lai.
+  - **Chống trùng xe theo Slot & Chiều (`409 VEHICLE_CONFLICT`):** Trong cùng tổ hợp `(serviceDate, slotKey, direction)`, mỗi xe chỉ được phân cho **tối đa 1 chuyến chưa hủy (`status != CANCELLED`)**. Một xe vẫn có thể chạy 1 chuyến `TO_CAMPUS` và 1 chuyến `FROM_CAMPUS` trong cùng ngày & cùng slot (hai khung giờ cách nhau theo `BR-03`); nếu chuyến cũ chuyển sang `CANCELLED`, xe được giải phóng để chọn lại. `ADMIN` chịu trách nhiệm quản lý danh mục điểm tập kết (`Stop`) và danh mục xe (`Vehicle`).
 
 ---
 
@@ -96,7 +98,8 @@
 ## Nhóm 5: Điều hành (Admin), Điểm danh (Điều phối viên) & Xử lý No-Show (`BR-18` – `BR-22`)
 
 - **BR-18 (Phân quyền điều hành chuyến & Xem danh sách tách biệt):**
-  - Chỉ `ADMIN` có quyền mở chuyến, cập nhật giờ khởi hành hoặc hủy chuyến (khi chuyến chưa `COMPLETED`/`CANCELLED`). Khi `ADMIN` đổi giờ hoặc hủy chuyến, hệ thống gửi thông báo ngay tới toàn bộ sinh viên có vé active trên chuyến; nếu hủy chuyến, toàn bộ vé active chuyển sang `CANCELLED` (không tính lỗi cho sinh viên).
+  - Chỉ `ADMIN` có quyền quản lý danh mục trạm (`Stop`) và xe (`Vehicle`), mở chuyến, cập nhật giờ khởi hành, đổi xe hoặc hủy chuyến (khi chuyến chưa `COMPLETED`/`CANCELLED`). Khi `ADMIN` đổi giờ, đổi xe hoặc hủy chuyến, hệ thống gửi thông báo ngay tới toàn bộ sinh viên có vé active (`CONFIRMED` / `WAITLISTED`) trên chuyến; nếu hủy chuyến, toàn bộ vé active chuyển sang `CANCELLED` (không tính lỗi cho sinh viên và giải phóng xe đã gán).
+  - Khi `ADMIN` **đổi xe** cho chuyến chưa `COMPLETED`/`CANCELLED` (`PATCH /admin/trips/{tripId}/vehicle`, bắt buộc kèm `reason`): xe mới phải đang `isActive = true`, thuộc đúng trạm ngoài trường của tuyến, chưa bận ở `(serviceDate, slotKey, direction)` khác chưa hủy, và `newVehicle.capacity >= bookedSeats` (`capacity - availableSeats` hiện tại). Hệ thống cập nhật lại `capacity` và `availableSeats = newCapacity - bookedSeats` theo xe mới; nếu chuyến đang `OPEN` trước `T - 12 giờ` có thêm ghế trống và đang có `WAITLISTED`, tự động đẩy hàng chờ theo `BR-14`.
   - `COORDINATOR` có quyền xem tách biệt 2 danh sách của mỗi chuyến để phục vụ đón khách (nhưng không được sửa lịch/hủy/mở chuyến):
     1. **Danh sách có chỗ:** gồm các vé `CONFIRMED`, `BOARDED`, `NO_SHOW`.
     2. **Danh sách chờ:** gồm các vé `WAITLISTED` theo đúng thứ tự `queueSeq` (trước khi chốt danh sách).
@@ -128,7 +131,7 @@
 - **BR-23 (Các sự kiện sinh In-app Notification):**
   Hệ thống tạo bản ghi `Notification` cho sinh viên trong các trường hợp:
   1. `PICKUP_REMINDER`: Nhắc giờ đón trước khi xe chạy (mặc định tại `T - 45 phút` *(cấu hình)* cho sinh viên giữ vé `CONFIRMED`).
-  2. `TRIP_RESCHEDULED` / `TRIP_CANCELLED`: Quản trị viên đổi giờ chạy hoặc hủy chuyến.
+  2. `TRIP_RESCHEDULED` / `TRIP_VEHICLE_CHANGED` / `TRIP_CANCELLED`: Quản trị viên đổi giờ chạy, đổi xe (kèm biển số và màu xe mới) hoặc hủy chuyến.
   3. `WAITLIST_PROMOTED`: Tự động được đẩy từ hàng chờ lên có chỗ chính thức (`CONFIRMED`) — kèm lời nhắc chủ động hủy trước mốc chốt danh sách (`T - 12 giờ`) nếu không còn nhu cầu đi để đẩy người đứng sau lên.
   4. `WAITLIST_EXPIRED`: Chuyến đã chốt danh sách tại mốc `T - 12 giờ` mà vé chờ chưa được đẩy lên (hoặc bị bỏ qua do đang bị khóa đặt chỗ).
   5. `NO_SHOW_WARNING` / `BOOKING_RESTRICTED`: Cảnh báo vắng mặt hoặc thông báo tạm khóa đặt chỗ.
@@ -152,5 +155,5 @@
   - Quyền hạn giữa 3 vai trò được tách bạch rõ:
     - **`STUDENT`**: tra cứu trạm/chuyến; đặt chỗ/vào hàng chờ; xem vé cá nhân; hủy vé và đổi chuyến trên vé của chính mình; xem và đánh dấu đã đọc thông báo của chính mình.
     - **`COORDINATOR`**: tra cứu trạm/chuyến; xem danh sách có chỗ/hàng chờ (`roster`), bắt đầu đón khách (`BOARDING`), điểm danh (`BOARDED`/`NO_SHOW`), hoàn tất chuyến (`COMPLETED`); xem và đánh dấu đã đọc thông báo của chính mình. Không có quyền đặt vé, không được mở/sửa/hủy chuyến hay gỡ khóa vi phạm.
-    - **`ADMIN`**: tra cứu trạm/chuyến; quản lý điểm tập kết (`Stop`); mở/đổi giờ/hủy chuyến; xem nhật ký vi phạm `NO_SHOW` và gỡ khóa đặt chỗ cho sinh viên; xem và đánh dấu đã đọc thông báo của chính mình. Không thực hiện điểm danh thay `COORDINATOR` và không đặt vé như `STUDENT`.
+    - **`ADMIN`**: tra cứu trạm/chuyến; quản lý điểm tập kết (`Stop`) và danh mục xe (`Vehicle`); mở/đổi giờ/đổi xe/hủy chuyến; xem nhật ký vi phạm `NO_SHOW` và gỡ khóa đặt chỗ cho sinh viên; xem và đánh dấu đã đọc thông báo của chính mình. Không thực hiện điểm danh thay `COORDINATOR` và không đặt vé như `STUDENT`.
   - **Quyền sở hữu tài nguyên cá nhân (Ownership):** Các thao tác trên vé (`cancel`, `switch-trip`) chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) mới được phép thực hiện; các thao tác trên thông báo (`read`) chỉ chủ sở hữu thông báo (`notification.user_id == currentUser.id`) mới được phép thực hiện.

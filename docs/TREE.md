@@ -209,6 +209,10 @@
 │   ├── FBus.slnx
 │   └── global.json
 ├── docs/
+│   ├── architecture/
+│   │   └── vehicles-fleet-design.md
+│   ├── product/
+│   │   └── vehicles-fleet-management.md
 │   ├── superpowers/
 │   │   └── specs/
 │   │       └── 2026-11-30-tech-stack-conventions-workflow-design.md
