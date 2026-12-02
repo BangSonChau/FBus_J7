@@ -16,25 +16,22 @@ import {
   DIRECTION_LABELS,
   formatLocalDateInput,
   getTomorrowDateInput,
-  type DynamicSlotOption,
-  type SlotKey,
   type StopItem,
   type TripDirection,
 } from '../types'
-import { SlotIcon } from './SlotIcon'
 
 interface TripSearchFiltersBarProps {
   date: string
   direction: TripDirection | 'ALL'
   stopId: string
-  slotKey: SlotKey | 'ALL'
-  slotOptions: DynamicSlotOption[]
+  departureTime: string | 'ALL'
+  departureTimes: string[]
   stops: StopItem[]
   stopsLoading: boolean
   onDateChange: (date: string) => void
   onDirectionChange: (direction: TripDirection | 'ALL') => void
   onStopChange: (stopId: string) => void
-  onSlotChange: (slotKey: SlotKey | 'ALL') => void
+  onDepartureTimeChange: (time: string | 'ALL') => void
   onResetFilters: () => void
 }
 
@@ -42,20 +39,20 @@ export function TripSearchFiltersBar({
   date,
   direction,
   stopId,
-  slotKey,
-  slotOptions,
+  departureTime,
+  departureTimes,
   stops,
   stopsLoading,
   onDateChange,
   onDirectionChange,
   onStopChange,
-  onSlotChange,
+  onDepartureTimeChange,
   onResetFilters,
 }: TripSearchFiltersBarProps) {
   const pickupStops = stops.filter((stop) => !stop.isCampus && stop.isActive)
   const [todayDate] = useState(() => formatLocalDateInput(new Date()))
   const [tomorrowDate] = useState(getTomorrowDateInput)
-  const hasActiveFilter = direction !== 'ALL' || stopId !== 'ALL' || slotKey !== 'ALL'
+  const hasActiveFilter = direction !== 'ALL' || stopId !== 'ALL' || departureTime !== 'ALL'
 
   const stopLabel =
     direction === 'TO_CAMPUS'
@@ -86,7 +83,7 @@ export function TripSearchFiltersBar({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[190px_minmax(280px,1.35fr)_1fr_1fr] lg:items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[190px_minmax(280px,1.35fr)_1fr] lg:items-end">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="search-date">Ngày chạy</Label>
@@ -177,28 +174,47 @@ export function TripSearchFiltersBar({
               </SelectContent>
             </Select>
           </div>
+        </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="search-slot">Khung giờ</Label>
-            <Select
-              value={slotKey}
-              onValueChange={(value) => onSlotChange(value as SlotKey | 'ALL')}
+        <div className="space-y-1.5">
+          <Label>Giờ khởi hành</Label>
+          <div
+            role="group"
+            aria-label="Giờ khởi hành"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <button
+              type="button"
+              aria-pressed={departureTime === 'ALL'}
+              onClick={() => onDepartureTimeChange('ALL')}
+              className={cn(
+                'min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                departureTime === 'ALL'
+                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                  : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+              )}
             >
-              <SelectTrigger id="search-slot" className="h-9 w-full">
-                <SelectValue placeholder="Tất cả khung giờ" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả khung giờ</SelectItem>
-                {slotOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <span className="inline-flex items-center gap-2">
-                      <SlotIcon slotKey={option.value} className="size-3.5 text-primary" />
-                      <span>{option.label}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              Tất cả giờ
+            </button>
+            {departureTimes.map((time) => {
+              const active = departureTime === time
+              return (
+                <button
+                  key={time}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onDepartureTimeChange(time)}
+                  className={cn(
+                    'min-h-8 rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                  )}
+                >
+                  {time}
+                </button>
+              )
+            })}
           </div>
         </div>
       </CardContent>
