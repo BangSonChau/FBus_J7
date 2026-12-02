@@ -104,13 +104,27 @@ test('ADMIN mở chuyến: đổi chiều tự giới hạn điểm đầu/cuố
   await expect(listView.getByText('FB-20261203-NEW001')).toBeVisible()
   await expect(listView.getByText('45/45')).toBeVisible()
 
-  // Mở chuyến với mã khung giờ tùy chỉnh và giờ chạy tự do
+  // Không còn mã slot tự do
   await page.locator('#trip-slot').click()
-  await page.getByRole('option', { name: /Tùy chỉnh/ }).click()
-  await page.locator('#trip-slot-custom').fill('CA_TRUA_11H')
-  await page.getByLabel('Giờ khởi hành *').fill('11:15')
+  await expect(page.getByRole('option', { name: /Tùy chỉnh/ })).toHaveCount(0)
+  await page.getByRole('option', { name: /Slot 1/ }).click()
+
+  // Rời ĐH FPT + Slot 1 (kết thúc 09:15) ⇒ giờ cho phép 09:30–10:15, mặc định đầu khung
+  await expect(page.getByText('Giờ cho phép: 09:30–10:15')).toBeVisible()
+  await expect(page.getByLabel('Giờ khởi hành *')).toHaveValue('09:30')
+
+  // Giờ Admin đã nhập không bị ghi đè khi đổi slot; chỉ báo lỗi nếu ngoài khung mới
+  await page.getByLabel('Giờ khởi hành *').fill('10:00')
+  await page.locator('#trip-slot').click()
+  await page.getByRole('option', { name: /Slot 2/ }).click()
+  await expect(page.getByLabel('Giờ khởi hành *')).toHaveValue('10:00')
+  await expect(page.getByText('Giờ cho phép: 12:00–12:45')).toBeVisible()
   await page.getByRole('button', { name: 'Mở chuyến xe' }).click()
-  await expect(listView.getByText('CA_TRUA_11H')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('phải trong khoảng 12:00–12:45')
+
+  // Chiều Đến ĐH FPT tính theo giờ bắt đầu ca: Slot 2 (09:30) ⇒ 08:00–09:00
+  await page.getByRole('button', { name: 'Đến ĐH FPT' }).click()
+  await expect(page.getByText('Giờ cho phép: 08:00–09:00')).toBeVisible()
 })
 
 test('validate client (capacity < 1, giờ quá khứ) và hiển thị VALIDATION_ERROR từ server', async ({
