@@ -115,6 +115,73 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.ToTable("bookings", (string)null);
                 });
 
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_read");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("message");
+
+                    b.Property<Guid?>("RelatedBookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_booking_id");
+
+                    b.Property<Guid?>("RelatedTripId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_trip_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notifications");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_notifications_created_at");
+
+                    b.HasIndex("RelatedBookingId")
+                        .HasDatabaseName("ix_notifications_related_booking_id");
+
+                    b.HasIndex("RelatedTripId")
+                        .HasDatabaseName("ix_notifications_related_trip_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_notifications_user_id");
+
+                    b.ToTable("notifications", (string)null);
+                });
+
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Stop", b =>
                 {
                     b.Property<Guid>("Id")
@@ -423,6 +490,34 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.Navigation("Student");
 
                     b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Notification", b =>
+                {
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Booking", "RelatedBooking")
+                        .WithMany()
+                        .HasForeignKey("RelatedBookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notifications_bookings_related_booking_id");
+
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Trip", "RelatedTrip")
+                        .WithMany()
+                        .HasForeignKey("RelatedTripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notifications_trips_related_trip_id");
+
+                    b.HasOne("FBus.Api.Infrastructure.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_users_user_id");
+
+                    b.Navigation("RelatedBooking");
+
+                    b.Navigation("RelatedTrip");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Trip", b =>

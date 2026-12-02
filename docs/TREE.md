@@ -88,11 +88,13 @@
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
+│   │   │   │   ├── NotificationConfiguration.cs
 │   │   │   │   ├── StopConfiguration.cs
 │   │   │   │   ├── TripConfiguration.cs
 │   │   │   │   └── UserConfiguration.cs
 │   │   │   ├── Entities/
 │   │   │   │   ├── Booking.cs
+│   │   │   │   ├── Notification.cs
 │   │   │   │   ├── Stop.cs
 │   │   │   │   ├── Trip.cs
 │   │   │   │   └── User.cs
@@ -101,6 +103,8 @@
 │   │   │   │   ├── 20261201165725_20261201_InitialSchema.cs
 │   │   │   │   ├── 20261201171531_AddBookingQueueSeqUniqueIndex.Designer.cs
 │   │   │   │   ├── 20261201171531_AddBookingQueueSeqUniqueIndex.cs
+│   │   │   │   ├── 20261202121014_AddNotifications.Designer.cs
+│   │   │   │   ├── 20261202121014_AddNotifications.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs
