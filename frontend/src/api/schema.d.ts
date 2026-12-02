@@ -356,6 +356,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coordinator/trips/{tripId}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tripId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfRosterResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfRosterResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfRosterResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/my": {
         parameters: {
             query?: never;
@@ -1317,6 +1389,11 @@ export interface components {
             data: null | components["schemas"]["ReadAllResponse"];
             message: string;
         };
+        ApiResponseOfRosterResponse: {
+            success: boolean;
+            data: null | components["schemas"]["RosterResponse"];
+            message: string;
+        };
         ApiResponseOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"];
@@ -1466,6 +1543,51 @@ export interface components {
         ReadAllResponse: {
             /** Format: int32 */
             unreadCount: number;
+        };
+        RosterResponse: {
+            trip: components["schemas"]["RosterTripDto"];
+            confirmedList: components["schemas"]["RosterTicketDto"][];
+            waitlist: components["schemas"]["RosterWaitlistDto"][];
+        };
+        RosterTicketDto: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            studentId: string;
+            studentCode: null | string;
+            fullName: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            boardedAt: null | string;
+        };
+        RosterTripDto: {
+            /** Format: uuid */
+            id: string;
+            tripCode: string;
+            status: components["schemas"]["TripStatus"];
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            confirmedCount: number;
+            /** Format: int32 */
+            boardedCount: number;
+            /** Format: int32 */
+            noShowCount: number;
+            /** Format: int32 */
+            waitlistCount: number;
+        };
+        RosterWaitlistDto: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            studentId: string;
+            studentCode: null | string;
+            fullName: string;
+            /** Format: int32 */
+            queueSeq: number;
+            /** Format: int32 */
+            waitlistPosition: number;
+            status: components["schemas"]["BookingStatus"];
         };
         RescheduleTripRequest: {
             /** Format: date-time */

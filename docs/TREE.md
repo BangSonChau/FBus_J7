@@ -230,6 +230,7 @@
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
 │   │   ├── auth.spec.ts
+│   │   ├── coordinator.spec.ts
 │   │   ├── fixtures.ts
 │   │   ├── my-tickets.spec.ts
 │   │   ├── notifications.spec.ts
@@ -272,6 +273,15 @@
 │   │   │   │   │   └── MyTicketsPage.tsx
 │   │   │   │   ├── services/
 │   │   │   │   │   └── bookings.service.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── coordinator/
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useCoordinatorRoster.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   ├── CoordinatorRosterPage.tsx
+│   │   │   │   │   └── CoordinatorTripsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── coordinator.service.ts
 │   │   │   │   └── types.ts
 │   │   │   ├── notifications/
 │   │   │   │   ├── components/
