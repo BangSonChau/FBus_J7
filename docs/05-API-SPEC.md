@@ -363,18 +363,27 @@
   "direction": "TO_CAMPUS",
   "originStopId": "uuid-ktx",
   "destinationStopId": "uuid-fptu",
-  "departureTime": "2026-12-01T06:45:00+07:00",
+  "departureTime": "2026-12-01T06:15:00+07:00",
   "capacity": 45,
   "vehicleLabel": "F-Bus 01 (51B-123.45)"
 }
 ```
+- **Ràng buộc `slotKey` & `departureTime` (`BR-03`, giờ Việt Nam, gồm cả 2 biên; sai ⇒ `400 VALIDATION_ERROR`):** `slotKey` chỉ nhận 1 trong 4 ca cố định; `TO_CAMPUS` xuất phát trong `[slotStart − 90 phút, slotStart − 30 phút]`, `FROM_CAMPUS` trong `[slotEnd + 15 phút, slotEnd + 60 phút]`.
+
+| `slotKey` | Giờ ca | `TO_CAMPUS` | `FROM_CAMPUS` |
+| :--- | :--- | :--- | :--- |
+| `SLOT_1_MORNING` | 07:00–09:15 | 05:30–06:30 | 09:30–10:15 |
+| `SLOT_2_MORNING` | 09:30–11:45 | 08:00–09:00 | 12:00–12:45 |
+| `SLOT_3_AFTERNOON` | 12:30–14:45 | 11:00–12:00 | 15:00–15:45 |
+| `SLOT_4_EVENING` | 15:00–17:15 | 13:30–14:30 | 17:30–18:15 |
+
 - **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`).
 
 ### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
 - **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`
 ```json
 {
-  "departureTime": "2026-12-01T07:00:00+07:00",
+  "departureTime": "2026-12-01T06:30:00+07:00",
   "reason": "Xe bảo trì nhẹ, lùi giờ xuất phát 15 phút"
 }
 ```

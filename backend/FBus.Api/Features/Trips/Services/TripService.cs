@@ -61,6 +61,15 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             throw new AppException(ErrorCodes.ValidationError, "Khung slot không hợp lệ.");
         }
 
+        // BR-03: chỉ 4 ca cố định; mã tự do làm hỏng BR-09 (1 vé/slot) và BR-10 (đổi chuyến so slotKey bằng nhau).
+        if (!TripSlotSchedule.IsKnown(slotKey))
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Khung slot phải là SLOT_1_MORNING, SLOT_2_MORNING, SLOT_3_AFTERNOON hoặc SLOT_4_EVENING.",
+                new { field = "slotKey" });
+        }
+
         var capacity = request.Capacity.Value;
         if (capacity < 1)
         {
@@ -111,6 +120,15 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             throw new AppException(
                 ErrorCodes.ValidationError,
                 "Chiều di chuyển không khớp với điểm xuất phát và điểm kết thúc.");
+        }
+
+        if (!TripSlotSchedule.IsDepartureAllowed(slotKey, direction, departureTimeUtc))
+        {
+            var (from, to) = TripSlotSchedule.DepartureWindow(slotKey, direction);
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Giờ khởi hành chiều {direction} của {slotKey} phải trong khoảng {from:HH:mm}–{to:HH:mm} (giờ Việt Nam).",
+                new { field = "departureTime" });
         }
 
         var serviceDate = request.ServiceDate.Value;
