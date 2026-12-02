@@ -45,6 +45,24 @@ public sealed class BookingsController(BookingService bookingService) : Controll
         return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(booking));
     }
 
+    [HttpPost("bookings/{bookingId:guid}/switch-trip")]
+    [ProducesResponseType(typeof(ApiResponse<SwitchTripResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<SwitchTripResponse>>> SwitchTrip(
+        Guid bookingId,
+        [FromBody] SwitchTripRequest request,
+        CancellationToken ct)
+    {
+        var studentId = User.GetUserId();
+        var result = await _bookingService.SwitchTripAsync(bookingId, studentId, request, ct);
+        return Ok(ApiResponse.Ok(result));
+    }
+
     [HttpPost("bookings/{bookingId:guid}/cancel")]
     [ProducesResponseType(typeof(ApiResponse<CancelBookingResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
