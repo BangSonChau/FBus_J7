@@ -92,12 +92,14 @@
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
+│   │   │   │   ├── NoShowViolationConfiguration.cs
 │   │   │   │   ├── NotificationConfiguration.cs
 │   │   │   │   ├── StopConfiguration.cs
 │   │   │   │   ├── TripConfiguration.cs
 │   │   │   │   └── UserConfiguration.cs
 │   │   │   ├── Entities/
 │   │   │   │   ├── Booking.cs
+│   │   │   │   ├── NoShowViolation.cs
 │   │   │   │   ├── Notification.cs
 │   │   │   │   ├── Stop.cs
 │   │   │   │   ├── Trip.cs
@@ -109,6 +111,8 @@
 │   │   │   │   ├── 20261201171531_AddBookingQueueSeqUniqueIndex.cs
 │   │   │   │   ├── 20261202121014_AddNotifications.Designer.cs
 │   │   │   │   ├── 20261202121014_AddNotifications.cs
+│   │   │   │   ├── 20261202151120_AddNoShowViolations.Designer.cs
+│   │   │   │   ├── 20261202151120_AddNoShowViolations.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs

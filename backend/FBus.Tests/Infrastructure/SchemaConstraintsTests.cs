@@ -313,6 +313,64 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task NoShowViolation_ValidRecord_PersistsWithDefaultOccurredAt()
+    {
+        await using var db = fixture.CreateDbContext();
+        var (student, trip, booking) = await SeedNoShowBookingAsync(db, new DateOnly(2026, 12, 20));
+
+        var id = Guid.NewGuid();
+        db.NoShowViolations.Add(new NoShowViolation
+        {
+            Id = id,
+            StudentId = student.Id,
+            BookingId = booking.Id,
+            TripId = trip.Id
+        });
+        await db.SaveChangesAsync();
+
+        await using var check = fixture.CreateDbContext();
+        var saved = await check.NoShowViolations.AsNoTracking().SingleAsync(v => v.Id == id);
+        Assert.Equal((student.Id, booking.Id, trip.Id), (saved.StudentId, saved.BookingId, saved.TripId));
+        Assert.NotEqual(default, saved.OccurredAt);
+    }
+
+    [Fact]
+    public async Task NoShowViolation_SecondRecordForSameBooking_RejectedByUniqueIndex()
+    {
+        await using var db = fixture.CreateDbContext();
+        var (student, trip, booking) = await SeedNoShowBookingAsync(db, new DateOnly(2026, 12, 21));
+        db.NoShowViolations.Add(BuildViolation(student.Id, booking.Id, trip.Id));
+        await db.SaveChangesAsync();
+
+        db.NoShowViolations.Add(BuildViolation(student.Id, booking.Id, trip.Id));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgEx.SqlState);
+        Assert.Equal("ix_no_show_violations_booking_id", pgEx.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData("student", "fk_no_show_violations_users_student_id")]
+    [InlineData("booking", "fk_no_show_violations_bookings_booking_id")]
+    [InlineData("trip", "fk_no_show_violations_trips_trip_id")]
+    public async Task NoShowViolation_UnknownReference_RejectedByForeignKey(string missing, string constraint)
+    {
+        await using var db = fixture.CreateDbContext();
+        var (student, trip, booking) = await SeedNoShowBookingAsync(db, new DateOnly(2026, 12, 22));
+
+        db.NoShowViolations.Add(BuildViolation(
+            missing == "student" ? Guid.NewGuid() : student.Id,
+            missing == "booking" ? Guid.NewGuid() : booking.Id,
+            missing == "trip" ? Guid.NewGuid() : trip.Id));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, pgEx.SqlState);
+        Assert.Equal(constraint, pgEx.ConstraintName);
+    }
+
+    [Fact]
     public async Task DatabaseSeeder_UnconfiguredEmails_DoesNotThrow()
     {
         await using var db = fixture.CreateDbContext();
@@ -363,6 +421,22 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
             Status = TripStatus.OPEN,
             CreatedBy = createdBy
         };
+    }
+
+    private static NoShowViolation BuildViolation(Guid studentId, Guid bookingId, Guid tripId) =>
+        new() { Id = Guid.NewGuid(), StudentId = studentId, BookingId = bookingId, TripId = tripId };
+
+    private static async Task<(User Student, Trip Trip, Booking Booking)> SeedNoShowBookingAsync(
+        AppDbContext db, DateOnly serviceDate)
+    {
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+        var trip = BuildTrip(admin.Id, serviceDate: serviceDate);
+        db.Trips.Add(trip);
+        var booking = BuildBooking(trip, student.Id, BookingStatus.NO_SHOW);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        return (student, trip, booking);
     }
 
     private static Notification BuildNotification(Guid userId) =>
