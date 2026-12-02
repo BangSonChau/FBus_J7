@@ -10,10 +10,10 @@ import { useActiveStops } from '../hooks/useActiveStops'
 import { useBookTrip } from '../hooks/useBookTrip'
 import { useSearchTrips } from '../hooks/useSearchTrips'
 import {
-  buildDynamicSlotOptions,
+  extractDepartureTimes,
   formatLocalDateInput,
+  formatTimeVN,
   type CreateBookingResult,
-  type SlotKey,
   type TripDirection,
   type TripSummary,
 } from '../types'
@@ -28,7 +28,7 @@ export function StudentTripsPage() {
   const [date, setDate] = useState(() => formatLocalDateInput(new Date()))
   const [direction, setDirection] = useState<TripDirection | 'ALL'>('ALL')
   const [stopId, setStopId] = useState('ALL')
-  const [slotKey, setSlotKey] = useState<SlotKey | 'ALL'>('ALL')
+  const [departureTime, setDepartureTime] = useState<string | 'ALL'>('ALL')
   const [bookingFeedback, setBookingFeedback] = useState<BookingFeedback | null>(null)
   const [bookingError, setBookingError] = useState<unknown>(null)
   const [bookingTripId, setBookingTripId] = useState<string | null>(null)
@@ -58,13 +58,13 @@ export function StudentTripsPage() {
         )
       : rawTrips
 
-  const slotOptions = buildDynamicSlotOptions(baseTrips)
-  const effectiveSlotKey =
-    slotKey !== 'ALL' && slotOptions.some((option) => option.value === slotKey) ? slotKey : 'ALL'
+  const departureTimes = extractDepartureTimes(baseTrips)
+  const effectiveDepartureTime =
+    departureTime !== 'ALL' && departureTimes.includes(departureTime) ? departureTime : 'ALL'
   const trips =
-    effectiveSlotKey === 'ALL'
+    effectiveDepartureTime === 'ALL'
       ? baseTrips
-      : baseTrips.filter((trip) => trip.slotKey === effectiveSlotKey)
+      : baseTrips.filter((trip) => formatTimeVN(trip.departureTime) === effectiveDepartureTime)
 
   const bookTripMutation = useBookTrip()
 
@@ -91,7 +91,7 @@ export function StudentTripsPage() {
   function handleResetFilters() {
     setDirection('ALL')
     setStopId('ALL')
-    setSlotKey('ALL')
+    setDepartureTime('ALL')
   }
 
   return (
@@ -141,14 +141,14 @@ export function StudentTripsPage() {
         date={date}
         direction={direction}
         stopId={stopId}
-        slotKey={effectiveSlotKey}
-        slotOptions={slotOptions}
+        departureTime={effectiveDepartureTime}
+        departureTimes={departureTimes}
         stops={stops}
         stopsLoading={stopsLoading}
         onDateChange={setDate}
         onDirectionChange={setDirection}
         onStopChange={setStopId}
-        onSlotChange={setSlotKey}
+        onDepartureTimeChange={setDepartureTime}
         onResetFilters={handleResetFilters}
       />
 

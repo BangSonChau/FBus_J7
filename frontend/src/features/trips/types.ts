@@ -17,12 +17,6 @@ export interface SlotOption {
   end: string
 }
 
-export interface DynamicSlotOption {
-  value: string
-  label: string
-  times: string[]
-}
-
 // BR-03: 4 ca cố định của FPTU. Phải khớp backend (TripSlotSchedule).
 export const SLOT_OPTIONS: SlotOption[] = [
   { value: 'SLOT_1_MORNING', label: 'Slot 1 · 07:00–09:15', start: '07:00', end: '09:15' },
@@ -177,27 +171,13 @@ export function formatTimeVN(isoDateTime: string): string {
 }
 
 /**
- * Tạo danh sách khung giờ động từ các chuyến thực tế để bộ lọc không bị cố định vào 4 slot cứng.
- * Mỗi nhóm slot hiển thị rõ giờ khởi hành (vd: "06:30 · Slot 1 · Sáng") và sắp xếp theo giờ sớm nhất.
+ * Rút trích danh sách các giờ khởi hành thực tế (HH:mm theo giờ Việt Nam) từ danh sách chuyến,
+ * loại bỏ trùng lặp và sắp xếp tăng dần để hiển thị thanh chip lọc giờ.
  */
-export function buildDynamicSlotOptions(trips: TripSummary[]): DynamicSlotOption[] {
-  const grouped = new Map<string, Set<string>>()
-
+export function extractDepartureTimes(trips: TripSummary[]): string[] {
+  const times = new Set<string>()
   for (const trip of trips) {
-    const times = grouped.get(trip.slotKey) ?? new Set<string>()
     times.add(formatTimeVN(trip.departureTime))
-    grouped.set(trip.slotKey, times)
   }
-
-  return Array.from(grouped.entries())
-    .map(([value, timeSet]) => {
-      const times = Array.from(timeSet).sort()
-      const slotName = formatSlotLabel(value)
-      return {
-        value,
-        times,
-        label: `${times.join(', ')} · ${slotName}`,
-      }
-    })
-    .sort((a, b) => (a.times[0] ?? '').localeCompare(b.times[0] ?? ''))
+  return Array.from(times).sort()
 }
