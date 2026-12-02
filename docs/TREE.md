@@ -141,6 +141,7 @@
 │   └── WORKFLOW.md
 ├── frontend/
 │   ├── e2e/
+│   │   ├── admin-stops.spec.ts
 │   │   ├── auth.spec.ts
 │   │   └── fixtures.ts
 │   ├── public/
@@ -154,20 +155,32 @@
 │   │   │   ├── providers.tsx
 │   │   │   └── router.tsx
 │   │   ├── features/
-│   │   │   └── auth/
+│   │   │   ├── auth/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── DevLoginPanel.tsx
+│   │   │   │   │   └── GoogleLoginButton.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useAuth.ts
+│   │   │   │   │   ├── useDevLogin.ts
+│   │   │   │   │   └── useGoogleLogin.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── LoginPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── auth.service.ts
+│   │   │   │   ├── store.ts
+│   │   │   │   └── types.ts
+│   │   │   └── stops/
 │   │   │       ├── components/
-│   │   │       │   ├── DevLoginPanel.tsx
-│   │   │       │   └── GoogleLoginButton.tsx
+│   │   │       │   ├── CreateStopDialog.tsx
+│   │   │       │   └── EditStopDialog.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useAuth.ts
-│   │   │       │   ├── useDevLogin.ts
-│   │   │       │   └── useGoogleLogin.ts
+│   │   │       │   ├── useCreateStop.ts
+│   │   │       │   ├── useStops.ts
+│   │   │       │   └── useUpdateStop.ts
 │   │   │       ├── pages/
-│   │   │       │   └── LoginPage.tsx
-│   │   │       ├── services/
-│   │   │       │   └── auth.service.ts
-│   │   │       ├── store.ts
-│   │   │       └── types.ts
+│   │   │       │   └── AdminStopsPage.tsx
+│   │   │       └── services/
+│   │   │           └── stop.service.ts
 │   │   ├── shared/
 │   │   │   ├── components/
 │   │   │   │   ├── ui/
