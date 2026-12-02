@@ -115,6 +115,50 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.ToTable("bookings", (string)null);
                 });
 
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.NoShowViolation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("occurred_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_no_show_violations");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_no_show_violations_booking_id");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_no_show_violations_occurred_at");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_no_show_violations_student_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_no_show_violations_trip_id");
+
+                    b.ToTable("no_show_violations", (string)null);
+                });
+
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -486,6 +530,36 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasConstraintName("fk_bookings_trips_trip_id");
 
                     b.Navigation("Checker");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.NoShowViolation", b =>
+                {
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_no_show_violations_bookings_booking_id");
+
+                    b.HasOne("FBus.Api.Infrastructure.Entities.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_no_show_violations_users_student_id");
+
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Trip", "Trip")
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_no_show_violations_trips_trip_id");
+
+                    b.Navigation("Booking");
 
                     b.Navigation("Student");
 
