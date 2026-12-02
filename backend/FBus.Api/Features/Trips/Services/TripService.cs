@@ -291,6 +291,89 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             null);
     }
 
+    public async Task<TripSummaryResponse> CancelTripAsync(
+        Guid tripId,
+        CancelTripRequest request,
+        CancellationToken ct = default)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason) || reason.Length > MaxReasonLength)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Lý do hủy chuyến bắt buộc và tối đa {MaxReasonLength} ký tự.",
+                new { field = "reason" });
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status is not (TripStatus.OPEN or TripStatus.LOCKED or TripStatus.BOARDING))
+        {
+            throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Chỉ có thể hủy chuyến đang mở, đã chốt danh sách hoặc đang đón khách.");
+        }
+
+        trip.Status = TripStatus.CANCELLED;
+        trip.UpdatedAt = nowUtc;
+
+        var activeBookings = await _repository.FindActiveBookingsByTripIdAsync(trip.Id, ct);
+        if (activeBookings.Count > 0)
+        {
+            var departureLocal = trip.DepartureTime.ToOffset(VietnamOffset);
+            var title = TruncateText($"Chuyến {trip.TripCode} đã bị hủy", MaxNotificationTitleLength);
+            var prefix = $"Chuyến {trip.TripCode} khởi hành lúc {departureLocal:HH:mm dd/MM/yyyy} đã bị hủy. Lý do: ";
+            var message = BuildNotificationMessage(prefix, reason);
+
+            var notifications = new List<Notification>(activeBookings.Count);
+            foreach (var booking in activeBookings)
+            {
+                booking.Status = BookingStatus.CANCELLED;
+                booking.CancelledAt = nowUtc;
+                booking.UpdatedAt = nowUtc;
+
+                notifications.Add(new Notification
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = booking.StudentId,
+                    Type = NotificationType.TRIP_CANCELLED,
+                    Title = title,
+                    Message = message,
+                    RelatedTripId = trip.Id,
+                    RelatedBookingId = booking.Id,
+                    IsRead = false,
+                    CreatedAt = nowUtc,
+                });
+            }
+
+            _repository.AddNotifications(notifications);
+        }
+
+        await _repository.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new TripSummaryResponse(
+            trip.Id,
+            trip.TripCode,
+            trip.ServiceDate,
+            trip.SlotKey,
+            trip.Direction,
+            new TripStopDto(trip.OriginStop.Id, trip.OriginStop.Code, trip.OriginStop.Name),
+            new TripStopDto(trip.DestinationStop.Id, trip.DestinationStop.Code, trip.DestinationStop.Name),
+            trip.DepartureTime,
+            trip.VehicleLabel,
+            trip.Capacity,
+            trip.AvailableSeats,
+            0,
+            trip.Status,
+            null);
+    }
+
     private static string BuildNotificationMessage(string prefix, string reason)
     {
         var full = prefix + reason;
