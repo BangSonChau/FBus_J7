@@ -12,10 +12,3 @@ export type MyBooking = Omit<components['schemas']['MyBookingResponse'], 'status
 export type CancelBookingResult = Omit<components['schemas']['CancelBookingResponse'], 'status'> & {
   status: BookingStatus
 }
-
-export type CancelBookingResult = Omit<
-  components['schemas']['CancelBookingResponse'],
-  'status'
-> & {
-  status: BookingStatus
-}
