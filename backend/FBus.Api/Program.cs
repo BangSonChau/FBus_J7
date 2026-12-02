@@ -5,6 +5,8 @@ using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Features.Auth.Services;
 using FBus.Api.Features.Bookings.Repositories;
 using FBus.Api.Features.Bookings.Services;
+using FBus.Api.Features.Notifications.Repositories;
+using FBus.Api.Features.Notifications.Services;
 using FBus.Api.Features.Stops.Repositories;
 using FBus.Api.Features.Stops.Services;
 using FBus.Api.Features.Trips.Repositories;
@@ -44,6 +46,8 @@ builder.Services.AddScoped<TripRepository>();
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<BookingRepository>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<NotificationRepository>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ViolationRepository>();
 builder.Services.AddScoped<ViolationService>();
 
@@ -51,6 +55,7 @@ builder.Services.AddScoped<ViolationService>();
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
 {
     builder.Services.AddHostedService<TripLockWorker>();
+    builder.Services.AddHostedService<PickupReminderWorker>();
 }
 
 builder.Services.AddControllers()

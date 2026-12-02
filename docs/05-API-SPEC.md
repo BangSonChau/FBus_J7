@@ -440,3 +440,4 @@
 ### 7.2. Đánh dấu đã đọc
 - **Đánh dấu 1 thông báo:** `PATCH /notifications/{notificationId}/read` → `200 OK` (`isRead: true`)
 - **Đánh dấu tất cả đã đọc:** `POST /notifications/read-all` → `200 OK` (`unreadCount: 0`)
+- **Ràng buộc (`BR-24`):** chỉ thao tác trên thông báo của chính mình. Thông báo của người khác ⇒ `403 FORBIDDEN_ROLE`; không tồn tại ⇒ `404 RESOURCE_NOT_FOUND`. Đánh dấu một thông báo đã đọc là idempotent (gọi lại vẫn `200`); `read-all` chỉ ảnh hưởng thông báo của người gọi. `unreadCount` trong `GET /notifications/my` luôn là tổng số chưa đọc, không phụ thuộc `unreadOnly`.
