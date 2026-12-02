@@ -44,4 +44,20 @@ public sealed class BookingsController(BookingService bookingService) : Controll
         var booking = await _bookingService.CreateBookingAsync(tripId, studentId, request, ct);
         return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(booking));
     }
+
+    [HttpPost("bookings/{bookingId:guid}/cancel")]
+    [ProducesResponseType(typeof(ApiResponse<CancelBookingResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<CancelBookingResponse>>> CancelBooking(
+        Guid bookingId,
+        CancellationToken ct)
+    {
+        var studentId = User.GetUserId();
+        var result = await _bookingService.CancelBookingAsync(bookingId, studentId, ct);
+        return Ok(ApiResponse.Ok(result));
+    }
 }
