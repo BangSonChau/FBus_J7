@@ -15,6 +15,54 @@ public sealed class BookingRepository(AppDbContext db)
     public Task<Trip?> FindTripByIdAsync(Guid tripId, CancellationToken ct = default) =>
         _db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId, ct);
 
+    public async Task<IReadOnlyList<MyBookingRow>> GetMyBookingsAsync(
+        Guid studentId,
+        BookingStatusGroup? statusGroup,
+        CancellationToken ct = default)
+    {
+        var query = _db.Bookings
+            .AsNoTracking()
+            .Where(b => b.StudentId == studentId);
+
+        query = statusGroup switch
+        {
+            BookingStatusGroup.ACTIVE => query.Where(b =>
+                b.Status == BookingStatus.CONFIRMED || b.Status == BookingStatus.WAITLISTED),
+            BookingStatusGroup.HISTORY => query.Where(b =>
+                b.Status != BookingStatus.CONFIRMED && b.Status != BookingStatus.WAITLISTED),
+            _ => query,
+        };
+
+        return await query
+            .OrderByDescending(b => b.Trip.DepartureTime)
+            .ThenByDescending(b => b.CreatedAt)
+            .Select(b => new MyBookingRow(
+                b.Id,
+                b.Status,
+                b.Status == BookingStatus.WAITLISTED && b.QueueSeq.HasValue
+                    ? _db.Bookings.Count(other =>
+                        other.TripId == b.TripId
+                        && other.Status == BookingStatus.WAITLISTED
+                        && other.QueueSeq.HasValue
+                        && other.QueueSeq < b.QueueSeq) + 1
+                    : null,
+                b.BoardedAt,
+                b.CancelledAt,
+                b.CreatedAt,
+                new MyBookingTripDto(
+                    b.Trip.Id,
+                    b.Trip.TripCode,
+                    b.Trip.ServiceDate,
+                    b.Trip.SlotKey,
+                    b.Trip.Direction,
+                    new MyBookingStopDto(b.Trip.OriginStop.Id, b.Trip.OriginStop.Code, b.Trip.OriginStop.Name),
+                    new MyBookingStopDto(b.Trip.DestinationStop.Id, b.Trip.DestinationStop.Code, b.Trip.DestinationStop.Name),
+                    b.Trip.DepartureTime,
+                    b.Trip.VehicleLabel,
+                    b.Trip.Status)))
+            .ToListAsync(ct);
+    }
+
     public async Task<CreateBookingAttemptResult> TryCreateBookingAsync(
         Trip trip,
         Guid studentId,
@@ -149,3 +197,12 @@ public enum CreateBookingOutcome
     TripFull,
     WindowClosed,
 }
+
+public sealed record MyBookingRow(
+    Guid BookingId,
+    BookingStatus Status,
+    int? WaitlistPosition,
+    DateTimeOffset? BoardedAt,
+    DateTimeOffset? CancelledAt,
+    DateTimeOffset CreatedAt,
+    MyBookingTripDto Trip);

@@ -57,7 +57,8 @@
 │   │   │   │   │   └── BookingsController.cs
 │   │   │   │   ├── Dtos/
 │   │   │   │   │   ├── CreateBookingRequest.cs
-│   │   │   │   │   └── CreateBookingResponse.cs
+│   │   │   │   │   ├── CreateBookingResponse.cs
+│   │   │   │   │   └── MyBookingResponse.cs
 │   │   │   │   ├── Repositories/
 │   │   │   │   │   └── BookingRepository.cs
 │   │   │   │   └── Services/
@@ -122,7 +123,8 @@
 │   │   │   │   └── FakeGoogleTokenValidator.cs
 │   │   │   ├── Bookings/
 │   │   │   │   ├── BookingsIntegrationTests.cs
-│   │   │   │   └── BookingsWebApplicationFactory.cs
+│   │   │   │   ├── BookingsWebApplicationFactory.cs
+│   │   │   │   └── MyBookingsIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs

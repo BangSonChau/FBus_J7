@@ -14,6 +14,20 @@ public sealed class BookingsController(BookingService bookingService) : Controll
 {
     private readonly BookingService _bookingService = bookingService;
 
+    [HttpGet("bookings/my")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<MyBookingResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<MyBookingResponse>>>> GetMyBookings(
+        [FromQuery] BookingStatusGroup? statusGroup,
+        CancellationToken ct)
+    {
+        var studentId = User.GetUserId();
+        var bookings = await _bookingService.GetMyBookingsAsync(studentId, statusGroup, ct);
+        return Ok(ApiResponse.Ok(bookings));
+    }
+
     [HttpPost("trips/{tripId:guid}/bookings")]
     [ProducesResponseType(typeof(ApiResponse<CreateBookingResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
