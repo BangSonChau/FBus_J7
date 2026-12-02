@@ -7,12 +7,12 @@
 ## 1. Tổng quan quan hệ thực thể (ER Overview)
 
 ```text
-User (1) ──────< (N) Booking (N) >────── (1) Trip
-  │                                           │
-  │ (1)                                       │ (N)
+User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >────── (1) Vehicle
+  │                                           │                   │
+  │ (1)                                       │ (N)               │ (N)
   ├──< (N) NoShowViolation                    ├──> (1) Stop [originStopId]
-  │                                           └──> (1) Stop [destinationStopId]
-  └──< (N) Notification
+  │                                           ├──> (1) Stop [destinationStopId]
+  └──< (N) Notification                       └──  (Stop [assignedStopId] <── Vehicle)
 ```
 
 ---
@@ -60,7 +60,8 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 | `capacity` | `INT` | Có | `CHECK (capacity >= 1)` | Tổng số ghế tối đa của xe. |
 | `available_seats` | `INT` | Có | `CHECK (available_seats >= 0 AND available_seats <= capacity)` | Số ghế còn trống khả dụng để đặt ngay (đã trừ `CONFIRMED`, `BOARDED`, `NO_SHOW`). |
 | `next_queue_seq` | `INT` | Có | Default `1` | Bộ đếm tăng dần cấp số thứ tự hàng chờ FIFO cho chuyến này. |
-| `vehicle_label` | `STRING(50)` | Không | — | Tên/biển số xe hiển thị hỗ trợ nhận diện tại điểm đón. |
+| `vehicle_id` | `UUID` | Có *(chuyến mới)* | `FK -> vehicles.id`, Partial Unique Index `(service_date, slot_key, direction, vehicle_id) WHERE status <> 'CANCELLED' AND vehicle_id IS NOT NULL` | Xe bus được phân công chạy chuyến (`BR-04`). |
+| `vehicle_label` | `STRING(80)` | Không | Đồng bộ từ `Vehicle` (`name` + `license_plate`) | Nhãn/biển số xe snapshot hiển thị nhanh tại điểm đón. |
 | `status` | `ENUM` | Có | Default `OPEN` | Trạng thái chuyến (xem mục 3.1). |
 | `reminder_sent_at` | `DATETIME` | Không | `NULL` | Thời điểm đã gửi thông báo nhắc giờ đón (`PICKUP_REMINDER`), tránh gửi trùng. |
 | `created_by` | `UUID` | Có | `FK -> users.id` | Quản trị viên (`ADMIN`) mở chuyến. |
@@ -116,6 +117,21 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 
 ---
 
+### 2.7. `vehicles` — Danh mục xe bus theo trạm phụ trách (`BR-04`)
+| Tên cột | Kiểu dữ liệu | Bắt buộc | Ràng buộc / Mặc định | Mô tả |
+| :--- | :--- | :---: | :--- | :--- |
+| `id` | `UUID` | Có | `PK` | Mã định danh duy nhất của xe. |
+| `name` | `STRING(50)` | Có | — | Tên/mã đội xe dễ đọc (vd: `F-Bus Vinhomes 01`). |
+| `license_plate` | `STRING(20)` | Có | `UNIQUE` (chuẩn hóa `Trim().ToUpperInvariant()`) | Biển số xe duy nhất toàn hệ thống (vd: `51B-123.45`). |
+| `color` | `STRING(30)` | Có | — | Màu nhận diện thân xe (vd: `Cam`, `Trắng`, `Xanh dương`). |
+| `capacity` | `INT` | Có | `CHECK (capacity >= 1)` | Số ghế thiết kế thật của xe. |
+| `assigned_stop_id` | `UUID` | Có | `FK -> stops.id`, Index (`is_campus = false`) | Trạm ngoài trường mà xe phụ trách cố định. |
+| `is_active` | `BOOLEAN` | Có | Default `true` | Xe còn khai thác hay tạm ngưng/bảo trì. |
+| `created_at` | `DATETIME` | Có | Default `now()` | Thời điểm tạo bản ghi xe. |
+| `updated_at` | `DATETIME` | Có | Default `now()` | Thời điểm cập nhật gần nhất. |
+
+---
+
 ## 3. Các Enum & Vòng đời trạng thái (State Machines)
 
 ### 3.1. `TripStatus`
@@ -153,6 +169,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip
 ### 3.3. `NotificationType`
 - `PICKUP_REMINDER` — Nhắc giờ đón (trước `T - 45 phút`).
 - `TRIP_RESCHEDULED` — Quản trị viên đổi giờ khởi hành chuyến.
+- `TRIP_VEHICLE_CHANGED` — Quản trị viên đổi xe chạy chuyến (kèm biển số và màu xe mới).
 - `TRIP_CANCELLED` — Quản trị viên hủy chuyến.
 - `WAITLIST_PROMOTED` — Tự động được đẩy từ hàng chờ lên `CONFIRMED` (kèm lời nhắc hủy trước mốc chốt danh sách `T - 12 giờ` nếu không còn nhu cầu đi để đẩy người đứng sau lên).
 - `WAITLIST_EXPIRED` — Chuyến đã chốt danh sách tại `T - 12 giờ` mà vé chờ chưa được đẩy lên (hoặc bị bỏ qua do đang bị khóa đặt chỗ).

@@ -69,7 +69,7 @@
 | Đổi chuyến cùng khung slot | `US-06` | `BR-06`, `BR-09` – `BR-11` | `POST /bookings/{bookingId}/switch-trip` |
 | Xem danh sách & Điểm danh (`COORDINATOR`) | `US-08`, `US-09` | `BR-18`, `BR-19` | `GET /coordinator/trips/{id}/roster`, `POST .../start-boarding`, `PATCH .../attendance` |
 | Hoàn tất & Chốt No-Show (`COORDINATOR`) | `US-10` | `BR-20` – `BR-22` | `POST /coordinator/trips/{id}/complete` |
-| Quản lý trạm & Mở/Sửa/Hủy chuyến (`ADMIN`) | `US-11`, `US-12` | `BR-04`, `BR-18` | `POST/PATCH /admin/stops`, `POST/PATCH /admin/trips`, `POST .../cancel` |
+| Quản lý trạm, đội xe & Mở/Đổi giờ/Đổi xe/Hủy chuyến (`ADMIN`) | `US-11`, `US-12` | `BR-04`, `BR-18` | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles`, `POST/PATCH /admin/trips`, `PATCH .../vehicle`, `POST .../cancel` |
 | Xem vi phạm & Gỡ khóa (`ADMIN`) | `US-13` | `BR-22` | `GET /admin/students/{id}/violations`, `POST .../unban` |
 | Thông báo trong ứng dụng | `US-07` | `BR-23`, `BR-24` | `GET /notifications/my`, `PATCH .../read`, `POST .../read-all` |
 
