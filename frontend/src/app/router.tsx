@@ -7,6 +7,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
 import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
+import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
 import { AdminLayout } from '@/shared/layouts/AdminLayout'
@@ -48,16 +49,7 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
         <Route element={<StudentLayout />}>
-          <Route
-            path="/trips"
-            element={
-              <PlaceholderPage
-                title="Tra cứu & Đặt chỗ chuyến xe"
-                description="Màn hình tra cứu chuyến theo ngày, chiều di chuyển và đặt chỗ sẽ được tích hợp ở issue #12."
-                badgeText="Phase 1 · Issue #12"
-              />
-            }
-          />
+          <Route path="/trips" element={<StudentTripsPage />} />
           <Route
             path="/my-tickets"
             element={

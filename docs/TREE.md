@@ -161,7 +161,8 @@
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
 │   │   ├── auth.spec.ts
-│   │   └── fixtures.ts
+│   │   ├── fixtures.ts
+│   │   └── student-trips.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
@@ -201,13 +202,18 @@
 │   │   │   │       └── stop.service.ts
 │   │   │   └── trips/
 │   │   │       ├── components/
-│   │   │       │   └── OpenTripForm.tsx
+│   │   │       │   ├── OpenTripForm.tsx
+│   │   │       │   ├── TripCard.tsx
+│   │   │       │   └── TripSearchFiltersBar.tsx
 │   │   │       ├── hooks/
 │   │   │       │   ├── useActiveStops.ts
+│   │   │       │   ├── useBookTrip.ts
 │   │   │       │   ├── useCreateTrip.ts
+│   │   │       │   ├── useSearchTrips.ts
 │   │   │       │   └── useTripsByDate.ts
 │   │   │       ├── pages/
-│   │   │       │   └── AdminTripsPage.tsx
+│   │   │       │   ├── AdminTripsPage.tsx
+│   │   │       │   └── StudentTripsPage.tsx
 │   │   │       ├── services/
 │   │   │       │   └── trip.service.ts
 │   │   │       └── types.ts
