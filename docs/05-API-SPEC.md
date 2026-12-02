@@ -379,19 +379,25 @@
 | `SLOT_4_EVENING` | 15:00–17:15 | 13:30–14:30 | 17:30–18:15 |
 
 ### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
-- **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`
+- **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}` (`ADMIN`)
 ```json
 {
   "departureTime": "2026-12-01T06:30:00+07:00",
   "reason": "Xe bảo trì nhẹ, lùi giờ xuất phát 15 phút"
 }
 ```
-- **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel`
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự); `departureTime` phải ở tương lai, **cùng `serviceDate` theo giờ Việt Nam (`+07:00`)** và nằm trong khung giờ hợp lệ của `(slotKey, direction)` (`BR-03`). Chỉ đổi được chuyến chưa `COMPLETED`/`CANCELLED`; đặt lại `reminderSentAt = null` và giữ nguyên trạng thái (không tự mở lại chuyến `LOCKED`).
+  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi đổi giờ (`TripSummaryResponse`).
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
+- **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel` (`ADMIN`)
 ```json
 {
   "reason": "Điều chỉnh lịch xe do mưa bão"
 }
 ```
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ hủy được chuyến `OPEN`, `LOCKED` hoặc `BOARDING` (`COMPLETED` / `CANCELLED` → `409 INVALID_STATE_TRANSITION`). Toàn bộ vé `CONFIRMED` và `WAITLISTED` chuyển `CANCELLED` (`cancelledAt`), không tính `NoShowViolation`; vé `BOARDED`/`NO_SHOW` giữ nguyên.
+  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi hủy (`TripSummaryResponse`, `status = CANCELLED`, `waitlistCount = 0`).
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
 ### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
