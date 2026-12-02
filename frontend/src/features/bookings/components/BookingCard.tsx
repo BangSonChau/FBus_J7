@@ -32,9 +32,10 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
 interface BookingCardProps {
   booking: MyBooking
   onRequestCancel?: (booking: MyBooking) => void
+  onRequestSwitch?: (booking: MyBooking) => void
 }
 
-export function BookingCard({ booking, onRequestCancel }: BookingCardProps) {
+export function BookingCard({ booking, onRequestCancel, onRequestSwitch }: BookingCardProps) {
   const { trip, status } = booking
   const departure = new Date(trip.departureTime)
   const badge = STATUS_BADGE[status]
@@ -101,16 +102,27 @@ export function BookingCard({ booking, onRequestCancel }: BookingCardProps) {
             ) : (
               <span />
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!booking.canCancel}
-              onClick={() => onRequestCancel?.(booking)}
-              className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
-            >
-              Hủy vé
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!booking.canCancel}
+                onClick={() => onRequestSwitch?.(booking)}
+              >
+                Đổi chuyến
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!booking.canCancel}
+                onClick={() => onRequestCancel?.(booking)}
+                className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
+              >
+                Hủy vé
+              </Button>
+            </div>
           </div>
         )}
       </CardContent>

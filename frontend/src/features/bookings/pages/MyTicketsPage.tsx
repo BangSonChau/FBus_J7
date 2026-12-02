@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/errorMessages'
 import { cn } from '@/shared/lib/utils'
 import { BookingCard } from '../components/BookingCard'
 import { CancelBookingDialog } from '../components/CancelBookingDialog'
+import { SwitchTripDialog } from '../components/SwitchTripDialog'
 import { useMyBookings } from '../hooks/useMyBookings'
 import type { MyBooking, StatusGroup } from '../types'
 
@@ -26,6 +27,7 @@ export function MyTicketsPage() {
     searchParams.get('statusGroup') === 'HISTORY' ? 'HISTORY' : 'ACTIVE'
   const { data, error, isPending } = useMyBookings(statusGroup)
   const [cancellingBooking, setCancellingBooking] = useState<MyBooking | null>(null)
+  const [switchingBooking, setSwitchingBooking] = useState<MyBooking | null>(null)
   const [cancelSuccess, setCancelSuccess] = useState<string | null>(null)
 
   return (
@@ -101,6 +103,10 @@ export function MyTicketsPage() {
                 setCancelSuccess(null)
                 setCancellingBooking(target)
               }}
+              onRequestSwitch={(target) => {
+                setCancelSuccess(null)
+                setSwitchingBooking(target)
+              }}
             />
           ))
         )}
@@ -114,6 +120,20 @@ export function MyTicketsPage() {
         onCancelled={(cancelled) => {
           setCancelSuccess(
             `Đã hủy vé tuyến ${cancelled.trip.originStop.name} → ${cancelled.trip.destinationStop.name}.`,
+          )
+        }}
+      />
+
+      <SwitchTripDialog
+        booking={switchingBooking}
+        onOpenChange={(open) => {
+          if (!open) setSwitchingBooking(null)
+        }}
+        onSwitched={(_switched, targetTripCode) => {
+          setCancelSuccess(
+            targetTripCode
+              ? `Đã đổi sang chuyến ${targetTripCode} thành công.`
+              : 'Đã đổi chuyến thành công.',
           )
         }}
       />

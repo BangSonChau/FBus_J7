@@ -203,10 +203,12 @@
 │   │   │   ├── bookings/
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── BookingCard.tsx
-│   │   │   │   │   └── CancelBookingDialog.tsx
+│   │   │   │   │   ├── CancelBookingDialog.tsx
+│   │   │   │   │   └── SwitchTripDialog.tsx
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── useCancelBooking.ts
-│   │   │   │   │   └── useMyBookings.ts
+│   │   │   │   │   ├── useMyBookings.ts
+│   │   │   │   │   └── useSwitchTrip.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   └── MyTicketsPage.tsx
 │   │   │   │   ├── services/
