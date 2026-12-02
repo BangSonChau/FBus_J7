@@ -7,12 +7,10 @@ import {
   BOOKING_STATUS_LABELS,
   DIRECTION_LABELS,
   TRIP_STATUS_LABELS,
-  formatSlotLabel,
   formatTimeVN,
   type MyTripBooking,
   type TripSummary,
 } from '../types'
-import { SlotIcon } from './SlotIcon'
 
 interface TripCardProps {
   trip: TripSummary
@@ -41,18 +39,22 @@ export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
     <Card className="rounded-2xl border-border/80 shadow-xs transition-all duration-200 hover:border-primary/40 hover:shadow-md">
       <CardContent className="flex h-full flex-col justify-between gap-4 pt-5">
         <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className="font-mono text-xs">
-                {trip.tripCode}
-              </Badge>
-              <Badge variant="secondary" className="gap-1 text-xs">
-                <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
-                <span>{formatSlotLabel(trip.slotKey)}</span>
-              </Badge>
-              <Badge variant="outline" className="text-xs">
-                {DIRECTION_LABELS[trip.direction]}
-              </Badge>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Clock className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="text-2xl leading-none font-bold tracking-tight text-foreground tabular-nums">
+                  {formatTimeVN(trip.departureTime)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="outline" className="font-mono text-xs">
+                  {trip.tripCode}
+                </Badge>
+                <Badge variant="outline" className="text-xs">
+                  {DIRECTION_LABELS[trip.direction]}
+                </Badge>
+              </div>
             </div>
             <Badge
               variant={isOpen ? 'default' : 'secondary'}
@@ -94,11 +96,7 @@ export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
           </div>
 
           <div className="space-y-2 rounded-xl bg-muted/45 px-3 py-2.5 text-xs">
-            <div className="grid grid-cols-3 gap-2">
-              <div className="flex items-center gap-1.5 text-foreground">
-                <Clock className="size-3.5 shrink-0 text-primary" />
-                <span className="font-semibold">{formatTimeVN(trip.departureTime)}</span>
-              </div>
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-foreground">
                 <Users className="size-3.5 shrink-0 text-muted-foreground" />
                 <span>

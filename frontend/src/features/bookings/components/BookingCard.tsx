@@ -1,5 +1,4 @@
 import { Bus, CalendarDays, Clock, Info } from 'lucide-react'
-import { formatSlotLabel } from '@/features/trips/types'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -86,8 +85,8 @@ export function BookingCard({ booking, onRequestCancel, onRequestSwitch }: Booki
           <div className="flex items-center gap-1.5">
             <Clock className="size-4 shrink-0 text-primary" aria-hidden />
             <dt className="sr-only">Giờ khởi hành</dt>
-            <dd>
-              {timeFormat.format(departure)} · {formatSlotLabel(trip.slotKey)}
+            <dd className="font-medium text-foreground tabular-nums">
+              {timeFormat.format(departure)}
             </dd>
           </div>
         </dl>

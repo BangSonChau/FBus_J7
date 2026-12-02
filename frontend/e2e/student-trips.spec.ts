@@ -187,9 +187,10 @@ test('STUDENT tra cứu chuyến theo bộ lọc, xem đủ thông tin và đặ
 
   await page.goto('/trips')
 
-  // Mặc định ngày hôm nay và hiển thị đủ 3 chuyến
+  // Mặc định ngày hôm nay và hiển thị đủ 3 chuyến (không hiện badge Slot trên TripCard)
   await expect(page.getByLabel('Ngày chạy')).toHaveValue(serviceDate)
   await expect(page.getByText('FB-20261202-01')).toBeVisible()
+  await expect(page.getByText(/Slot 1/)).toHaveCount(0)
   await expect(page.getByText('12/45 ghế')).toBeVisible()
   await expect(page.getByText('0/30 ghế')).toBeVisible()
   await expect(page.getByText('Hàng chờ: 4')).toBeVisible()
