@@ -27,6 +27,7 @@
 ├── backend/
 │   ├── FBus.Api/
 │   │   ├── BackgroundJobs/
+│   │   │   ├── PickupReminderWorker.cs
 │   │   │   └── TripLockWorker.cs
 │   │   ├── Common/
 │   │   │   ├── ApiResponse.cs
@@ -134,6 +135,7 @@
 │   │   └── appsettings.json
 │   ├── FBus.Tests/
 │   │   ├── BackgroundJobs/
+│   │   │   ├── PickupReminderWorkerTests.cs
 │   │   │   └── TripLockWorkerTests.cs
 │   │   ├── Common/
 │   │   │   ├── ErrorCodesTests.cs
