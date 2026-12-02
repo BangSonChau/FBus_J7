@@ -159,9 +159,11 @@
 ├── frontend/
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
+│   │   ├── admin-trips.spec.ts
 │   │   ├── auth.spec.ts
 │   │   ├── fixtures.ts
-│   │   └── my-tickets.spec.ts
+│   │   ├── my-tickets.spec.ts
+│   │   └── student-trips.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
@@ -197,18 +199,36 @@
 │   │   │   │   ├── services/
 │   │   │   │   │   └── bookings.service.ts
 │   │   │   │   └── types.ts
-│   │   │   └── stops/
+│   │   │   ├── stops/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── CreateStopDialog.tsx
+│   │   │   │   │   └── EditStopDialog.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useCreateStop.ts
+│   │   │   │   │   ├── useStops.ts
+│   │   │   │   │   └── useUpdateStop.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── AdminStopsPage.tsx
+│   │   │   │   └── services/
+│   │   │   │       └── stop.service.ts
+│   │   │   └── trips/
 │   │   │       ├── components/
-│   │   │       │   ├── CreateStopDialog.tsx
-│   │   │       │   └── EditStopDialog.tsx
+│   │   │       │   ├── OpenTripForm.tsx
+│   │   │       │   ├── SlotIcon.tsx
+│   │   │       │   ├── TripCard.tsx
+│   │   │       │   └── TripSearchFiltersBar.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useCreateStop.ts
-│   │   │       │   ├── useStops.ts
-│   │   │       │   └── useUpdateStop.ts
+│   │   │       │   ├── useActiveStops.ts
+│   │   │       │   ├── useBookTrip.ts
+│   │   │       │   ├── useCreateTrip.ts
+│   │   │       │   ├── useSearchTrips.ts
+│   │   │       │   └── useTripsByDate.ts
 │   │   │       ├── pages/
-│   │   │       │   └── AdminStopsPage.tsx
-│   │   │       └── services/
-│   │   │           └── stop.service.ts
+│   │   │       │   ├── AdminTripsPage.tsx
+│   │   │       │   └── StudentTripsPage.tsx
+│   │   │       ├── services/
+│   │   │       │   └── trip.service.ts
+│   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
 │   │   │   │   ├── ui/
@@ -220,6 +240,7 @@
 │   │   │   │   │   ├── label.tsx
 │   │   │   │   │   ├── select.tsx
 │   │   │   │   │   └── table.tsx
+│   │   │   │   ├── CuteBusIllustration.tsx
 │   │   │   │   └── FBusLogo.tsx
 │   │   │   ├── guards/
 │   │   │   │   ├── GuestRoute.tsx

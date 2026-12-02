@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Clock, Info } from 'lucide-react'
+import { Bus, CalendarDays, Clock, Info } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
@@ -41,15 +41,34 @@ export function BookingCard({ booking }: { booking: MyBooking }) {
   const isActive = status === 'CONFIRMED' || status === 'WAITLISTED'
 
   return (
-    <Card size="sm">
+    <Card
+      size="sm"
+      className="rounded-2xl border-border/80 shadow-xs transition-all duration-200 hover:border-primary/40 hover:shadow-md"
+    >
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-medium text-foreground">
-            <span className="break-words">{trip.originStop.name}</span>
-            <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-label="đến" />
-            <span className="break-words">{trip.destinationStop.name}</span>
-          </p>
-          <Badge className={cn('font-medium', badge.className)}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-xl bg-orange-50/55 px-3 py-2">
+            <span className="flex items-center gap-1.5 font-medium text-foreground">
+              <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
+              <span className="break-words">{trip.originStop.name}</span>
+            </span>
+            <span
+              className="flex min-w-6 flex-1 items-center gap-1 text-primary/70"
+              aria-label="đến"
+            >
+              <span className="h-px flex-1 border-t border-dashed border-primary/50" />
+              <Bus className="size-3.5 shrink-0 text-primary" aria-hidden />
+              <span className="h-px flex-1 border-t border-dashed border-primary/50" />
+            </span>
+            <span className="flex items-center gap-1.5 font-medium text-foreground">
+              <span className="break-words">{trip.destinationStop.name}</span>
+              <span
+                className="size-2 shrink-0 rounded-full border-2 border-primary bg-background"
+                aria-hidden
+              />
+            </span>
+          </div>
+          <Badge className={cn('shrink-0 font-medium', badge.className)}>
             {badge.label}
             {status === 'WAITLISTED' && booking.waitlistPosition != null
               ? ` #${booking.waitlistPosition}`
@@ -57,14 +76,14 @@ export function BookingCard({ booking }: { booking: MyBooking }) {
           </Badge>
         </div>
 
-        <dl className="grid grid-cols-1 gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-1.5 rounded-xl bg-muted/45 px-3 py-2 text-sm text-muted-foreground sm:grid-cols-2">
           <div className="flex items-center gap-1.5">
-            <CalendarDays className="size-4 shrink-0" aria-hidden />
+            <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden />
             <dt className="sr-only">Ngày</dt>
             <dd>{dateFormat.format(departure)}</dd>
           </div>
           <div className="flex items-center gap-1.5">
-            <Clock className="size-4 shrink-0" aria-hidden />
+            <Clock className="size-4 shrink-0 text-primary" aria-hidden />
             <dt className="sr-only">Giờ khởi hành</dt>
             <dd>
               {timeFormat.format(departure)} · {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}

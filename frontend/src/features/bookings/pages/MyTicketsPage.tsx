@@ -28,7 +28,11 @@ export function MyTicketsPage() {
     <section className="mx-auto w-full max-w-2xl space-y-4">
       <h1 className="text-xl font-semibold tracking-tight text-foreground">Vé của tôi</h1>
 
-      <div role="tablist" aria-label="Nhóm vé" className="flex gap-1 rounded-lg bg-muted p-1">
+      <div
+        role="tablist"
+        aria-label="Nhóm vé"
+        className="flex gap-1 rounded-xl border border-border/80 bg-muted/60 p-1"
+      >
         {TABS.map((tab) => {
           const selected = tab.value === statusGroup
           return (
@@ -59,16 +63,18 @@ export function MyTicketsPage() {
         ) : error ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
+            className="animate-in fade-in slide-in-from-top-2 flex items-start gap-2.5 rounded-2xl border border-destructive/25 bg-destructive/10 px-3.5 py-3 text-sm text-destructive duration-200"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{getErrorMessage(error)}</span>
           </div>
         ) : data.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-border/80 bg-card px-6 py-12 text-center">
-            <Ticket className="mb-3 size-8 text-muted-foreground" aria-hidden />
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-primary/30 bg-card px-6 py-12 text-center shadow-xs">
+            <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Ticket className="size-6" aria-hidden />
+            </div>
             <p className="max-w-sm text-sm text-muted-foreground">{EMPTY_TEXT[statusGroup]}</p>
-            <Button asChild className="mt-4">
+            <Button asChild className="mt-4 shadow-sm shadow-primary/20">
               <Link to="/trips">Tra cứu chuyến xe</Link>
             </Button>
           </div>

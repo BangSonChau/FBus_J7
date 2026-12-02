@@ -1,0 +1,254 @@
+import { useState } from 'react'
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Users } from 'lucide-react'
+import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
+import { Badge } from '@/shared/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/ui/table'
+import { getErrorMessage } from '@/shared/errorMessages'
+import { OpenTripForm } from '../components/OpenTripForm'
+import { SlotIcon } from '../components/SlotIcon'
+import { useActiveStops } from '../hooks/useActiveStops'
+import { useTripsByDate } from '../hooks/useTripsByDate'
+import {
+  SLOT_LABELS,
+  TRIP_STATUS_LABELS,
+  formatLocalDateInput,
+  formatTimeVN,
+  getTomorrowDateInput,
+  type TripSummary,
+} from '../types'
+
+export function AdminTripsPage() {
+  const [selectedDate, setSelectedDate] = useState(getTomorrowDateInput)
+  const [createdTrip, setCreatedTrip] = useState<TripSummary | null>(null)
+
+  const { data: stops = [], isLoading: stopsLoading, error: stopsError } = useActiveStops()
+  const {
+    data: trips = [],
+    isLoading: tripsLoading,
+    error: tripsError,
+  } = useTripsByDate(selectedDate)
+
+  function handleCreated(trip: TripSummary) {
+    setCreatedTrip(trip)
+    setSelectedDate(trip.serviceDate)
+  }
+
+  const loadError = stopsError ?? tripsError
+  const [todayDate] = useState(() => formatLocalDateInput(new Date()))
+  const [tomorrowDate] = useState(getTomorrowDateInput)
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Mở & theo dõi chuyến xe
+        </h1>
+      </div>
+
+      {createdTrip && (
+        <div
+          role="status"
+          className="animate-in fade-in slide-in-from-top-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-orange-50/70 px-4 py-3 text-sm text-foreground shadow-xs duration-200"
+        >
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="size-4 shrink-0 text-primary" />
+            <span>
+              Đã mở chuyến thành công: {createdTrip.originStop.name} →{' '}
+              {createdTrip.destinationStop.name}
+            </span>
+          </div>
+          <Badge variant="secondary" className="font-mono text-xs">
+            Mã chuyến: {createdTrip.tripCode}
+          </Badge>
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{getErrorMessage(loadError)}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-5">
+          <OpenTripForm
+            stops={stops}
+            stopsLoading={stopsLoading}
+            onDateSync={setSelectedDate}
+            onCreated={handleCreated}
+          />
+        </div>
+
+        <div className="space-y-4 lg:col-span-7">
+          <Card className="rounded-2xl border-border/80 shadow-xs">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <CardTitle>Chuyến xe trong ngày</CardTitle>
+                <Badge variant="outline">{trips.length}</Badge>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayDate)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      selectedDate === todayDate
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Hôm nay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(tomorrowDate)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      selectedDate === tomorrowDate
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Ngày mai
+                  </button>
+                </div>
+                <Label htmlFor="filter-trips-date" className="sr-only">
+                  Lọc danh sách chuyến theo ngày
+                </Label>
+                <Input
+                  id="filter-trips-date"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(event) => setSelectedDate(event.target.value)}
+                  className="h-8 w-full bg-background sm:w-40"
+                />
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              {tripsLoading ? (
+                <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+                  Đang tải danh sách chuyến...
+                </div>
+              ) : trips.length === 0 ? (
+                <div className="flex flex-col items-center px-6 py-12 text-center">
+                  <CuteBusIllustration className="mb-3" />
+                  <p className="text-sm font-medium text-foreground">
+                    Chưa có chuyến nào trong ngày này
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Dùng biểu mẫu bên cạnh để mở chuyến xe mới cho ngày đã chọn.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Bảng trên máy tính */}
+                  <div data-testid="admin-trips-table" className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="pl-4">Mã chuyến</TableHead>
+                          <TableHead>Tuyến & Giờ</TableHead>
+                          <TableHead>Ghế</TableHead>
+                          <TableHead className="pr-4 text-right">Trạng thái</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {trips.map((trip) => (
+                          <TableRow key={trip.id} className="hover:bg-orange-50/40">
+                            <TableCell className="pl-4 align-top">
+                              <p className="font-mono text-xs font-semibold text-foreground">
+                                {trip.tripCode}
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
+                                <span>{SLOT_LABELS[trip.slotKey] ?? trip.slotKey}</span>
+                              </p>
+                            </TableCell>
+                            <TableCell className="whitespace-normal">
+                              <p className="text-sm font-medium text-foreground">
+                                {trip.originStop.name} → {trip.destinationStop.name}
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {formatTimeVN(trip.departureTime)}
+                                {trip.vehicleLabel ? ` · ${trip.vehicleLabel}` : ''}
+                              </p>
+                            </TableCell>
+                            <TableCell className="text-xs font-medium">
+                              {trip.availableSeats}/{trip.capacity}
+                            </TableCell>
+                            <TableCell className="pr-4 text-right">
+                              <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
+                                {TRIP_STATUS_LABELS[trip.status]}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Thẻ trên điện thoại */}
+                  <div data-testid="admin-trips-cards" className="space-y-3 p-4 md:hidden">
+                    {trips.map((trip) => (
+                      <div
+                        key={trip.id}
+                        data-testid="admin-trip-card"
+                        className="space-y-2 rounded-xl border border-border/80 bg-background p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold text-foreground">
+                            {trip.tripCode}
+                          </span>
+                          <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
+                            {TRIP_STATUS_LABELS[trip.status]}
+                          </Badge>
+                        </div>
+
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
+                          <span>{trip.originStop.name}</span>
+                          <ArrowRight className="size-3.5 text-muted-foreground" />
+                          <span>{trip.destinationStop.name}</span>
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="size-3.5" />
+                            {formatTimeVN(trip.departureTime)} ·{' '}
+                            {SLOT_LABELS[trip.slotKey] ?? trip.slotKey}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="size-3.5" />
+                            {trip.availableSeats}/{trip.capacity} ghế
+                          </span>
+                        </div>
+
+                        {trip.vehicleLabel && (
+                          <p className="text-xs text-muted-foreground">Xe: {trip.vehicleLabel}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

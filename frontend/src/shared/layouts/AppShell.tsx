@@ -37,9 +37,9 @@ export function AppShell({ navItems }: AppShellProps) {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted/20">
-      {/* Header tối giản cố định (Apple/Linear style) */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+    <div className="flex min-h-svh flex-col bg-gradient-to-b from-orange-50/45 via-background to-amber-50/25">
+      {/* Header tối giản cố định */}
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-5">
             <Link
@@ -80,7 +80,7 @@ export function AppShell({ navItems }: AppShellProps) {
             {user && (
               <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary"
                   aria-hidden="true"
                 >
                   {getInitials(user.fullName)}

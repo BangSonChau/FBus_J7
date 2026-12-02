@@ -1,5 +1,10 @@
 import type { components } from '@/api/schema'
 
-export type MyBooking = components['schemas']['MyBookingResponse']
-export type BookingStatus = components['schemas']['BookingStatus']
-export type StatusGroup = NonNullable<components['schemas']['BookingStatusGroup']>
+export type BookingStatus =
+  'CONFIRMED' | 'WAITLISTED' | 'BOARDED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED'
+
+export type StatusGroup = 'ACTIVE' | 'HISTORY'
+
+export type MyBooking = Omit<components['schemas']['MyBookingResponse'], 'status'> & {
+  status: BookingStatus
+}

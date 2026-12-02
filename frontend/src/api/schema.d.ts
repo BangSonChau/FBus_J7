@@ -734,10 +734,8 @@ export interface components {
             email: string;
             role: components["schemas"]["UserRole"];
         };
-        /** @enum {unknown} */
-        BookingStatus: "CONFIRMED" | "WAITLISTED" | "BOARDED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
-        /** @enum {unknown} */
-        BookingStatusGroup: "ACTIVE" | "HISTORY" | null;
+        BookingStatus: number;
+        BookingStatusGroup: number;
         CreateBookingRequest: {
             /** @default false */
             joinWaitlistIfFull: boolean;
@@ -749,7 +747,7 @@ export interface components {
             tripId: string;
             status: components["schemas"]["BookingStatus"];
             /** Format: int32 */
-            waitlistPosition: null | number;
+            waitlistPosition: null | number | string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -772,7 +770,7 @@ export interface components {
             /** Format: date-time */
             departureTime: null | string;
             /** Format: int32 */
-            capacity: null | number;
+            capacity: null | number | string;
             vehicleLabel?: null | string;
         };
         DevLoginRequest: {
@@ -786,7 +784,7 @@ export interface components {
             bookingId: string;
             status: components["schemas"]["BookingStatus"];
             /** Format: int32 */
-            waitlistPosition: null | number;
+            waitlistPosition: null | number | string;
             canCancel: boolean;
             /** Format: date-time */
             boardedAt: null | string;
@@ -822,7 +820,7 @@ export interface components {
             id: string;
             status: components["schemas"]["BookingStatus"];
             /** Format: int32 */
-            waitlistPosition: null | number;
+            waitlistPosition: null | number | string;
         };
         StopResponse: {
             /** Format: uuid */
@@ -833,10 +831,8 @@ export interface components {
             isCampus: boolean;
             isActive: boolean;
         };
-        /** @enum {unknown} */
-        TripDirection: "TO_CAMPUS" | "FROM_CAMPUS";
-        /** @enum {unknown} */
-        TripStatus: "OPEN" | "LOCKED" | "BOARDING" | "COMPLETED" | "CANCELLED";
+        TripDirection: number;
+        TripStatus: number;
         TripStopDto: {
             /** Format: uuid */
             id: string;
@@ -857,11 +853,11 @@ export interface components {
             departureTime: string;
             vehicleLabel: null | string;
             /** Format: int32 */
-            capacity: number;
+            capacity: number | string;
             /** Format: int32 */
-            availableSeats: number;
+            availableSeats: number | string;
             /** Format: int32 */
-            waitlistCount: number;
+            waitlistCount: number | string;
             status: components["schemas"]["TripStatus"];
             myBooking: null | components["schemas"]["MyTripBookingDto"];
         };
@@ -870,8 +866,7 @@ export interface components {
             address?: null | string;
             isActive?: null | boolean;
         };
-        /** @enum {unknown} */
-        UserRole: "STUDENT" | "COORDINATOR" | "ADMIN";
+        UserRole: number;
     };
     responses: never;
     parameters: never;
