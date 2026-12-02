@@ -10,6 +10,10 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
 {
     private const int MaxSlotKeyLength = 30;
     private const int MaxVehicleLabelLength = 50;
+    private const int MaxReasonLength = 500;
+    private const int MaxNotificationTitleLength = 150;
+    private const int MaxNotificationMessageLength = 500;
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
     private readonly TripRepository _repository = repository;
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -171,6 +175,109 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             trip.Status,
             null);
     }
+
+    public async Task<TripSummaryResponse> CancelTripAsync(
+        Guid tripId,
+        CancelTripRequest request,
+        CancellationToken ct = default)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason) || reason.Length > MaxReasonLength)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Lý do hủy chuyến bắt buộc và tối đa {MaxReasonLength} ký tự.",
+                new { field = "reason" });
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status is not (TripStatus.OPEN or TripStatus.LOCKED or TripStatus.BOARDING))
+        {
+            throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Chỉ có thể hủy chuyến đang mở, đã chốt danh sách hoặc đang đón khách.");
+        }
+
+        trip.Status = TripStatus.CANCELLED;
+        trip.UpdatedAt = nowUtc;
+
+        var activeBookings = await _repository.FindActiveBookingsByTripIdAsync(trip.Id, ct);
+        if (activeBookings.Count > 0)
+        {
+            var departureLocal = trip.DepartureTime.ToOffset(VietnamOffset);
+            var title = TruncateText($"Chuyến {trip.TripCode} đã bị hủy", MaxNotificationTitleLength);
+            var prefix = $"Chuyến {trip.TripCode} khởi hành lúc {departureLocal:HH:mm dd/MM/yyyy} đã bị hủy. Lý do: ";
+            var message = BuildNotificationMessage(prefix, reason);
+
+            var notifications = new List<Notification>(activeBookings.Count);
+            foreach (var booking in activeBookings)
+            {
+                booking.Status = BookingStatus.CANCELLED;
+                booking.CancelledAt = nowUtc;
+                booking.UpdatedAt = nowUtc;
+
+                notifications.Add(new Notification
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = booking.StudentId,
+                    Type = NotificationType.TRIP_CANCELLED,
+                    Title = title,
+                    Message = message,
+                    RelatedTripId = trip.Id,
+                    RelatedBookingId = booking.Id,
+                    IsRead = false,
+                    CreatedAt = nowUtc,
+                });
+            }
+
+            _repository.AddNotifications(notifications);
+        }
+
+        await _repository.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new TripSummaryResponse(
+            trip.Id,
+            trip.TripCode,
+            trip.ServiceDate,
+            trip.SlotKey,
+            trip.Direction,
+            new TripStopDto(trip.OriginStop.Id, trip.OriginStop.Code, trip.OriginStop.Name),
+            new TripStopDto(trip.DestinationStop.Id, trip.DestinationStop.Code, trip.DestinationStop.Name),
+            trip.DepartureTime,
+            trip.VehicleLabel,
+            trip.Capacity,
+            trip.AvailableSeats,
+            0,
+            trip.Status,
+            null);
+    }
+
+    private static string BuildNotificationMessage(string prefix, string reason)
+    {
+        var full = prefix + reason;
+        if (full.Length <= MaxNotificationMessageLength)
+        {
+            return full;
+        }
+
+        var maxReasonLen = MaxNotificationMessageLength - prefix.Length - 3;
+        if (maxReasonLen <= 0)
+        {
+            return prefix[..Math.Min(prefix.Length, MaxNotificationMessageLength)];
+        }
+
+        return prefix + reason[..maxReasonLen] + "...";
+    }
+
+    private static string TruncateText(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 
     private static string GenerateTripCode(DateOnly serviceDate) =>
         $"FB-{serviceDate:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";

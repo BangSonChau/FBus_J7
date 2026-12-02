@@ -81,6 +81,7 @@
 │   │   │       ├── Controllers/
 │   │   │       │   └── TripsController.cs
 │   │   │       ├── Dtos/
+│   │   │       │   ├── CancelTripRequest.cs
 │   │   │       │   ├── CreateTripRequest.cs
 │   │   │       │   ├── TripSearchQuery.cs
 │   │   │       │   └── TripSummaryResponse.cs
@@ -145,6 +146,7 @@
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
 │   │   │   └── Trips/
+│   │   │       ├── AdminTripCancelIntegrationTests.cs
 │   │   │       ├── AdminTripsIntegrationTests.cs
 │   │   │       ├── TripsIntegrationTests.cs
 │   │   │       └── TripsWebApplicationFactory.cs

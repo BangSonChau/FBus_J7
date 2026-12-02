@@ -386,12 +386,15 @@
   "reason": "Xe bảo trì nhẹ, lùi giờ xuất phát 15 phút"
 }
 ```
-- **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel`
+- **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel` (`ADMIN`)
 ```json
 {
   "reason": "Điều chỉnh lịch xe do mưa bão"
 }
 ```
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ hủy được chuyến `OPEN`, `LOCKED` hoặc `BOARDING` (`COMPLETED` / `CANCELLED` → `409 INVALID_STATE_TRANSITION`). Toàn bộ vé `CONFIRMED` và `WAITLISTED` chuyển `CANCELLED` (`cancelledAt`), không tính `NoShowViolation`; vé `BOARDED`/`NO_SHOW` giữ nguyên.
+  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi hủy (`TripSummaryResponse`, `status = CANCELLED`, `waitlistCount = 0`).
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
 ### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ

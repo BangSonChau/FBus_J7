@@ -2,6 +2,7 @@ using FBus.Api.Features.Trips.Dtos;
 using FBus.Api.Infrastructure;
 using FBus.Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace FBus.Api.Features.Trips.Repositories;
 
@@ -125,7 +126,26 @@ public sealed class TripRepository(AppDbContext db)
             .Where(s => stopIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, ct);
 
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct = default) =>
+        _db.Database.BeginTransactionAsync(ct);
+
+    public Task<Trip?> FindByIdForUpdateWithStopsAsync(Guid tripId, CancellationToken ct = default) =>
+        _db.Trips
+            .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} FOR UPDATE")
+            .Include(t => t.OriginStop)
+            .Include(t => t.DestinationStop)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<List<Booking>> FindActiveBookingsByTripIdAsync(Guid tripId, CancellationToken ct = default) =>
+        _db.Bookings
+            .Where(b => b.TripId == tripId
+                        && (b.Status == BookingStatus.CONFIRMED || b.Status == BookingStatus.WAITLISTED))
+            .ToListAsync(ct);
+
     public void Add(Trip trip) => _db.Trips.Add(trip);
+
+    public void AddNotifications(IEnumerable<Notification> notifications) =>
+        _db.Notifications.AddRange(notifications);
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 }
