@@ -9,6 +9,8 @@ using FBus.Api.Features.Stops.Repositories;
 using FBus.Api.Features.Stops.Services;
 using FBus.Api.Features.Trips.Repositories;
 using FBus.Api.Features.Trips.Services;
+using FBus.Api.Features.Violations.Repositories;
+using FBus.Api.Features.Violations.Services;
 using FBus.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -42,6 +44,8 @@ builder.Services.AddScoped<TripRepository>();
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<BookingRepository>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<ViolationRepository>();
+builder.Services.AddScoped<ViolationService>();
 
 // Background jobs (docs/06-PLAN.md §3). Test API tắt bằng BackgroundJobs:Enabled=false để worker không đụng dữ liệu test.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
