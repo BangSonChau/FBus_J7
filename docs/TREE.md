@@ -275,7 +275,10 @@
 │   │   │   │   │   └── bookings.service.ts
 │   │   │   │   └── types.ts
 │   │   │   ├── coordinator/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── CompleteTripDialog.tsx
 │   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useBoardingActions.ts
 │   │   │   │   │   └── useCoordinatorRoster.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   ├── CoordinatorRosterPage.tsx
