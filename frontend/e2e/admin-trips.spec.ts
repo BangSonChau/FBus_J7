@@ -161,3 +161,179 @@ test('STUDENT và COORDINATOR vào /admin/trips ⇒ hiển thị 403 FORBIDDEN_R
   await page.goto('/admin/trips')
   await expect(page.getByText('403 · FORBIDDEN_ROLE')).toBeVisible()
 })
+
+test('ADMIN đổi giờ và hủy chuyến thành công; chuyến COMPLETED/CANCELLED bị disabled thao tác', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', ACTIVE_STOPS)
+
+  let trips = [
+    {
+      id: 'trip-open-1',
+      tripCode: 'FB-20990101-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_1_MORNING',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T06:00:00+07:00',
+      vehicleLabel: 'F-Bus 01',
+      capacity: 45,
+      availableSeats: 40,
+      waitlistCount: 0,
+      status: 'OPEN',
+      myBooking: null,
+    },
+    {
+      id: 'trip-done-2',
+      tripCode: 'FB-20990101-DONE',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_2_MORNING',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T08:30:00+07:00',
+      vehicleLabel: null,
+      capacity: 45,
+      availableSeats: 0,
+      waitlistCount: 0,
+      status: 'COMPLETED',
+      myBooking: null,
+    },
+  ]
+
+  await page.route('**/api/v1/trips?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips, message: 'OK' }),
+    }),
+  )
+
+  let rescheduleReason = ''
+  await page.route('**/api/v1/admin/trips/trip-open-1', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    const body = route.request().postDataJSON() as { departureTime: string; reason: string }
+    rescheduleReason = body.reason
+    trips = [{ ...trips[0], departureTime: body.departureTime }, trips[1]]
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips[0], message: 'OK' }),
+    })
+  })
+
+  let cancelReason = ''
+  await page.route('**/api/v1/admin/trips/trip-open-1/cancel', async (route) => {
+    const body = route.request().postDataJSON() as { reason: string }
+    cancelReason = body.reason
+    trips = [{ ...trips[0], status: 'CANCELLED' }, trips[1]]
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips[0], message: 'OK' }),
+    })
+  })
+
+  await page.goto('/admin/trips')
+
+  const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
+  const rescheduleBtns = listView.getByRole('button', { name: 'Đổi giờ' })
+  const cancelBtns = listView.getByRole('button', { name: 'Hủy chuyến' })
+
+  await expect(rescheduleBtns.nth(0)).toBeEnabled()
+  await expect(cancelBtns.nth(0)).toBeEnabled()
+  await expect(rescheduleBtns.nth(1)).toBeDisabled()
+  await expect(cancelBtns.nth(1)).toBeDisabled()
+
+  // 1. Đổi giờ chuyến trip-open-1
+  await rescheduleBtns.nth(0).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Khung giờ hợp lệ: 05:30 – 06:30')
+  await dialog.getByLabel('Giờ khởi hành mới *').fill('06:15')
+  await dialog.getByLabel('Lý do đổi giờ *').fill('Điều chỉnh xe tăng cường')
+  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+
+  expect(rescheduleReason).toBe('Điều chỉnh xe tăng cường')
+  await expect(page.getByRole('status')).toContainText(
+    'Đã đổi giờ chuyến FB-20990101-01 sang 06:15',
+  )
+
+  // 2. Hủy chuyến trip-open-1
+  await cancelBtns.nth(0).click()
+  await expect(dialog).toContainText('Toàn bộ vé sẽ bị hủy và sinh viên sẽ được thông báo')
+  await dialog.getByLabel('Lý do hủy chuyến *').fill('Xe bảo trì đột xuất')
+  await dialog.getByRole('button', { name: 'Xác nhận hủy chuyến' }).click()
+
+  expect(cancelReason).toBe('Xe bảo trì đột xuất')
+  await expect(page.getByRole('status')).toContainText('Đã hủy chuyến FB-20990101-01')
+  await expect(rescheduleBtns.nth(0)).toBeDisabled()
+  await expect(cancelBtns.nth(0)).toBeDisabled()
+})
+
+test('dialog đổi giờ/hủy chuyến hiển thị lỗi tiếng Việt (VALIDATION_ERROR, INVALID_STATE_TRANSITION, RESOURCE_NOT_FOUND)', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', ACTIVE_STOPS)
+  await mockApi(page, '/trips', [
+    {
+      id: 'trip-err-1',
+      tripCode: 'FB-ERR-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_1_MORNING',
+      direction: 'TO_CAMPUS',
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T06:00:00+07:00',
+      vehicleLabel: null,
+      capacity: 45,
+      availableSeats: 45,
+      waitlistCount: 0,
+      status: 'OPEN',
+      myBooking: null,
+    },
+  ])
+
+  await page.goto('/admin/trips')
+  const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
+
+  // Lỗi client khi bỏ trống lý do & giờ ngoài khung
+  await listView.getByRole('button', { name: 'Đổi giờ' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Giờ khởi hành mới *').fill('07:30')
+  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('05:30 – 06:30')
+
+  // Lỗi server 409 INVALID_STATE_TRANSITION
+  await page.route('**/api/v1/admin/trips/trip-err-1', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: false,
+        error: { code: 'INVALID_STATE_TRANSITION', message: 'invalid' },
+      }),
+    }),
+  )
+  await dialog.getByLabel('Giờ khởi hành mới *').fill('06:10')
+  await dialog.getByLabel('Lý do đổi giờ *').fill('Test')
+  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Trạng thái hiện tại không cho phép')
+  await dialog.getByRole('button', { name: 'Hủy bỏ' }).click()
+
+  // Lỗi server 404 RESOURCE_NOT_FOUND khi hủy chuyến
+  await mockApi(
+    page,
+    '/admin/trips/trip-err-1/cancel',
+    { code: 'RESOURCE_NOT_FOUND', message: 'not found' },
+    404,
+  )
+  await listView.getByRole('button', { name: 'Hủy chuyến' }).click()
+  await dialog.getByLabel('Lý do hủy chuyến *').fill('Test')
+  await dialog.getByRole('button', { name: 'Xác nhận hủy chuyến' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Không tìm thấy dữ liệu yêu cầu')
+})

@@ -297,14 +297,18 @@
 │   │   │   │       └── stop.service.ts
 │   │   │   └── trips/
 │   │   │       ├── components/
+│   │   │       │   ├── CancelTripDialog.tsx
 │   │   │       │   ├── OpenTripForm.tsx
+│   │   │       │   ├── RescheduleTripDialog.tsx
 │   │   │       │   ├── SlotIcon.tsx
 │   │   │       │   ├── TripCard.tsx
 │   │   │       │   └── TripSearchFiltersBar.tsx
 │   │   │       ├── hooks/
 │   │   │       │   ├── useActiveStops.ts
 │   │   │       │   ├── useBookTrip.ts
+│   │   │       │   ├── useCancelTrip.ts
 │   │   │       │   ├── useCreateTrip.ts
+│   │   │       │   ├── useRescheduleTrip.ts
 │   │   │       │   ├── useSearchTrips.ts
 │   │   │       │   └── useTripsByDate.ts
 │   │   │       ├── pages/
