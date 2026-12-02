@@ -231,6 +231,7 @@
 │   │   ├── auth.spec.ts
 │   │   ├── fixtures.ts
 │   │   ├── my-tickets.spec.ts
+│   │   ├── notifications.spec.ts
 │   │   └── student-trips.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
@@ -270,6 +271,16 @@
 │   │   │   │   │   └── MyTicketsPage.tsx
 │   │   │   │   ├── services/
 │   │   │   │   │   └── bookings.service.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── notifications/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── NotificationBell.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useNotifications.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── NotificationsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── notifications.service.ts
 │   │   │   │   └── types.ts
 │   │   │   ├── stops/
 │   │   │   │   ├── components/

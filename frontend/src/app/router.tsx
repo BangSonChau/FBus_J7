@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
 import { MyTicketsPage } from '@/features/bookings/pages/MyTicketsPage'
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage'
 import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
 import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
@@ -24,6 +25,13 @@ function RoleHomeRedirect() {
     return <Navigate to="/login" replace />
   }
   return <Navigate to={ROLE_HOME_PATH[user.role]} replace />
+}
+
+function RoleAwareLayout() {
+  const { user } = useAuth()
+  if (user?.role === 'ADMIN') return <AdminLayout />
+  if (user?.role === 'COORDINATOR') return <CoordinatorLayout />
+  return <StudentLayout />
 }
 
 export function AppRouter() {
@@ -74,6 +82,12 @@ export function AppRouter() {
               />
             }
           />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'ADMIN', 'COORDINATOR']} />}>
+        <Route element={<RoleAwareLayout />}>
+          <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
       </Route>
 

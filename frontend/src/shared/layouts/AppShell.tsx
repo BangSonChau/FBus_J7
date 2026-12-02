@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { ROLE_HOME_PATH, ROLE_LABELS } from '@/features/auth/types'
+import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { FBusLogo } from '@/shared/components/FBusLogo'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -75,8 +76,9 @@ export function AppShell({ navItems }: AppShellProps) {
             </nav>
           </div>
 
-          {/* Thông tin người dùng + nút đăng xuất (hiển thị gọn trên cả điện thoại và máy tính) */}
+          {/* Thông báo + thông tin người dùng + nút đăng xuất */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <NotificationBell />
             {user && (
               <div className="flex min-w-0 items-center gap-2">
                 <span
