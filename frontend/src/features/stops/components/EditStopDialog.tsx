@@ -1,0 +1,166 @@
+import { useState, type FormEvent } from 'react'
+import { AlertCircle } from 'lucide-react'
+import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/components/ui/dialog'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { getErrorMessage } from '@/shared/errorMessages'
+import { useUpdateStop } from '../hooks/useUpdateStop'
+import type { Stop } from '../services/stop.service'
+
+interface EditStopDialogProps {
+  stop: Stop | null
+  onOpenChange: (open: boolean) => void
+  onUpdated?: (stopName: string) => void
+}
+
+interface EditStopFormProps {
+  stop: Stop
+  onClose: () => void
+  onUpdated?: (stopName: string) => void
+}
+
+function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
+  const [name, setName] = useState(stop.name)
+  const [address, setAddress] = useState(stop.address ?? '')
+  const [isActive, setIsActive] = useState(stop.isActive)
+  const [clientError, setClientError] = useState<string | null>(null)
+
+  const updateStop = useUpdateStop()
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const trimmedName = name.trim()
+    const trimmedAddress = address.trim()
+
+    if (!trimmedName) {
+      setClientError('Vui lòng nhập tên điểm tập kết.')
+      return
+    }
+    if (trimmedName.length > 150) {
+      setClientError('Tên trạm tối đa 150 ký tự.')
+      return
+    }
+    if (trimmedAddress.length > 255) {
+      setClientError('Địa chỉ tối đa 255 ký tự.')
+      return
+    }
+
+    setClientError(null)
+    updateStop.mutate(
+      {
+        stopId: stop.id,
+        body: {
+          name: trimmedName,
+          address: trimmedAddress,
+          isActive,
+        },
+      },
+      {
+        onSuccess: (updated) => {
+          onClose()
+          onUpdated?.(updated.name)
+        },
+      },
+    )
+  }
+
+  const errorMessage = clientError ?? (updateStop.error ? getErrorMessage(updateStop.error) : null)
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="edit-stop-name">Tên điểm tập kết *</Label>
+        <Input
+          id="edit-stop-name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (clientError) setClientError(null)
+          }}
+          maxLength={150}
+          disabled={updateStop.isPending}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="edit-stop-address">Địa chỉ cụ thể</Label>
+        <Input
+          id="edit-stop-address"
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          placeholder="Để trống nếu không có địa chỉ chi tiết"
+          maxLength={255}
+          disabled={updateStop.isPending}
+        />
+      </div>
+
+      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={isActive}
+          onChange={(event) => setIsActive(event.target.checked)}
+          disabled={updateStop.isPending}
+          className="size-4 accent-primary"
+        />
+        <span>Đang hoạt động</span>
+      </label>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={updateStop.isPending}>
+          Hủy
+        </Button>
+        <Button type="submit" disabled={updateStop.isPending}>
+          {updateStop.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+export function EditStopDialog({ stop, onOpenChange, onUpdated }: EditStopDialogProps) {
+  return (
+    <Dialog open={stop !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="flex items-center gap-2">
+            <DialogTitle>Cập nhật điểm tập kết</DialogTitle>
+            {stop && <Badge variant="outline">{stop.code}</Badge>}
+          </div>
+          <DialogDescription>
+            Chỉnh sửa tên hiển thị, địa chỉ đón khách hoặc bật/tắt khai thác trạm.
+          </DialogDescription>
+        </DialogHeader>
+
+        {stop && (
+          <EditStopForm
+            key={stop.id}
+            stop={stop}
+            onClose={() => onOpenChange(false)}
+            onUpdated={onUpdated}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
