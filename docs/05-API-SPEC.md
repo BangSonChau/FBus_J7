@@ -61,7 +61,7 @@
 | `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
 | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và danh mục xe theo trạm (`BR-04`). |
 | `POST/PATCH /admin/trips`, `PATCH .../vehicle`, `POST .../cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` mở/đổi giờ/đổi xe/hủy chuyến (`BR-04`, `BR-18`). |
-| `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` xem vi phạm và gỡ khóa (`BR-22`). |
+| `GET /admin/students?search=`, `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tìm sinh viên, xem vi phạm và gỡ khóa (`BR-22`). |
 | `GET /notifications/my`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | ❌ | ✅ | ✅ | ✅ | Chỉ áp dụng trên thông báo của chính người dùng (`BR-24`, `BR-27`). |
 
 ---
@@ -343,6 +343,8 @@
 ```
   *(Giá trị hợp lệ: `"BOARDED"` | `"NO_SHOW"` | `"CONFIRMED"` để hoàn tác nếu tick nhầm trước khi Complete)*
 - **Response `200 OK`:** Trả về thông tin vé đã cập nhật cùng bộ đếm đối chiếu mới nhất (`boardedCount`, `confirmedCount`, `capacity`).
+- **Quy tắc (`BR-19`):** `start-boarding` chỉ chuyển được từ `LOCKED` sang `BOARDING`; `attendance` chỉ dùng khi chuyến đang `BOARDING` và vé đang `CONFIRMED`/`BOARDED`/`NO_SHOW` (đổi qua lại tự do trước khi hoàn tất; đặt lại cùng trạng thái vẫn `200`). `BOARDED` ghi `boardedAt` + `checkedBy`, `NO_SHOW` ghi `checkedBy` (xóa `boardedAt`), hoàn tác về `CONFIRMED` xóa cả hai. `confirmedCount` là số vé đang chiếm ghế (`CONFIRMED` + `BOARDED` + `NO_SHOW`), nên luôn `boardedCount <= confirmedCount <= capacity`.
+- **Mã lỗi (§5.1 – §5.2):** `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE` (chỉ `COORDINATOR`), `404 RESOURCE_NOT_FOUND` (chuyến không tồn tại, hoặc vé không thuộc chuyến), `409 INVALID_STATE_TRANSITION` (chuyến/vé sai trạng thái), `400 VALIDATION_ERROR` (`status` thiếu hoặc không thuộc `BOARDED`/`NO_SHOW`/`CONFIRMED`).
 
 ### 5.3. Hoàn tất chuyến & Chốt No-Show
 - **Endpoint:** `POST /coordinator/trips/{tripId}/complete`
@@ -441,6 +443,7 @@
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED`, `TRIP_VEHICLE_CHANGED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
 ### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
+- **Tìm sinh viên:** `GET /admin/students?search=<text>` (`ADMIN`) → `200 OK`, mảng tối đa 20 sinh viên sắp xếp theo `fullName`, mỗi phần tử gồm `id`, `fullName`, `email`, `studentCode`, `bookingBannedUntil`. Tìm không phân biệt hoa/thường theo chuỗi con của `email`, `fullName` hoặc `studentCode`, chỉ trả user có vai trò `STUDENT`. `search` bắt buộc, tối thiểu 2 ký tự (sau khi cắt khoảng trắng); thiếu hoặc ngắn hơn ⇒ `400 VALIDATION_ERROR`. Mã lỗi: `400`, `401`, `403 FORBIDDEN_ROLE`.
 - **Xem vi phạm của sinh viên:** `GET /admin/students/{studentId}/violations` (`ADMIN`) → `200 OK`
   - Trả về `studentId`, `fullName`, `studentCode`, `bookingBannedUntil` và `violations` (`id`, `bookingId`, `tripId`, `tripCode`, `occurredAt`) sắp xếp mới nhất trước.
   - Tài khoản không tồn tại hoặc không phải `STUDENT` → `404 RESOURCE_NOT_FOUND`.

@@ -111,6 +111,26 @@ export const tripService = {
     return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
   },
 
+  async rescheduleTrip(
+    tripId: string,
+    departureTime: string,
+    reason: string,
+  ): Promise<TripSummary> {
+    const result = await api.PATCH('/api/v1/admin/trips/{tripId}', {
+      params: { path: { tripId } },
+      body: { departureTime, reason },
+    })
+    return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
+  async cancelTrip(tripId: string, reason: string): Promise<TripSummary> {
+    const result = await api.POST('/api/v1/admin/trips/{tripId}/cancel', {
+      params: { path: { tripId } },
+      body: { reason },
+    })
+    return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
   async bookTrip(tripId: string, joinWaitlistIfFull: boolean): Promise<CreateBookingResult> {
     const result = await api.POST('/api/v1/trips/{tripId}/bookings', {
       params: { path: { tripId } },

@@ -6,8 +6,12 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
 import { MyTicketsPage } from '@/features/bookings/pages/MyTicketsPage'
+import { CoordinatorRosterPage } from '@/features/coordinator/pages/CoordinatorRosterPage'
+import { CoordinatorTripsPage } from '@/features/coordinator/pages/CoordinatorTripsPage'
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage'
 import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
+import { AdminViolationsPage } from '@/features/violations/pages/AdminViolationsPage'
 import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
@@ -16,7 +20,6 @@ import { CoordinatorLayout } from '@/shared/layouts/CoordinatorLayout'
 import { StudentLayout } from '@/shared/layouts/StudentLayout'
 import { ForbiddenPage } from '@/shared/pages/ForbiddenPage'
 import { NotFoundPage } from '@/shared/pages/NotFoundPage'
-import { PlaceholderPage } from '@/shared/pages/PlaceholderPage'
 
 function RoleHomeRedirect() {
   const { isAuthenticated, user } = useAuth()
@@ -24,6 +27,13 @@ function RoleHomeRedirect() {
     return <Navigate to="/login" replace />
   }
   return <Navigate to={ROLE_HOME_PATH[user.role]} replace />
+}
+
+function RoleAwareLayout() {
+  const { user } = useAuth()
+  if (user?.role === 'ADMIN') return <AdminLayout />
+  if (user?.role === 'COORDINATOR') return <CoordinatorLayout />
+  return <StudentLayout />
 }
 
 export function AppRouter() {
@@ -59,21 +69,20 @@ export function AppRouter() {
         <Route element={<AdminLayout />}>
           <Route path="/admin/stops" element={<AdminStopsPage />} />
           <Route path="/admin/trips" element={<AdminTripsPage />} />
+          <Route path="/admin/violations" element={<AdminViolationsPage />} />
         </Route>
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['COORDINATOR']} />}>
         <Route element={<CoordinatorLayout />}>
-          <Route
-            path="/coordinator"
-            element={
-              <PlaceholderPage
-                title="Điều phối chuyến & Điểm danh"
-                description="Khu vực xem danh sách có chỗ/hàng chờ và điểm danh sinh viên lên xe sẽ được mở ở Phase 3."
-                badgeText="Chờ Phase 3"
-              />
-            }
-          />
+          <Route path="/coordinator" element={<CoordinatorTripsPage />} />
+          <Route path="/coordinator/trips/:tripId" element={<CoordinatorRosterPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'ADMIN', 'COORDINATOR']} />}>
+        <Route element={<RoleAwareLayout />}>
+          <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
       </Route>
 

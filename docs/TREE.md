@@ -67,6 +67,15 @@
 │   │   │   │   │   └── BookingRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── BookingService.cs
+│   │   │   ├── Coordinator/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── CoordinatorController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── CoordinatorDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── CoordinatorRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── CoordinatorService.cs
 │   │   │   ├── Notifications/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── NotificationsController.cs
@@ -87,6 +96,15 @@
 │   │   │   │   │   └── StopRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── StopService.cs
+│   │   │   ├── Students/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── StudentsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── StudentDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── StudentRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── StudentService.cs
 │   │   │   ├── Trips/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── TripsController.cs
@@ -163,11 +181,16 @@
 │   │   │   │   ├── CancelBookingIntegrationTests.cs
 │   │   │   │   ├── MyBookingsIntegrationTests.cs
 │   │   │   │   └── SwitchTripIntegrationTests.cs
+│   │   │   ├── Coordinator/
+│   │   │   │   ├── CompleteTripIntegrationTests.cs
+│   │   │   │   └── CoordinatorIntegrationTests.cs
 │   │   │   ├── Notifications/
 │   │   │   │   └── NotificationsIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
+│   │   │   ├── Students/
+│   │   │   │   └── StudentsSearchIntegrationTests.cs
 │   │   │   ├── Trips/
 │   │   │   │   ├── AdminTripCancelIntegrationTests.cs
 │   │   │   │   ├── AdminTripRescheduleIntegrationTests.cs
@@ -210,9 +233,12 @@
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
+│   │   ├── admin-violations.spec.ts
 │   │   ├── auth.spec.ts
+│   │   ├── coordinator.spec.ts
 │   │   ├── fixtures.ts
 │   │   ├── my-tickets.spec.ts
+│   │   ├── notifications.spec.ts
 │   │   └── student-trips.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
@@ -253,6 +279,28 @@
 │   │   │   │   ├── services/
 │   │   │   │   │   └── bookings.service.ts
 │   │   │   │   └── types.ts
+│   │   │   ├── coordinator/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── CompleteTripDialog.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useBoardingActions.ts
+│   │   │   │   │   └── useCoordinatorRoster.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   ├── CoordinatorRosterPage.tsx
+│   │   │   │   │   └── CoordinatorTripsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── coordinator.service.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── notifications/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── NotificationBell.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useNotifications.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── NotificationsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── notifications.service.ts
+│   │   │   │   └── types.ts
 │   │   │   ├── stops/
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── CreateStopDialog.tsx
@@ -265,23 +313,38 @@
 │   │   │   │   │   └── AdminStopsPage.tsx
 │   │   │   │   └── services/
 │   │   │   │       └── stop.service.ts
-│   │   │   └── trips/
+│   │   │   ├── trips/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── CancelTripDialog.tsx
+│   │   │   │   │   ├── OpenTripForm.tsx
+│   │   │   │   │   ├── RescheduleTripDialog.tsx
+│   │   │   │   │   ├── SlotIcon.tsx
+│   │   │   │   │   ├── TripCard.tsx
+│   │   │   │   │   └── TripSearchFiltersBar.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useActiveStops.ts
+│   │   │   │   │   ├── useBookTrip.ts
+│   │   │   │   │   ├── useCancelTrip.ts
+│   │   │   │   │   ├── useCreateTrip.ts
+│   │   │   │   │   ├── useRescheduleTrip.ts
+│   │   │   │   │   ├── useSearchTrips.ts
+│   │   │   │   │   └── useTripsByDate.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   ├── AdminTripsPage.tsx
+│   │   │   │   │   └── StudentTripsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── trip.service.ts
+│   │   │   │   └── types.ts
+│   │   │   └── violations/
 │   │   │       ├── components/
-│   │   │       │   ├── OpenTripForm.tsx
-│   │   │       │   ├── SlotIcon.tsx
-│   │   │       │   ├── TripCard.tsx
-│   │   │       │   └── TripSearchFiltersBar.tsx
+│   │   │       │   ├── StudentViolationsPanel.tsx
+│   │   │       │   └── UnbanStudentDialog.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useActiveStops.ts
-│   │   │       │   ├── useBookTrip.ts
-│   │   │       │   ├── useCreateTrip.ts
-│   │   │       │   ├── useSearchTrips.ts
-│   │   │       │   └── useTripsByDate.ts
+│   │   │       │   └── useViolations.ts
 │   │   │       ├── pages/
-│   │   │       │   ├── AdminTripsPage.tsx
-│   │   │       │   └── StudentTripsPage.tsx
+│   │   │       │   └── AdminViolationsPage.tsx
 │   │   │       ├── services/
-│   │   │       │   └── trip.service.ts
+│   │   │       │   └── violations.service.ts
 │   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
