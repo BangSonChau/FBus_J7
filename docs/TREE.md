@@ -52,6 +52,16 @@
 │   │   │   │       ├── GoogleTokenValidator.cs
 │   │   │   │       ├── IGoogleTokenValidator.cs
 │   │   │   │       └── JwtTokenGenerator.cs
+│   │   │   ├── Bookings/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── BookingsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CreateBookingRequest.cs
+│   │   │   │   │   └── CreateBookingResponse.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── BookingRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── BookingService.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── StopsController.cs
@@ -110,6 +120,9 @@
 │   │   │   │   ├── AuthPipelineTests.cs
 │   │   │   │   ├── AuthWebApplicationFactory.cs
 │   │   │   │   └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Bookings/
+│   │   │   │   ├── BookingsIntegrationTests.cs
+│   │   │   │   └── BookingsWebApplicationFactory.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs

@@ -2,6 +2,8 @@ using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Features.Auth.Services;
+using FBus.Api.Features.Bookings.Repositories;
+using FBus.Api.Features.Bookings.Services;
 using FBus.Api.Features.Stops.Repositories;
 using FBus.Api.Features.Stops.Services;
 using FBus.Api.Features.Trips.Repositories;
@@ -37,6 +39,8 @@ builder.Services.AddScoped<StopRepository>();
 builder.Services.AddScoped<StopService>();
 builder.Services.AddScoped<TripRepository>();
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<BookingRepository>();
+builder.Services.AddScoped<BookingService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
