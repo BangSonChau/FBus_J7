@@ -5,6 +5,8 @@ export type StopItem = components['schemas']['StopResponse']
 export type TripDirection = 'TO_CAMPUS' | 'FROM_CAMPUS'
 export type TripStatus = 'OPEN' | 'LOCKED' | 'BOARDING' | 'COMPLETED' | 'CANCELLED'
 export type SlotKey = 'SLOT_1_MORNING' | 'SLOT_2_MORNING' | 'SLOT_3_AFTERNOON' | 'SLOT_4_EVENING'
+export type BookingStatus =
+  'CONFIRMED' | 'WAITLISTED' | 'BOARDED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED'
 
 export interface SlotOption {
   value: SlotKey
@@ -39,6 +41,21 @@ export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
   CANCELLED: 'Đã hủy',
 }
 
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  CONFIRMED: 'Đã có chỗ',
+  WAITLISTED: 'Đang chờ',
+  BOARDED: 'Đã lên xe',
+  NO_SHOW: 'Vắng mặt',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+}
+
+export interface MyTripBooking {
+  id: string
+  status: BookingStatus
+  waitlistPosition: number | null
+}
+
 export interface TripSummary {
   id: string
   tripCode: string
@@ -53,6 +70,23 @@ export interface TripSummary {
   availableSeats: number
   waitlistCount: number
   status: TripStatus
+  myBooking: MyTripBooking | null
+}
+
+export interface TripSearchFilters {
+  date: string
+  direction?: TripDirection
+  originStopId?: string
+  destinationStopId?: string
+  slotKey?: SlotKey
+}
+
+export interface CreateBookingResult {
+  bookingId: string
+  tripId: string
+  status: BookingStatus
+  waitlistPosition: number | null
+  createdAt: string
 }
 
 export interface CreateTripInput {
@@ -77,6 +111,17 @@ export function isTripStatus(value: unknown): value is TripStatus {
     value === 'BOARDING' ||
     value === 'COMPLETED' ||
     value === 'CANCELLED'
+  )
+}
+
+export function isBookingStatus(value: unknown): value is BookingStatus {
+  return (
+    value === 'CONFIRMED' ||
+    value === 'WAITLISTED' ||
+    value === 'BOARDED' ||
+    value === 'NO_SHOW' ||
+    value === 'CANCELLED' ||
+    value === 'EXPIRED'
   )
 }
 
