@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock, Users } from 'lucide-react'
 import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
 import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -14,7 +15,9 @@ import {
   TableRow,
 } from '@/shared/components/ui/table'
 import { getErrorMessage } from '@/shared/errorMessages'
+import { CancelTripDialog } from '../components/CancelTripDialog'
 import { OpenTripForm } from '../components/OpenTripForm'
+import { RescheduleTripDialog } from '../components/RescheduleTripDialog'
 import { SlotIcon } from '../components/SlotIcon'
 import { useActiveStops } from '../hooks/useActiveStops'
 import { useTripsByDate } from '../hooks/useTripsByDate'
@@ -30,6 +33,9 @@ import {
 export function AdminTripsPage() {
   const [selectedDate, setSelectedDate] = useState(getTomorrowDateInput)
   const [createdTrip, setCreatedTrip] = useState<TripSummary | null>(null)
+  const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const [reschedulingTrip, setReschedulingTrip] = useState<TripSummary | null>(null)
+  const [cancellingTrip, setCancellingTrip] = useState<TripSummary | null>(null)
 
   const { data: stops = [], isLoading: stopsLoading, error: stopsError } = useActiveStops()
   const {
@@ -39,6 +45,7 @@ export function AdminTripsPage() {
   } = useTripsByDate(selectedDate)
 
   function handleCreated(trip: TripSummary) {
+    setActionMessage(null)
     setCreatedTrip(trip)
     setSelectedDate(trip.serviceDate)
   }
@@ -70,6 +77,16 @@ export function AdminTripsPage() {
           <Badge variant="secondary" className="font-mono text-xs">
             Mã chuyến: {createdTrip.tripCode}
           </Badge>
+        </div>
+      )}
+
+      {actionMessage && (
+        <div
+          role="status"
+          className="animate-in fade-in slide-in-from-top-2 flex items-center gap-2.5 rounded-2xl border border-primary/25 bg-orange-50/70 px-4 py-3 text-sm text-foreground shadow-xs duration-200"
+        >
+          <CheckCircle2 className="size-4 shrink-0 text-primary" />
+          <span>{actionMessage}</span>
         </div>
       )}
 
@@ -164,40 +181,77 @@ export function AdminTripsPage() {
                           <TableHead className="pl-4">Mã chuyến</TableHead>
                           <TableHead>Tuyến & Giờ</TableHead>
                           <TableHead>Ghế</TableHead>
-                          <TableHead className="pr-4 text-right">Trạng thái</TableHead>
+                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="pr-4 text-right">Thao tác</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {trips.map((trip) => (
-                          <TableRow key={trip.id} className="hover:bg-orange-50/40">
-                            <TableCell className="pl-4 align-top">
-                              <p className="font-mono text-xs font-semibold text-foreground">
-                                {trip.tripCode}
-                              </p>
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                                <SlotIcon slotKey={trip.slotKey} className="size-3 text-primary" />
-                                <span>{formatSlotLabel(trip.slotKey)}</span>
-                              </p>
-                            </TableCell>
-                            <TableCell className="whitespace-normal">
-                              <p className="text-sm font-medium text-foreground">
-                                {trip.originStop.name} → {trip.destinationStop.name}
-                              </p>
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {formatTimeVN(trip.departureTime)}
-                                {trip.vehicleLabel ? ` · ${trip.vehicleLabel}` : ''}
-                              </p>
-                            </TableCell>
-                            <TableCell className="text-xs font-medium">
-                              {trip.availableSeats}/{trip.capacity}
-                            </TableCell>
-                            <TableCell className="pr-4 text-right">
-                              <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
-                                {TRIP_STATUS_LABELS[trip.status]}
-                              </Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                        {trips.map((trip) => {
+                          const isTerminal =
+                            trip.status === 'COMPLETED' || trip.status === 'CANCELLED'
+                          return (
+                            <TableRow key={trip.id} className="hover:bg-orange-50/40">
+                              <TableCell className="pl-4 align-top">
+                                <p className="font-mono text-xs font-semibold text-foreground">
+                                  {trip.tripCode}
+                                </p>
+                                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                                  <SlotIcon
+                                    slotKey={trip.slotKey}
+                                    className="size-3 text-primary"
+                                  />
+                                  <span>{formatSlotLabel(trip.slotKey)}</span>
+                                </p>
+                              </TableCell>
+                              <TableCell className="whitespace-normal">
+                                <p className="text-sm font-medium text-foreground">
+                                  {trip.originStop.name} → {trip.destinationStop.name}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  {formatTimeVN(trip.departureTime)}
+                                  {trip.vehicleLabel ? ` · ${trip.vehicleLabel}` : ''}
+                                </p>
+                              </TableCell>
+                              <TableCell className="text-xs font-medium">
+                                {trip.availableSeats}/{trip.capacity}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
+                                  {TRIP_STATUS_LABELS[trip.status]}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="pr-4 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isTerminal}
+                                    onClick={() => {
+                                      setActionMessage(null)
+                                      setReschedulingTrip(trip)
+                                    }}
+                                  >
+                                    Đổi giờ
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isTerminal}
+                                    onClick={() => {
+                                      setActionMessage(null)
+                                      setCancellingTrip(trip)
+                                    }}
+                                    className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
+                                  >
+                                    Hủy chuyến
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -239,6 +293,34 @@ export function AdminTripsPage() {
                         {trip.vehicleLabel && (
                           <p className="text-xs text-muted-foreground">Xe: {trip.vehicleLabel}</p>
                         )}
+
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={trip.status === 'COMPLETED' || trip.status === 'CANCELLED'}
+                            onClick={() => {
+                              setActionMessage(null)
+                              setReschedulingTrip(trip)
+                            }}
+                          >
+                            Đổi giờ
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={trip.status === 'COMPLETED' || trip.status === 'CANCELLED'}
+                            onClick={() => {
+                              setActionMessage(null)
+                              setCancellingTrip(trip)
+                            }}
+                            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
+                          >
+                            Hủy chuyến
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -248,6 +330,30 @@ export function AdminTripsPage() {
           </Card>
         </div>
       </div>
+
+      <RescheduleTripDialog
+        trip={reschedulingTrip}
+        onOpenChange={(open) => {
+          if (!open) setReschedulingTrip(null)
+        }}
+        onRescheduled={(updated) => {
+          setCreatedTrip(null)
+          setActionMessage(
+            `Đã đổi giờ chuyến ${updated.tripCode} sang ${formatTimeVN(updated.departureTime)}.`,
+          )
+        }}
+      />
+
+      <CancelTripDialog
+        trip={cancellingTrip}
+        onOpenChange={(open) => {
+          if (!open) setCancellingTrip(null)
+        }}
+        onCancelled={(cancelled) => {
+          setCreatedTrip(null)
+          setActionMessage(`Đã hủy chuyến ${cancelled.tripCode}.`)
+        }}
+      />
     </div>
   )
 }

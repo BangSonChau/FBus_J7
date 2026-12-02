@@ -122,6 +122,154 @@ public sealed class CoordinatorRepository(AppDbContext db)
                 counts.BoardedCount, counts.ConfirmedCount, counts.NoShowCount, trip.Capacity));
     }
 
+    /// <summary>
+    /// Hoàn tất chuyến (BOARDING → COMPLETED): chốt mọi vé CONFIRMED còn lại sang NO_SHOW,
+    /// ghi NoShowViolation, đếm vi phạm trong 30 ngày gần nhất và gửi cảnh báo / tạm khóa 7 ngày (BR-20..BR-23).
+    /// </summary>
+    public async Task<CompleteTripAttempt> TryCompleteTripAsync(
+        Guid tripId,
+        Guid coordinatorId,
+        DateTimeOffset now,
+        int violationWindowDays,
+        int maxNoShowThreshold,
+        int banDurationDays,
+        CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        var trip = await LockTripAsync(tripId, ct);
+        if (trip is null)
+        {
+            return new CompleteTripAttempt(CoordinatorOutcome.NotFound);
+        }
+
+        if (trip.Status != TripStatus.BOARDING)
+        {
+            return new CompleteTripAttempt(CoordinatorOutcome.InvalidState);
+        }
+
+        var bookings = await _db.Bookings
+            .Where(b => b.TripId == tripId
+                        && (b.Status == BookingStatus.CONFIRMED
+                            || b.Status == BookingStatus.BOARDED
+                            || b.Status == BookingStatus.NO_SHOW))
+            .ToListAsync(ct);
+
+        foreach (var booking in bookings.Where(b => b.Status == BookingStatus.CONFIRMED))
+        {
+            booking.Status = BookingStatus.NO_SHOW;
+            booking.CheckedBy = coordinatorId;
+            booking.UpdatedAt = now;
+        }
+
+        trip.Status = TripStatus.COMPLETED;
+        trip.UpdatedAt = now;
+
+        var noShowBookings = bookings.Where(b => b.Status == BookingStatus.NO_SHOW).ToList();
+        var boardedCount = bookings.Count(b => b.Status == BookingStatus.BOARDED);
+
+        if (noShowBookings.Count > 0)
+        {
+            var noShowIds = noShowBookings.Select(b => b.Id).ToList();
+            var existingViolationBookingIds = (await _db.NoShowViolations
+                    .Where(v => noShowIds.Contains(v.BookingId))
+                    .Select(v => v.BookingId)
+                    .ToListAsync(ct))
+                .ToHashSet();
+
+            var newlyViolatedBookings = noShowBookings
+                .Where(b => !existingViolationBookingIds.Contains(b.Id))
+                .ToList();
+
+            foreach (var booking in newlyViolatedBookings)
+            {
+                _db.NoShowViolations.Add(new NoShowViolation
+                {
+                    Id = Guid.NewGuid(),
+                    StudentId = booking.StudentId,
+                    BookingId = booking.Id,
+                    TripId = trip.Id,
+                    OccurredAt = now,
+                });
+            }
+
+            await _db.SaveChangesAsync(ct);
+
+            if (newlyViolatedBookings.Count > 0)
+            {
+                var windowStart = now.AddDays(-violationWindowDays);
+                var banUntil = now.AddDays(banDurationDays);
+                var affectedStudents = newlyViolatedBookings
+                    .GroupBy(b => b.StudentId)
+                    .ToDictionary(g => g.Key, g => g.First().Id);
+
+                var studentIds = affectedStudents.Keys.ToList();
+                var students = await _db.Users
+                    .Where(u => studentIds.Contains(u.Id))
+                    .ToDictionaryAsync(u => u.Id, ct);
+
+                var recentCounts = await _db.NoShowViolations
+                    .Where(v => studentIds.Contains(v.StudentId) && v.OccurredAt >= windowStart)
+                    .GroupBy(v => v.StudentId)
+                    .Select(g => new { StudentId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.StudentId, x => x.Count, ct);
+
+                foreach (var (studentId, sampleBookingId) in affectedStudents)
+                {
+                    if (!students.TryGetValue(studentId, out var student))
+                    {
+                        continue;
+                    }
+
+                    var violationCount = recentCounts.GetValueOrDefault(studentId, 1);
+
+                    if (violationCount >= maxNoShowThreshold)
+                    {
+                        if (!student.BookingBannedUntil.HasValue || student.BookingBannedUntil.Value < banUntil)
+                        {
+                            student.BookingBannedUntil = banUntil;
+                        }
+
+                        _db.Notifications.Add(new Notification
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = studentId,
+                            Type = NotificationType.BOOKING_RESTRICTED,
+                            Title = $"Tạm khóa quyền đặt chỗ {banDurationDays} ngày",
+                            Message = $"Bạn đã vắng mặt {violationCount} lần trong {violationWindowDays} ngày gần nhất (chuyến {trip.TripCode}). Quyền đặt chỗ bị tạm khóa {banDurationDays} ngày.",
+                            RelatedTripId = trip.Id,
+                            RelatedBookingId = sampleBookingId,
+                            IsRead = false,
+                            CreatedAt = now,
+                        });
+                    }
+                    else
+                    {
+                        _db.Notifications.Add(new Notification
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = studentId,
+                            Type = NotificationType.NO_SHOW_WARNING,
+                            Title = $"Cảnh báo vắng mặt (lần {violationCount}/{maxNoShowThreshold})",
+                            Message = $"Bạn đã vắng mặt trên chuyến {trip.TripCode}. Tổng số lần vắng mặt trong {violationWindowDays} ngày gần nhất: {violationCount}/{maxNoShowThreshold}. Đạt {maxNoShowThreshold} lần sẽ bị tạm khóa đặt chỗ {banDurationDays} ngày.",
+                            RelatedTripId = trip.Id,
+                            RelatedBookingId = sampleBookingId,
+                            IsRead = false,
+                            CreatedAt = now,
+                        });
+                    }
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new CompleteTripAttempt(
+            CoordinatorOutcome.Ok,
+            new CompleteTripResponse(trip.Id, trip.Status, boardedCount, noShowBookings.Count, trip.Capacity));
+    }
+
     private Task<Trip?> LockTripAsync(Guid tripId, CancellationToken ct) =>
         _db.Trips
             .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} FOR UPDATE")
@@ -161,3 +309,5 @@ public enum CoordinatorOutcome
 public sealed record StartBoardingAttempt(CoordinatorOutcome Outcome, RosterTripDto? Trip = null);
 
 public sealed record AttendanceAttempt(CoordinatorOutcome Outcome, AttendanceResponse? Response = null);
+
+public sealed record CompleteTripAttempt(CoordinatorOutcome Outcome, CompleteTripResponse? Response = null);
