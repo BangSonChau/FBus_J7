@@ -10,6 +10,8 @@ function booking(id: string, status: string, extra: Record<string, unknown> = {}
     status,
     waitlistPosition: null,
     canCancel: true,
+    boardedAt: null,
+    cancelledAt: null,
     createdAt: '2026-12-01T10:00:00+07:00',
     trip: {
       id: `trip-${id}`,
@@ -20,6 +22,8 @@ function booking(id: string, status: string, extra: Record<string, unknown> = {}
       originStop: KTX,
       destinationStop: FPTU,
       departureTime: '2026-12-05T06:30:00+07:00',
+      vehicleLabel: '51B-101.01',
+      status: 'OPEN',
     },
     ...extra,
   }
@@ -103,9 +107,10 @@ test('chưa có vé ⇒ hiện hướng dẫn và nút tới trang tra cứu', a
   await expect(page).toHaveURL(/\/trips$/)
 })
 
-test('backend chưa có API (404) ⇒ hiện màn hình chờ issue #10', async ({ page }) => {
-  // fixtures.ts mặc định trả 404 cho API chưa mock.
+test('API lỗi ⇒ hiện hộp thông báo lỗi, không hiện danh sách', async ({ page }) => {
+  await mockApi(page, '/bookings/my', { code: 'INTERNAL_ERROR', message: 'boom' }, 500)
+
   await page.goto('/my-tickets')
-  await expect(page.getByText('Phase 1 · Issue #13')).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByText('Đã có chỗ')).toHaveCount(0)
 })

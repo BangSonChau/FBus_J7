@@ -1,7 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
 import { authStore } from '@/features/auth/store'
-import type { MyBooking, StatusGroup } from '@/features/bookings/types'
 import { ApiError, extractApiError } from '@/shared/errorMessages'
 
 interface ApiEnvelope<T> {
@@ -9,21 +8,6 @@ interface ApiEnvelope<T> {
   data: T
   message?: string
 }
-
-// shortcut: contract viết tay theo `docs/05-API-SPEC.md` §4.2 vì BE chưa có endpoint (#10) — xóa khi #10 merge và đã chạy `npm run gen:api`.
-interface FallbackPaths {
-  '/api/v1/bookings/my': {
-    get: {
-      parameters: { query?: { statusGroup?: StatusGroup } }
-      responses: {
-        200: { content: { 'application/json': ApiEnvelope<MyBooking[]> } }
-      }
-    }
-  }
-}
-
-// Đường dẫn đã có trong `schema.d.ts` luôn thắng fallback.
-type ApiPaths = paths & Omit<FallbackPaths, keyof paths>
 
 const PUBLIC_AUTH_PATHS = ['/api/v1/auth/google', '/api/v1/auth/dev-login']
 
@@ -61,7 +45,7 @@ const authMiddleware: Middleware = {
  * Client gọi API duy nhất của frontend — kiểu dữ liệu lấy trực tiếp từ `src/api/schema.d.ts` (sinh bằng `npm run gen:api`).
  * Dev: Vite proxy chuyển /api tới backend (vite.config.ts). Khác origin: đặt VITE_API_BASE_URL.
  */
-export const api = createClient<ApiPaths>({
+export const api = createClient<paths>({
   baseUrl: import.meta.env.VITE_API_BASE_URL ?? '',
 })
 
