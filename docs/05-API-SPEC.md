@@ -118,15 +118,29 @@
 ### 3.1. Lấy danh sách điểm tập kết (`Stops`)
 - **Endpoint:** `GET /stops`
 - **Role:** `STUDENT`, `COORDINATOR`, `ADMIN`
+- **Query Params:**
+  - `includeInactive` (optional, default `false` — chỉ áp dụng khi người gọi có vai trò `ADMIN` để phục vụ màn hình quản trị trạm; `STUDENT`/`COORDINATOR` luôn chỉ nhận các trạm đang `isActive = true`).
 - **Response `200 OK`:**
 ```json
 {
   "success": true,
   "data": [
-    { "id": "uuid-fptu", "code": "FPTU_HCM", "name": "Đại học FPT TP.HCM", "isCampus": true },
-    { "id": "uuid-vh", "code": "VINHOMES", "name": "Trạm xe bus Vinhomes Grand Park", "isCampus": false },
-    { "id": "uuid-ktx", "code": "KTX_DHQG", "name": "Trạm xe bus KTX ĐHQG TP.HCM", "isCampus": false },
-    { "id": "uuid-gtvt", "code": "DH_GTVT", "name": "Trạm xe bus ĐH Giao thông Vận tải", "isCampus": false }
+    {
+      "id": "uuid-fptu",
+      "code": "FPTU_HCM",
+      "name": "Đại học FPT TP.HCM",
+      "address": "Lô E2a-7, Đường D1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM",
+      "isCampus": true,
+      "isActive": true
+    },
+    {
+      "id": "uuid-vh",
+      "code": "VINHOMES",
+      "name": "Vinhomes Grand Park",
+      "address": "Cổng Vinhomes Grand Park, Nguyễn Xiển, TP. Thủ Đức, TP.HCM",
+      "isCampus": false,
+      "isActive": true
+    }
   ]
 }
 ```
@@ -335,8 +349,8 @@
 ## 6. Nhóm API Quản trị viên / Điều hành (`ADMIN`)
 
 ### 6.1. Tạo & Cập nhật điểm tập kết (`Stops`)
-- **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`) → `201 Created`
-- **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK`
+- **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`) → `201 Created` (trả về chi tiết trạm cùng cấu trúc `StopResponse`; `code` được chuẩn hóa in hoa, trùng `code` hoặc thiếu/sai trường trả `400 VALIDATION_ERROR`).
+- **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK` (cập nhật từng phần; không tìm thấy `stopId` trả `404 RESOURCE_NOT_FOUND`).
 
 ### 6.2. Mở đăng ký chuyến mới
 - **Endpoint:** `POST /admin/trips`
