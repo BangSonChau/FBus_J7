@@ -1,6 +1,7 @@
 import { Bus, CalendarDays, Clock, Info } from 'lucide-react'
 import { formatSlotLabel } from '@/features/trips/types'
 import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
 import type { BookingStatus, MyBooking } from '../types'
@@ -28,7 +29,12 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
 })
 
-export function BookingCard({ booking }: { booking: MyBooking }) {
+interface BookingCardProps {
+  booking: MyBooking
+  onRequestCancel?: (booking: MyBooking) => void
+}
+
+export function BookingCard({ booking, onRequestCancel }: BookingCardProps) {
   const { trip, status } = booking
   const departure = new Date(trip.departureTime)
   const badge = STATUS_BADGE[status]
@@ -85,11 +91,27 @@ export function BookingCard({ booking }: { booking: MyBooking }) {
           </div>
         </dl>
 
-        {isActive && !booking.canCancel && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Info className="size-3.5 shrink-0" aria-hidden />
-            Đã chốt danh sách, không thể hủy
-          </p>
+        {isActive && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            {!booking.canCancel ? (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Info className="size-3.5 shrink-0" aria-hidden />
+                Đã chốt danh sách, không thể hủy
+              </p>
+            ) : (
+              <span />
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!booking.canCancel}
+              onClick={() => onRequestCancel?.(booking)}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
+            >
+              Hủy vé
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>
