@@ -163,6 +163,7 @@
 │   ├── 06-PLAN.md
 │   ├── 07-TECH-STACK.md
 │   ├── 08-MAIN-FEATURES.md
+│   ├── 09-UX-IMPROVEMENTS-AND-REMEDIATION.md
 │   ├── CONVENTIONS.md
 │   ├── TEAM.md
 │   ├── TREE.md

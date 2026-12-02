@@ -369,6 +369,7 @@
 }
 ```
 - **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`).
+- **Ràng buộc giờ theo Slot (`BR-03`):** `slotKey` phải thuộc 4 khung ca cấu hình trong hệ thống (`SLOT_1_MORNING` `07:00–09:15`, `SLOT_2_MORNING` `09:30–11:45`, `SLOT_3_AFTERNOON` `12:30–14:45`, `SLOT_4_EVENING` `15:00–17:15`). `departureTime` (tính theo `+07:00`) phải nằm trong `[slotStart - 90p, slotStart - 30p]` với `TO_CAMPUS`, hoặc `[slotEnd + 15p, slotEnd + 60p]` với `FROM_CAMPUS` — sai trả `400 VALIDATION_ERROR`.
 
 ### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
 - **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`
