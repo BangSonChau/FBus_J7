@@ -43,7 +43,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
         using var client = factory.CreateClient();
 
-        var request = BuildValidRequest(factory.TimeProvider.GetUtcNow().AddDays(2));
+        var request = BuildValidRequest(ValidDeparture(factory.TimeProvider.GetUtcNow()));
         var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -61,7 +61,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, user.Email));
 
-        var request = BuildValidRequest(factory.TimeProvider.GetUtcNow().AddDays(2));
+        var request = BuildValidRequest(ValidDeparture(factory.TimeProvider.GetUtcNow()));
         var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -78,7 +78,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
         var serviceDate = new DateOnly(2027, 4, 15);
-        var departureTo = new DateTimeOffset(2027, 4, 15, 6, 45, 0, TimeSpan.FromHours(7));
+        var departureTo = new DateTimeOffset(2027, 4, 15, 6, 15, 0, TimeSpan.FromHours(7));
         var departureFrom = new DateTimeOffset(2027, 4, 15, 17, 30, 0, TimeSpan.FromHours(7));
 
         var toCampusReq = new CreateTripRequest
@@ -149,7 +149,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
-        var request = BuildValidRequest(factory.TimeProvider.GetUtcNow().AddDays(2), capacity: capacity);
+        var request = BuildValidRequest(ValidDeparture(factory.TimeProvider.GetUtcNow()), capacity: capacity);
         var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -195,7 +195,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
         var request = BuildValidRequest(
-            factory.TimeProvider.GetUtcNow().AddDays(2),
+            ValidDeparture(factory.TimeProvider.GetUtcNow()),
             originStopId: StopConfiguration.FptuHcmId,
             destinationStopId: StopConfiguration.FptuHcmId);
 
@@ -214,7 +214,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
-        var departure = factory.TimeProvider.GetUtcNow().AddDays(2);
+        var departure = ValidDeparture(factory.TimeProvider.GetUtcNow());
 
         // TO_CAMPUS nhưng điểm đầu lại là campus
         var wrongTo1 = BuildValidRequest(
@@ -259,7 +259,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
         var request = BuildValidRequest(
-            factory.TimeProvider.GetUtcNow().AddDays(2),
+            ValidDeparture(factory.TimeProvider.GetUtcNow()),
             originStopId: Guid.NewGuid(),
             destinationStopId: StopConfiguration.FptuHcmId);
 
@@ -294,7 +294,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
         var request = BuildValidRequest(
-            factory.TimeProvider.GetUtcNow().AddDays(2),
+            ValidDeparture(factory.TimeProvider.GetUtcNow()),
             originStopId: inactiveStop.Id,
             destinationStopId: StopConfiguration.FptuHcmId);
 
@@ -319,12 +319,114 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
     }
 
+    [Theory]
+    [InlineData("SLOT_0620")]
+    [InlineData("__CUSTOM__")]
+    [InlineData("slot_1_morning")]
+    public async Task CreateTrip_UnknownSlotKey_Returns400ValidationError(string slotKey)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        var request = BuildValidRequest(ValidDeparture(factory.TimeProvider.GetUtcNow()), slotKey: slotKey);
+        var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
+    }
+
+    // Khung giờ xuất phát hợp lệ (giờ VN, gồm 2 biên) — viết tay theo BR-03, không suy ra từ code.
+    public static TheoryData<string, TripDirection, string, string> DepartureWindows => new()
+    {
+        { "SLOT_1_MORNING", TripDirection.TO_CAMPUS, "05:30", "06:30" },
+        { "SLOT_2_MORNING", TripDirection.TO_CAMPUS, "08:00", "09:00" },
+        { "SLOT_3_AFTERNOON", TripDirection.TO_CAMPUS, "11:00", "12:00" },
+        { "SLOT_4_EVENING", TripDirection.TO_CAMPUS, "13:30", "14:30" },
+        { "SLOT_1_MORNING", TripDirection.FROM_CAMPUS, "09:30", "10:15" },
+        { "SLOT_2_MORNING", TripDirection.FROM_CAMPUS, "12:00", "12:45" },
+        { "SLOT_3_AFTERNOON", TripDirection.FROM_CAMPUS, "15:00", "15:45" },
+        { "SLOT_4_EVENING", TripDirection.FROM_CAMPUS, "17:30", "18:15" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DepartureWindows))]
+    public async Task CreateTrip_DepartureAtWindowBoundaries_Returns201(
+        string slotKey, TripDirection direction, string from, string to)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+        var now = factory.TimeProvider.GetUtcNow();
+
+        foreach (var clock in new[] { from, to })
+        {
+            var request = BuildValidRequest(ValidDeparture(now, clock), direction, slotKey: slotKey);
+            var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DepartureWindows))]
+    public async Task CreateTrip_DepartureOneMinuteOutsideWindow_Returns400ValidationError(
+        string slotKey, TripDirection direction, string from, string to)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+        var now = factory.TimeProvider.GetUtcNow();
+
+        var tooEarly = TimeOnly.Parse(from).AddMinutes(-1).ToString("HH:mm");
+        var tooLate = TimeOnly.Parse(to).AddMinutes(1).ToString("HH:mm");
+        foreach (var clock in new[] { tooEarly, tooLate })
+        {
+            var request = BuildValidRequest(ValidDeparture(now, clock), direction, slotKey: slotKey);
+            var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
+        }
+    }
+
+    [Fact]
+    public async Task CreateTrip_DepartureSentInUtc_IsCheckedInVietnamTime()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        // 06:00 giờ VN = 23:00 UTC hôm trước: nếu so theo UTC thì sẽ bị từ chối nhầm.
+        var vn = ValidDeparture(factory.TimeProvider.GetUtcNow(), "06:00");
+        var request = BuildValidRequest(vn) with { DepartureTime = vn.ToUniversalTime() };
+
+        var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    /// <summary>Giờ khởi hành hợp lệ cho SLOT_1_MORNING/TO_CAMPUS: 2 ngày sau (theo ngày VN), mặc định 06:00 giờ VN.</summary>
+    private static DateTimeOffset ValidDeparture(DateTimeOffset nowUtc, string clock = "06:00")
+    {
+        var vnOffset = TimeSpan.FromHours(7);
+        var date = DateOnly.FromDateTime(nowUtc.ToOffset(vnOffset).DateTime).AddDays(2);
+        return new DateTimeOffset(date.ToDateTime(TimeOnly.Parse(clock)), vnOffset);
+    }
+
     private static CreateTripRequest BuildValidRequest(
         DateTimeOffset departureTime,
         TripDirection direction = TripDirection.TO_CAMPUS,
         Guid? originStopId = null,
         Guid? destinationStopId = null,
-        int capacity = 45)
+        int capacity = 45,
+        string slotKey = "SLOT_1_MORNING")
     {
         var resolvedOrigin = originStopId ?? (direction == TripDirection.TO_CAMPUS ? StopConfiguration.KtxDhqgId : StopConfiguration.FptuHcmId);
         var resolvedDest = destinationStopId ?? (direction == TripDirection.TO_CAMPUS ? StopConfiguration.FptuHcmId : StopConfiguration.KtxDhqgId);
@@ -332,7 +434,7 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         return new CreateTripRequest
         {
             ServiceDate = DateOnly.FromDateTime(departureTime.Date),
-            SlotKey = "SLOT_1_MORNING",
+            SlotKey = slotKey,
             Direction = direction,
             OriginStopId = resolvedOrigin,
             DestinationStopId = resolvedDest,

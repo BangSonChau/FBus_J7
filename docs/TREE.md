@@ -87,7 +87,8 @@
 │   │   │       ├── Repositories/
 │   │   │       │   └── TripRepository.cs
 │   │   │       └── Services/
-│   │   │           └── TripService.cs
+│   │   │           ├── TripService.cs
+│   │   │           └── TripSlotSchedule.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
