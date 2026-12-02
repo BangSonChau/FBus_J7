@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME_PATH } from '@/features/auth/types'
 import { MyTicketsPage } from '@/features/bookings/pages/MyTicketsPage'
+import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
 import { AdminLayout } from '@/shared/layouts/AdminLayout'
@@ -63,16 +64,7 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
         <Route element={<AdminLayout />}>
-          <Route
-            path="/admin/stops"
-            element={
-              <PlaceholderPage
-                title="Quản lý điểm tập kết"
-                description="Màn hình thêm, sửa và bật/tắt trạng thái các trạm xe bus sẽ được tích hợp ở issue #14."
-                badgeText="Phase 1 · Issue #14"
-              />
-            }
-          />
+          <Route path="/admin/stops" element={<AdminStopsPage />} />
           <Route
             path="/admin/trips"
             element={

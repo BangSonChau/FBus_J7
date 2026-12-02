@@ -52,6 +52,17 @@
 │   │   │   │       ├── GoogleTokenValidator.cs
 │   │   │   │       ├── IGoogleTokenValidator.cs
 │   │   │   │       └── JwtTokenGenerator.cs
+│   │   │   ├── Bookings/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── BookingsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CreateBookingRequest.cs
+│   │   │   │   │   ├── CreateBookingResponse.cs
+│   │   │   │   │   └── MyBookingResponse.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── BookingRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── BookingService.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── StopsController.cs
@@ -67,6 +78,7 @@
 │   │   │       ├── Controllers/
 │   │   │       │   └── TripsController.cs
 │   │   │       ├── Dtos/
+│   │   │       │   ├── CreateTripRequest.cs
 │   │   │       │   ├── TripSearchQuery.cs
 │   │   │       │   └── TripSummaryResponse.cs
 │   │   │       ├── Repositories/
@@ -109,10 +121,15 @@
 │   │   │   │   ├── AuthPipelineTests.cs
 │   │   │   │   ├── AuthWebApplicationFactory.cs
 │   │   │   │   └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Bookings/
+│   │   │   │   ├── BookingsIntegrationTests.cs
+│   │   │   │   ├── BookingsWebApplicationFactory.cs
+│   │   │   │   └── MyBookingsIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
 │   │   │   └── Trips/
+│   │   │       ├── AdminTripsIntegrationTests.cs
 │   │   │       ├── TripsIntegrationTests.cs
 │   │   │       └── TripsWebApplicationFactory.cs
 │   │   ├── Infrastructure/
@@ -141,6 +158,7 @@
 │   └── WORKFLOW.md
 ├── frontend/
 │   ├── e2e/
+│   │   ├── admin-stops.spec.ts
 │   │   ├── auth.spec.ts
 │   │   ├── fixtures.ts
 │   │   └── my-tickets.spec.ts
@@ -169,16 +187,28 @@
 │   │   │   │   │   └── auth.service.ts
 │   │   │   │   ├── store.ts
 │   │   │   │   └── types.ts
-│   │   │   └── bookings/
+│   │   │   ├── bookings/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── BookingCard.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useMyBookings.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── MyTicketsPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── bookings.service.ts
+│   │   │   │   └── types.ts
+│   │   │   └── stops/
 │   │   │       ├── components/
-│   │   │       │   └── BookingCard.tsx
+│   │   │       │   ├── CreateStopDialog.tsx
+│   │   │       │   └── EditStopDialog.tsx
 │   │   │       ├── hooks/
-│   │   │       │   └── useMyBookings.ts
+│   │   │       │   ├── useCreateStop.ts
+│   │   │       │   ├── useStops.ts
+│   │   │       │   └── useUpdateStop.ts
 │   │   │       ├── pages/
-│   │   │       │   └── MyTicketsPage.tsx
-│   │   │       ├── services/
-│   │   │       │   └── bookings.service.ts
-│   │   │       └── types.ts
+│   │   │       │   └── AdminStopsPage.tsx
+│   │   │       └── services/
+│   │   │           └── stop.service.ts
 │   │   ├── shared/
 │   │   │   ├── components/
 │   │   │   │   ├── ui/
