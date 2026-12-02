@@ -10,6 +10,7 @@ import { useActiveStops } from '../hooks/useActiveStops'
 import { useBookTrip } from '../hooks/useBookTrip'
 import { useSearchTrips } from '../hooks/useSearchTrips'
 import {
+  buildDynamicSlotOptions,
   formatLocalDateInput,
   type CreateBookingResult,
   type SlotKey,
@@ -46,17 +47,24 @@ export function StudentTripsPage() {
     direction: selectedDirection,
     originStopId: selectedDirection === 'TO_CAMPUS' ? selectedStopId : undefined,
     destinationStopId: selectedDirection === 'FROM_CAMPUS' ? selectedStopId : undefined,
-    slotKey: slotKey === 'ALL' ? undefined : slotKey,
   })
 
   // Khi chọn "Tất cả chiều" kèm trạm đón/trả, lọc client-side theo cả điểm đi lẫn điểm đến.
-  const trips =
+  const baseTrips =
     selectedDirection === undefined && selectedStopId
       ? rawTrips.filter(
           (trip) =>
             trip.originStop.id === selectedStopId || trip.destinationStop.id === selectedStopId,
         )
       : rawTrips
+
+  const slotOptions = buildDynamicSlotOptions(baseTrips)
+  const effectiveSlotKey =
+    slotKey !== 'ALL' && slotOptions.some((option) => option.value === slotKey) ? slotKey : 'ALL'
+  const trips =
+    effectiveSlotKey === 'ALL'
+      ? baseTrips
+      : baseTrips.filter((trip) => trip.slotKey === effectiveSlotKey)
 
   const bookTripMutation = useBookTrip()
 
@@ -133,7 +141,8 @@ export function StudentTripsPage() {
         date={date}
         direction={direction}
         stopId={stopId}
-        slotKey={slotKey}
+        slotKey={effectiveSlotKey}
+        slotOptions={slotOptions}
         stops={stops}
         stopsLoading={stopsLoading}
         onDateChange={setDate}

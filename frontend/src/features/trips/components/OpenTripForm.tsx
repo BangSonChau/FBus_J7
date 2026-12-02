@@ -18,7 +18,6 @@ import {
   DIRECTION_LABELS,
   SLOT_OPTIONS,
   getTomorrowDateInput,
-  type SlotKey,
   type StopItem,
   type TripDirection,
   type TripSummary,
@@ -31,9 +30,12 @@ interface OpenTripFormProps {
   onCreated: (trip: TripSummary) => void
 }
 
+const CUSTOM_SLOT_VALUE = '__CUSTOM__'
+
 export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: OpenTripFormProps) {
   const [serviceDate, setServiceDate] = useState(getTomorrowDateInput)
-  const [slotKey, setSlotKey] = useState<SlotKey>('SLOT_1_MORNING')
+  const [slotPreset, setSlotPreset] = useState<string>('SLOT_1_MORNING')
+  const [customSlotKey, setCustomSlotKey] = useState('')
   const [direction, setDirection] = useState<TripDirection>('TO_CAMPUS')
   const [selectedOriginId, setSelectedOriginId] = useState('')
   const [selectedDestinationId, setSelectedDestinationId] = useState('')
@@ -65,8 +67,8 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
     setClientError(null)
   }
 
-  function handleSlotChange(nextSlot: SlotKey) {
-    setSlotKey(nextSlot)
+  function handleSlotChange(nextSlot: string) {
+    setSlotPreset(nextSlot)
     const option = SLOT_OPTIONS.find((item) => item.value === nextSlot)
     if (option) {
       setDepartureClock(option.defaultTime)
@@ -76,6 +78,12 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    const resolvedSlotKey = slotPreset === CUSTOM_SLOT_VALUE ? customSlotKey.trim() : slotPreset
+    if (!resolvedSlotKey || resolvedSlotKey.length > 30) {
+      setClientError('Vui lòng nhập mã khung giờ hợp lệ (tối đa 30 ký tự).')
+      return
+    }
 
     if (!serviceDate) {
       setClientError('Vui lòng chọn ngày chạy.')
@@ -119,7 +127,7 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
     createTrip.mutate(
       {
         serviceDate,
-        slotKey,
+        slotKey: resolvedSlotKey,
         direction,
         originStopId,
         destinationStopId,
@@ -213,14 +221,14 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="trip-slot">Khung slot *</Label>
+            <Label htmlFor="trip-slot">Khung giờ / slot *</Label>
             <Select
-              value={slotKey}
-              onValueChange={(value) => handleSlotChange(value as SlotKey)}
+              value={slotPreset}
+              onValueChange={(value) => handleSlotChange(value)}
               disabled={createTrip.isPending}
             >
               <SelectTrigger id="trip-slot" className="w-full">
-                <SelectValue placeholder="Chọn khung slot" />
+                <SelectValue placeholder="Chọn khung giờ" />
               </SelectTrigger>
               <SelectContent>
                 {SLOT_OPTIONS.map((slot) => (
@@ -228,8 +236,23 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
                     {slot.label}
                   </SelectItem>
                 ))}
+                <SelectItem value={CUSTOM_SLOT_VALUE}>Tùy chỉnh (nhập mã khung giờ)...</SelectItem>
               </SelectContent>
             </Select>
+            {slotPreset === CUSTOM_SLOT_VALUE && (
+              <Input
+                id="trip-slot-custom"
+                placeholder="VD: CA_TRUA_11H hoặc SLOT_5_NOON"
+                value={customSlotKey}
+                maxLength={30}
+                onChange={(event) => {
+                  setCustomSlotKey(event.target.value)
+                  if (clientError) setClientError(null)
+                }}
+                disabled={createTrip.isPending}
+                required
+              />
+            )}
           </div>
 
           <div className="space-y-3">
