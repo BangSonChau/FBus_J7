@@ -182,6 +182,7 @@
 │   │   │   │   ├── MyBookingsIntegrationTests.cs
 │   │   │   │   └── SwitchTripIntegrationTests.cs
 │   │   │   ├── Coordinator/
+│   │   │   │   ├── CompleteTripIntegrationTests.cs
 │   │   │   │   └── CoordinatorIntegrationTests.cs
 │   │   │   ├── Notifications/
 │   │   │   │   └── NotificationsIntegrationTests.cs

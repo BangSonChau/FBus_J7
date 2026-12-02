@@ -53,3 +53,10 @@ public sealed record AttendanceResponse(
     int ConfirmedCount,
     int NoShowCount,
     int Capacity);
+
+public sealed record CompleteTripResponse(
+    Guid TripId,
+    TripStatus Status,
+    int BoardedCount,
+    int NoShowCount,
+    int Capacity);

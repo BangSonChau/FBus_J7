@@ -44,4 +44,13 @@ public sealed class CoordinatorController(CoordinatorService coordinatorService)
         [FromBody] AttendanceRequest request,
         CancellationToken ct) =>
         Ok(ApiResponse.Ok(await _coordinatorService.SetAttendanceAsync(tripId, bookingId, User.GetUserId(), request, ct)));
+
+    [HttpPost("{tripId:guid}/complete")]
+    [ProducesResponseType(typeof(ApiResponse<CompleteTripResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<CompleteTripResponse>>> CompleteTrip(Guid tripId, CancellationToken ct) =>
+        Ok(ApiResponse.Ok(await _coordinatorService.CompleteTripAsync(tripId, User.GetUserId(), ct)));
 }

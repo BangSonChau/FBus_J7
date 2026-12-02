@@ -7,6 +7,10 @@ namespace FBus.Api.Features.Coordinator.Services;
 
 public sealed class CoordinatorService(CoordinatorRepository repository, TimeProvider timeProvider)
 {
+    private const int ViolationWindowDays = 30;
+    private const int MaxNoShowThreshold = 3;
+    private const int BanDurationDays = 7;
+
     private readonly CoordinatorRepository _repository = repository;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -51,6 +55,31 @@ public sealed class CoordinatorService(CoordinatorRepository repository, TimePro
             _ => throw new AppException(
                 ErrorCodes.InvalidStateTransition,
                 "Chỉ điểm danh được khi chuyến đang đón khách (BOARDING) và vé đang CONFIRMED, BOARDED hoặc NO_SHOW."),
+        };
+    }
+
+    public async Task<CompleteTripResponse> CompleteTripAsync(
+        Guid tripId,
+        Guid coordinatorId,
+        CancellationToken ct = default)
+    {
+        var now = _timeProvider.GetUtcNow().ToUniversalTime();
+        var result = await _repository.TryCompleteTripAsync(
+            tripId,
+            coordinatorId,
+            now,
+            ViolationWindowDays,
+            MaxNoShowThreshold,
+            BanDurationDays,
+            ct);
+
+        return result.Outcome switch
+        {
+            CoordinatorOutcome.Ok => result.Response!,
+            CoordinatorOutcome.NotFound => throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe."),
+            _ => throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Chỉ hoàn tất được chuyến đang ở trạng thái đón khách (BOARDING)."),
         };
     }
 }
