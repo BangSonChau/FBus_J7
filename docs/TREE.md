@@ -159,6 +159,7 @@
 ├── frontend/
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
+│   │   ├── admin-trips.spec.ts
 │   │   ├── auth.spec.ts
 │   │   └── fixtures.ts
 │   ├── public/
@@ -186,18 +187,30 @@
 │   │   │   │   │   └── auth.service.ts
 │   │   │   │   ├── store.ts
 │   │   │   │   └── types.ts
-│   │   │   └── stops/
+│   │   │   ├── stops/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── CreateStopDialog.tsx
+│   │   │   │   │   └── EditStopDialog.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useCreateStop.ts
+│   │   │   │   │   ├── useStops.ts
+│   │   │   │   │   └── useUpdateStop.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── AdminStopsPage.tsx
+│   │   │   │   └── services/
+│   │   │   │       └── stop.service.ts
+│   │   │   └── trips/
 │   │   │       ├── components/
-│   │   │       │   ├── CreateStopDialog.tsx
-│   │   │       │   └── EditStopDialog.tsx
+│   │   │       │   └── OpenTripForm.tsx
 │   │   │       ├── hooks/
-│   │   │       │   ├── useCreateStop.ts
-│   │   │       │   ├── useStops.ts
-│   │   │       │   └── useUpdateStop.ts
+│   │   │       │   ├── useActiveStops.ts
+│   │   │       │   ├── useCreateTrip.ts
+│   │   │       │   └── useTripsByDate.ts
 │   │   │       ├── pages/
-│   │   │       │   └── AdminStopsPage.tsx
-│   │   │       └── services/
-│   │   │           └── stop.service.ts
+│   │   │       │   └── AdminTripsPage.tsx
+│   │   │       ├── services/
+│   │   │       │   └── trip.service.ts
+│   │   │       └── types.ts
 │   │   ├── shared/
 │   │   │   ├── components/
 │   │   │   │   ├── ui/

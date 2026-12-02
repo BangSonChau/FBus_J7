@@ -69,6 +69,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateTripRequest"];
+                    "text/json": components["schemas"]["CreateTripRequest"];
+                    "application/*+json": components["schemas"]["CreateTripRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfTripSummaryResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfTripSummaryResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfTripSummaryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stops": {
         parameters: {
             query?: never;
@@ -284,6 +371,178 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/bookings/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    statusGroup?: components["schemas"]["BookingStatusGroup"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfIReadOnlyListOfMyBookingResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfMyBookingResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfIReadOnlyListOfMyBookingResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{tripId}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tripId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBookingRequest"];
+                    "text/json": components["schemas"]["CreateBookingRequest"];
+                    "application/*+json": components["schemas"]["CreateBookingRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfCreateBookingResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfCreateBookingResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfCreateBookingResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google": {
         parameters: {
             query?: never;
@@ -432,6 +691,16 @@ export interface components {
             data: null | components["schemas"]["AuthResponse"];
             message: string;
         };
+        ApiResponseOfCreateBookingResponse: {
+            success: boolean;
+            data: null | components["schemas"]["CreateBookingResponse"];
+            message: string;
+        };
+        ApiResponseOfIReadOnlyListOfMyBookingResponse: {
+            success: boolean;
+            data: null | components["schemas"]["MyBookingResponse"][];
+            message: string;
+        };
         ApiResponseOfIReadOnlyListOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"][];
@@ -445,6 +714,11 @@ export interface components {
         ApiResponseOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"];
+            message: string;
+        };
+        ApiResponseOfTripSummaryResponse: {
+            success: boolean;
+            data: null | components["schemas"]["TripSummaryResponse"];
             message: string;
         };
         AuthResponse: {
@@ -461,6 +735,22 @@ export interface components {
             role: components["schemas"]["UserRole"];
         };
         BookingStatus: number;
+        BookingStatusGroup: number;
+        CreateBookingRequest: {
+            /** @default false */
+            joinWaitlistIfFull: boolean;
+        };
+        CreateBookingResponse: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            tripId: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: int32 */
+            waitlistPosition: null | number | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         CreateStopRequest: {
             code: string;
             name: string;
@@ -468,11 +758,62 @@ export interface components {
             /** @default false */
             isCampus: boolean;
         };
+        CreateTripRequest: {
+            /** Format: date */
+            serviceDate: null | string;
+            slotKey: null | string;
+            direction: null | components["schemas"]["TripDirection"];
+            /** Format: uuid */
+            originStopId: null | string;
+            /** Format: uuid */
+            destinationStopId: null | string;
+            /** Format: date-time */
+            departureTime: null | string;
+            /** Format: int32 */
+            capacity: null | number | string;
+            vehicleLabel?: null | string;
+        };
         DevLoginRequest: {
             email: string;
         };
         GoogleLoginRequest: {
             idToken: string;
+        };
+        MyBookingResponse: {
+            /** Format: uuid */
+            bookingId: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: int32 */
+            waitlistPosition: null | number | string;
+            canCancel: boolean;
+            /** Format: date-time */
+            boardedAt: null | string;
+            /** Format: date-time */
+            cancelledAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            trip: components["schemas"]["MyBookingTripDto"];
+        };
+        MyBookingStopDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+        };
+        MyBookingTripDto: {
+            /** Format: uuid */
+            id: string;
+            tripCode: string;
+            /** Format: date */
+            serviceDate: string;
+            slotKey: string;
+            direction: components["schemas"]["TripDirection"];
+            originStop: components["schemas"]["MyBookingStopDto"];
+            destinationStop: components["schemas"]["MyBookingStopDto"];
+            /** Format: date-time */
+            departureTime: string;
+            vehicleLabel: null | string;
+            status: components["schemas"]["TripStatus"];
         };
         MyTripBookingDto: {
             /** Format: uuid */
