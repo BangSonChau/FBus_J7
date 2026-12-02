@@ -60,7 +60,8 @@
 │   │   │   │   │   ├── CancelBookingResponse.cs
 │   │   │   │   │   ├── CreateBookingRequest.cs
 │   │   │   │   │   ├── CreateBookingResponse.cs
-│   │   │   │   │   └── MyBookingResponse.cs
+│   │   │   │   │   ├── MyBookingResponse.cs
+│   │   │   │   │   └── SwitchTripDtos.cs
 │   │   │   │   ├── Repositories/
 │   │   │   │   │   └── BookingRepository.cs
 │   │   │   │   └── Services/
@@ -133,7 +134,8 @@
 │   │   │   │   ├── BookingsIntegrationTests.cs
 │   │   │   │   ├── BookingsWebApplicationFactory.cs
 │   │   │   │   ├── CancelBookingIntegrationTests.cs
-│   │   │   │   └── MyBookingsIntegrationTests.cs
+│   │   │   │   ├── MyBookingsIntegrationTests.cs
+│   │   │   │   └── SwitchTripIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs

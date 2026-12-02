@@ -101,6 +101,78 @@ public sealed class BookingService(BookingRepository repository, TimeProvider ti
         };
     }
 
+    public async Task<SwitchTripResponse> SwitchTripAsync(
+        Guid bookingId,
+        Guid studentId,
+        SwitchTripRequest request,
+        CancellationToken ct = default)
+    {
+        var now = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        if (request.TargetTripId == Guid.Empty)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "targetTripId là bắt buộc.");
+        }
+
+        var booking = await _repository.FindBookingWithTripAsync(bookingId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy vé yêu cầu.");
+
+        if (booking.StudentId != studentId)
+        {
+            throw new AppException(ErrorCodes.ForbiddenRole, "Bạn không có quyền đổi vé của sinh viên khác.");
+        }
+
+        var student = await _repository.FindUserByIdAsync(studentId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy tài khoản sinh viên.");
+
+        if (student.BookingBannedUntil.HasValue && student.BookingBannedUntil.Value > now)
+        {
+            throw new AppException(ErrorCodes.BookingBanned);
+        }
+
+        if (booking.Status is not (BookingStatus.CONFIRMED or BookingStatus.WAITLISTED))
+        {
+            throw new AppException(ErrorCodes.InvalidStateTransition, "Chỉ có thể đổi chuyến với vé đang CONFIRMED hoặc WAITLISTED.");
+        }
+
+        if (request.TargetTripId == booking.TripId)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Chuyến muốn đổi sang phải khác chuyến hiện tại.");
+        }
+
+        var target = await _repository.FindTripByIdAsync(request.TargetTripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến muốn đổi sang.");
+
+        // BR-10: chỉ đổi trong cùng (serviceDate, slotKey, direction).
+        if (target.ServiceDate != booking.ServiceDate
+            || target.SlotKey != booking.SlotKey
+            || target.Direction != booking.Direction)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Chuyến muốn đổi sang phải cùng ngày, cùng khung giờ và cùng chiều đi.");
+        }
+
+        var vnToday = DateOnly.FromDateTime(now.ToOffset(VietnamOffset).DateTime);
+        var result = await _repository.TrySwitchTripAsync(
+            booking.Id,
+            booking.TripId,
+            target.Id,
+            now,
+            TripLockHours,
+            vnToday.AddDays(MaxAdvanceBookingDays),
+            ct);
+
+        return result.Outcome switch
+        {
+            SwitchTripOutcome.Switched => result.Response!,
+            SwitchTripOutcome.NotFound => throw new AppException(ErrorCodes.ResourceNotFound),
+            SwitchTripOutcome.InvalidState => throw new AppException(ErrorCodes.InvalidStateTransition),
+            SwitchTripOutcome.SourceWindowClosed => throw new AppException(ErrorCodes.CancellationWindowClosed),
+            SwitchTripOutcome.TargetWindowClosed => throw new AppException(ErrorCodes.BookingWindowClosed),
+            SwitchTripOutcome.TargetFull => throw new AppException(ErrorCodes.TargetTripFull),
+            _ => throw new InvalidOperationException($"Unexpected switch-trip outcome: {result.Outcome}"),
+        };
+    }
+
     public async Task<CancelBookingResponse> CancelBookingAsync(
         Guid bookingId,
         Guid studentId,

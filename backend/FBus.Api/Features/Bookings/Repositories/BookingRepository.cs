@@ -139,6 +139,93 @@ public sealed class BookingRepository(AppDbContext db)
         await _db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// BR-10/BR-11: đổi chuyến nguyên tử trong 1 transaction. Trừ ghế chuyến đích thất bại ⇒ không commit, vé cũ giữ nguyên.
+    /// Khóa cả 2 dòng trip theo thứ tự id để 2 lượt đổi chéo nhau (A→B và B→A) không deadlock.
+    /// </summary>
+    public async Task<SwitchTripAttemptResult> TrySwitchTripAsync(
+        Guid bookingId,
+        Guid sourceTripId,
+        Guid targetTripId,
+        DateTimeOffset now,
+        int tripLockHours,
+        DateOnly maxServiceDate,
+        CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        var trips = await _db.Trips
+            .FromSqlInterpolated($"SELECT * FROM trips WHERE id IN ({sourceTripId}, {targetTripId}) ORDER BY id FOR UPDATE")
+            .ToListAsync(ct);
+        var source = trips.SingleOrDefault(t => t.Id == sourceTripId);
+        var target = trips.SingleOrDefault(t => t.Id == targetTripId);
+        var booking = await _db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+
+        if (source is null || target is null || booking is null)
+        {
+            return SwitchTripAttemptResult.Of(SwitchTripOutcome.NotFound);
+        }
+
+        if (booking.TripId != sourceTripId || booking.Status is not (BookingStatus.CONFIRMED or BookingStatus.WAITLISTED))
+        {
+            return SwitchTripAttemptResult.Of(SwitchTripOutcome.InvalidState);
+        }
+
+        if (source.Status != TripStatus.OPEN || now >= source.DepartureTime.AddHours(-tripLockHours))
+        {
+            return SwitchTripAttemptResult.Of(SwitchTripOutcome.SourceWindowClosed);
+        }
+
+        if (target.Status != TripStatus.OPEN
+            || now >= target.DepartureTime.AddHours(-tripLockHours)
+            || target.ServiceDate > maxServiceDate)
+        {
+            return SwitchTripAttemptResult.Of(SwitchTripOutcome.TargetWindowClosed);
+        }
+
+        var seatTaken = await _db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE trips
+            SET available_seats = available_seats - 1, updated_at = {now}
+            WHERE id = {targetTripId} AND status = 'OPEN' AND available_seats > 0
+            """, ct);
+
+        if (seatTaken == 0)
+        {
+            return SwitchTripAttemptResult.Of(SwitchTripOutcome.TargetFull);
+        }
+
+        var wasConfirmed = booking.Status == BookingStatus.CONFIRMED;
+        booking.Status = BookingStatus.CANCELLED;
+        booking.CancelledAt = now;
+        booking.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct); // vé cũ phải hết active trước khi tạo vé mới (ux_bookings_active_slot, BR-09)
+
+        if (wasConfirmed)
+        {
+            await PromoteNextEligibleWaitlistOrReleaseSeatAsync(source, now, ct);
+        }
+
+        var newBooking = new Booking
+        {
+            Id = Guid.NewGuid(),
+            TripId = target.Id,
+            StudentId = booking.StudentId,
+            ServiceDate = target.ServiceDate,
+            SlotKey = target.SlotKey,
+            Direction = target.Direction,
+            Status = BookingStatus.CONFIRMED,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        _db.Bookings.Add(newBooking);
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return SwitchTripAttemptResult.Switched(new SwitchTripResponse(
+            booking.Id,
+            new SwitchTripNewBookingDto(newBooking.Id, newBooking.TripId, newBooking.Status)));
+    }
+
     public async Task<IReadOnlyList<MyBookingRow>> GetMyBookingsAsync(
         Guid studentId,
         BookingStatusGroup? statusGroup,
@@ -354,4 +441,21 @@ public enum CancelBookingOutcome
     NotFound,
     InvalidState,
     WindowClosed,
+}
+
+public enum SwitchTripOutcome
+{
+    Switched,
+    NotFound,
+    InvalidState,
+    SourceWindowClosed,
+    TargetWindowClosed,
+    TargetFull,
+}
+
+public sealed record SwitchTripAttemptResult(SwitchTripOutcome Outcome, SwitchTripResponse? Response = null)
+{
+    public static SwitchTripAttemptResult Switched(SwitchTripResponse response) => new(SwitchTripOutcome.Switched, response);
+
+    public static SwitchTripAttemptResult Of(SwitchTripOutcome outcome) => new(outcome);
 }
