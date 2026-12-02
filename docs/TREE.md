@@ -142,7 +142,8 @@
 ├── frontend/
 │   ├── e2e/
 │   │   ├── auth.spec.ts
-│   │   └── fixtures.ts
+│   │   ├── fixtures.ts
+│   │   └── my-tickets.spec.ts
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
