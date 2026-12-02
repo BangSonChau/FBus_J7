@@ -15,6 +15,130 @@ public sealed class BookingRepository(AppDbContext db)
     public Task<Trip?> FindTripByIdAsync(Guid tripId, CancellationToken ct = default) =>
         _db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId, ct);
 
+    public Task<Booking?> FindBookingWithTripAsync(Guid bookingId, CancellationToken ct = default) =>
+        _db.Bookings
+            .AsNoTracking()
+            .Include(b => b.Trip)
+            .FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+
+    public async Task<CancelBookingAttemptResult> TryCancelBookingAsync(
+        Guid bookingId,
+        Guid tripId,
+        DateTimeOffset now,
+        int tripLockHours,
+        CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        // Khóa dòng trip trước để tuần tự hóa thao tác hủy + đẩy hàng chờ trên cùng chuyến.
+        var trip = await _db.Trips
+            .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} FOR UPDATE")
+            .FirstOrDefaultAsync(ct);
+
+        var booking = await _db.Bookings
+            .FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+
+        if (trip is null || booking is null)
+        {
+            return CancelBookingAttemptResult.NotFound();
+        }
+
+        if (booking.Status is not (BookingStatus.CONFIRMED or BookingStatus.WAITLISTED))
+        {
+            return CancelBookingAttemptResult.InvalidState();
+        }
+
+        if (trip.Status != TripStatus.OPEN || now >= trip.DepartureTime.AddHours(-tripLockHours))
+        {
+            return CancelBookingAttemptResult.WindowClosed();
+        }
+
+        var wasConfirmed = booking.Status == BookingStatus.CONFIRMED;
+        booking.Status = BookingStatus.CANCELLED;
+        booking.CancelledAt = now;
+        booking.UpdatedAt = now;
+
+        await _db.SaveChangesAsync(ct);
+
+        if (wasConfirmed)
+        {
+            await PromoteNextEligibleWaitlistOrReleaseSeatAsync(trip, now, ct);
+        }
+
+        await tx.CommitAsync(ct);
+
+        return CancelBookingAttemptResult.Succeeded(
+            new CancelBookingResponse(booking.Id, booking.Status, booking.CancelledAt.Value));
+    }
+
+    /// <summary>
+    /// Đẩy người đứng đầu hàng chờ hợp lệ lên CONFIRMED kèm thông báo WAITLIST_PROMOTED;
+    /// bỏ qua sinh viên đang bị ban (EXPIRED + WAITLIST_EXPIRED), hoặc trả lại 1 ghế nếu hết người chờ.
+    /// Dùng lại được cho cả cancel và switch-trip trong cùng transaction đã khóa dòng trip.
+    /// </summary>
+    public async Task PromoteNextEligibleWaitlistOrReleaseSeatAsync(
+        Trip trip,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        var waitlistCandidates = await _db.Bookings
+            .Include(b => b.Student)
+            .Where(b => b.TripId == trip.Id && b.Status == BookingStatus.WAITLISTED)
+            .OrderBy(b => b.QueueSeq)
+            .ToListAsync(ct);
+
+        foreach (var candidate in waitlistCandidates)
+        {
+            var isBanned = candidate.Student.BookingBannedUntil.HasValue
+                           && candidate.Student.BookingBannedUntil.Value > now;
+
+            if (isBanned)
+            {
+                candidate.Status = BookingStatus.EXPIRED;
+                candidate.UpdatedAt = now;
+
+                _db.Notifications.Add(new Notification
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = candidate.StudentId,
+                    Type = NotificationType.WAITLIST_EXPIRED,
+                    Title = "Hết hạn vé hàng chờ",
+                    Message = $"Vé hàng chờ chuyến {trip.TripCode} đã hết hạn do tài khoản đang bị tạm khóa quyền đặt chỗ.",
+                    RelatedTripId = trip.Id,
+                    RelatedBookingId = candidate.Id,
+                    IsRead = false,
+                    CreatedAt = now,
+                });
+
+                continue;
+            }
+
+            candidate.Status = BookingStatus.CONFIRMED;
+            candidate.QueueSeq = null;
+            candidate.UpdatedAt = now;
+
+            _db.Notifications.Add(new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = candidate.StudentId,
+                Type = NotificationType.WAITLIST_PROMOTED,
+                Title = "Đã có chỗ chính thức từ hàng chờ",
+                Message = $"Bạn đã được đẩy từ hàng chờ lên vé chính thức cho chuyến {trip.TripCode}. Nếu không còn nhu cầu đi, vui lòng chủ động hủy vé trước mốc chốt danh sách 12 giờ trước giờ khởi hành để nhường chỗ cho người tiếp theo.",
+                RelatedTripId = trip.Id,
+                RelatedBookingId = candidate.Id,
+                IsRead = false,
+                CreatedAt = now,
+            });
+
+            await _db.SaveChangesAsync(ct);
+            return;
+        }
+
+        trip.AvailableSeats += 1;
+        trip.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct);
+    }
+
     public async Task<IReadOnlyList<MyBookingRow>> GetMyBookingsAsync(
         Guid studentId,
         BookingStatusGroup? statusGroup,
@@ -206,3 +330,28 @@ public sealed record MyBookingRow(
     DateTimeOffset? CancelledAt,
     DateTimeOffset CreatedAt,
     MyBookingTripDto Trip);
+
+public sealed record CancelBookingAttemptResult(
+    CancelBookingOutcome Outcome,
+    CancelBookingResponse? Response = null)
+{
+    public static CancelBookingAttemptResult Succeeded(CancelBookingResponse response) =>
+        new(CancelBookingOutcome.Cancelled, response);
+
+    public static CancelBookingAttemptResult NotFound() =>
+        new(CancelBookingOutcome.NotFound);
+
+    public static CancelBookingAttemptResult InvalidState() =>
+        new(CancelBookingOutcome.InvalidState);
+
+    public static CancelBookingAttemptResult WindowClosed() =>
+        new(CancelBookingOutcome.WindowClosed);
+}
+
+public enum CancelBookingOutcome
+{
+    Cancelled,
+    NotFound,
+    InvalidState,
+    WindowClosed,
+}

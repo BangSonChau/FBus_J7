@@ -100,4 +100,47 @@ public sealed class BookingService(BookingRepository repository, TimeProvider ti
             _ => throw new InvalidOperationException($"Unexpected booking outcome: {result.Outcome}"),
         };
     }
+
+    public async Task<CancelBookingResponse> CancelBookingAsync(
+        Guid bookingId,
+        Guid studentId,
+        CancellationToken ct = default)
+    {
+        var now = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        var booking = await _repository.FindBookingWithTripAsync(bookingId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy vé yêu cầu.");
+
+        if (booking.StudentId != studentId)
+        {
+            throw new AppException(ErrorCodes.ForbiddenRole, "Bạn không có quyền hủy vé của sinh viên khác.");
+        }
+
+        if (booking.Status is not (BookingStatus.CONFIRMED or BookingStatus.WAITLISTED))
+        {
+            throw new AppException(ErrorCodes.InvalidStateTransition, "Chỉ có thể hủy vé đang ở trạng thái CONFIRMED hoặc WAITLISTED.");
+        }
+
+        // BR-12: Chỉ được hủy khi chuyến đang OPEN và trước giờ khởi hành ít nhất 12 giờ.
+        if (booking.Trip.Status != TripStatus.OPEN || now >= booking.Trip.DepartureTime.AddHours(-TripLockHours))
+        {
+            throw new AppException(ErrorCodes.CancellationWindowClosed);
+        }
+
+        var result = await _repository.TryCancelBookingAsync(
+            booking.Id,
+            booking.TripId,
+            now,
+            TripLockHours,
+            ct);
+
+        return result.Outcome switch
+        {
+            CancelBookingOutcome.Cancelled => result.Response!,
+            CancelBookingOutcome.NotFound => throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy vé yêu cầu."),
+            CancelBookingOutcome.InvalidState => throw new AppException(ErrorCodes.InvalidStateTransition),
+            CancelBookingOutcome.WindowClosed => throw new AppException(ErrorCodes.CancellationWindowClosed),
+            _ => throw new InvalidOperationException($"Unexpected cancel outcome: {result.Outcome}"),
+        };
+    }
 }

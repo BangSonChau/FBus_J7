@@ -57,6 +57,7 @@
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── BookingsController.cs
 │   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CancelBookingResponse.cs
 │   │   │   │   │   ├── CreateBookingRequest.cs
 │   │   │   │   │   ├── CreateBookingResponse.cs
 │   │   │   │   │   └── MyBookingResponse.cs
@@ -131,6 +132,7 @@
 │   │   │   ├── Bookings/
 │   │   │   │   ├── BookingsIntegrationTests.cs
 │   │   │   │   ├── BookingsWebApplicationFactory.cs
+│   │   │   │   ├── CancelBookingIntegrationTests.cs
 │   │   │   │   └── MyBookingsIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
