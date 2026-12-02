@@ -27,6 +27,7 @@
 ├── backend/
 │   ├── FBus.Api/
 │   │   ├── BackgroundJobs/
+│   │   │   ├── PickupReminderWorker.cs
 │   │   │   └── TripLockWorker.cs
 │   │   ├── Common/
 │   │   │   ├── ApiResponse.cs
@@ -66,6 +67,15 @@
 │   │   │   │   │   └── BookingRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── BookingService.cs
+│   │   │   ├── Notifications/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── NotificationsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── NotificationDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── NotificationRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── NotificationService.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── StopsController.cs
@@ -83,6 +93,7 @@
 │   │   │       ├── Dtos/
 │   │   │       │   ├── CancelTripRequest.cs
 │   │   │       │   ├── CreateTripRequest.cs
+│   │   │       │   ├── RescheduleTripRequest.cs
 │   │   │       │   ├── TripSearchQuery.cs
 │   │   │       │   └── TripSummaryResponse.cs
 │   │   │       ├── Repositories/
@@ -126,6 +137,7 @@
 │   │   └── appsettings.json
 │   ├── FBus.Tests/
 │   │   ├── BackgroundJobs/
+│   │   │   ├── PickupReminderWorkerTests.cs
 │   │   │   └── TripLockWorkerTests.cs
 │   │   ├── Common/
 │   │   │   ├── ErrorCodesTests.cs
@@ -142,11 +154,14 @@
 │   │   │   │   ├── CancelBookingIntegrationTests.cs
 │   │   │   │   ├── MyBookingsIntegrationTests.cs
 │   │   │   │   └── SwitchTripIntegrationTests.cs
+│   │   │   ├── Notifications/
+│   │   │   │   └── NotificationsIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
 │   │   │   └── Trips/
 │   │   │       ├── AdminTripCancelIntegrationTests.cs
+│   │   │       ├── AdminTripRescheduleIntegrationTests.cs
 │   │   │       ├── AdminTripsIntegrationTests.cs
 │   │   │       ├── TripsIntegrationTests.cs
 │   │   │       └── TripsWebApplicationFactory.cs

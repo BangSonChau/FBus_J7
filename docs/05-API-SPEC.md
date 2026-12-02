@@ -379,13 +379,16 @@
 | `SLOT_4_EVENING` | 15:00–17:15 | 13:30–14:30 | 17:30–18:15 |
 
 ### 6.3. Cập nhật giờ chạy hoặc Hủy chuyến
-- **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}`
+- **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}` (`ADMIN`)
 ```json
 {
   "departureTime": "2026-12-01T06:30:00+07:00",
   "reason": "Xe bảo trì nhẹ, lùi giờ xuất phát 15 phút"
 }
 ```
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự); `departureTime` phải ở tương lai, **cùng `serviceDate` theo giờ Việt Nam (`+07:00`)** và nằm trong khung giờ hợp lệ của `(slotKey, direction)` (`BR-03`). Chỉ đổi được chuyến chưa `COMPLETED`/`CANCELLED`; đặt lại `reminderSentAt = null` và giữ nguyên trạng thái (không tự mở lại chuyến `LOCKED`).
+  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi đổi giờ (`TripSummaryResponse`).
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
 - **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel` (`ADMIN`)
 ```json
 {
@@ -439,3 +442,4 @@
 ### 7.2. Đánh dấu đã đọc
 - **Đánh dấu 1 thông báo:** `PATCH /notifications/{notificationId}/read` → `200 OK` (`isRead: true`)
 - **Đánh dấu tất cả đã đọc:** `POST /notifications/read-all` → `200 OK` (`unreadCount: 0`)
+- **Ràng buộc (`BR-24`):** chỉ thao tác trên thông báo của chính mình. Thông báo của người khác ⇒ `403 FORBIDDEN_ROLE`; không tồn tại ⇒ `404 RESOURCE_NOT_FOUND`. Đánh dấu một thông báo đã đọc là idempotent (gọi lại vẫn `200`); `read-all` chỉ ảnh hưởng thông báo của người gọi. `unreadCount` trong `GET /notifications/my` luôn là tổng số chưa đọc, không phụ thuộc `unreadOnly`.

@@ -142,6 +142,11 @@ public sealed class TripRepository(AppDbContext db)
                         && (b.Status == BookingStatus.CONFIRMED || b.Status == BookingStatus.WAITLISTED))
             .ToListAsync(ct);
 
+    public Task<int> CountWaitlistedAsync(Guid tripId, CancellationToken ct = default) =>
+        _db.Bookings
+            .AsNoTracking()
+            .CountAsync(b => b.TripId == tripId && b.Status == BookingStatus.WAITLISTED, ct);
+
     public void Add(Trip trip) => _db.Trips.Add(trip);
 
     public void AddNotifications(IEnumerable<Notification> notifications) =>
