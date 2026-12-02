@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FBus.Tests.Features.Stops;
 
 [Collection(PostgresCollection.Name)]
-public sealed class StopsIntegrationTests(PostgresFixture postgres)
+public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -21,6 +21,20 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres)
     };
 
     private readonly PostgresFixture _postgres = postgres;
+    private readonly List<Guid> _createdStopIds = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        if (_createdStopIds.Count == 0)
+        {
+            return;
+        }
+
+        await using var db = _postgres.CreateDbContext();
+        await db.Stops.Where(s => _createdStopIds.Contains(s.Id)).ExecuteDeleteAsync();
+    }
 
     [Fact]
     public async Task GetStops_WithoutToken_Returns401UnauthorizedEnvelope()
@@ -118,6 +132,7 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
         Assert.NotNull(body);
+        _createdStopIds.Add(body.Data.Id);
         Assert.True(body.Success);
         Assert.Equal(rawCode.Trim().ToUpperInvariant(), body.Data.Code);
         Assert.Equal("Trạm Suối Tiên", body.Data.Name);
@@ -347,6 +362,7 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres)
         await using var db = _postgres.CreateDbContext();
         db.Stops.Add(stop);
         await db.SaveChangesAsync();
+        _createdStopIds.Add(stop.Id);
         return stop;
     }
 
