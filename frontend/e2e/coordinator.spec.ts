@@ -194,3 +194,265 @@ test('lỗi 403 / 404 khi xem roster ⇒ hiển thị thông báo tiếng Việt
   await page.goto('/coordinator')
   await expect(page.getByText('403 · FORBIDDEN_ROLE')).toBeVisible()
 })
+
+// ---------- Bắt đầu đón, điểm danh & hoàn tất chuyến (#91) ----------
+
+type TicketStatus = 'CONFIRMED' | 'BOARDED' | 'NO_SHOW'
+
+interface BoardingState {
+  status: 'LOCKED' | 'BOARDING' | 'COMPLETED' | 'OPEN'
+  tickets: { id: string; name: string; code: string; status: TicketStatus }[]
+  capacity: number
+}
+
+function buildTrip(state: BoardingState) {
+  const count = (s: TicketStatus) => state.tickets.filter((t) => t.status === s).length
+  return {
+    id: 'trip-b1',
+    tripCode: 'FB-BOARD-01',
+    status: state.status,
+    capacity: state.capacity,
+    confirmedCount: state.tickets.length,
+    boardedCount: count('BOARDED'),
+    noShowCount: count('NO_SHOW'),
+    waitlistCount: 0,
+  }
+}
+
+function envelope(data: unknown) {
+  return JSON.stringify({ success: true, data, message: 'OK' })
+}
+
+function errorEnvelope(code: string) {
+  return JSON.stringify({ success: false, error: { code, message: code } })
+}
+
+/** Mock có trạng thái: roster, start-boarding, attendance và complete cùng thao tác trên một state. */
+async function mockBoardingApi(
+  page: import('@playwright/test').Page,
+  state: BoardingState,
+  calls: {
+    attendance: { bookingId: string; status: string }[]
+    started: number
+    completed: number
+  },
+) {
+  await page.route('**/api/v1/coordinator/trips/trip-b1/roster', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: envelope({
+        trip: buildTrip(state),
+        confirmedList: state.tickets.map((t) => ({
+          bookingId: t.id,
+          studentId: `st-${t.id}`,
+          studentCode: t.code,
+          fullName: t.name,
+          status: t.status,
+          boardedAt: t.status === 'BOARDED' ? '2030-06-01T06:20:00+07:00' : null,
+        })),
+        waitlist: [],
+      }),
+    }),
+  )
+
+  await page.route('**/api/v1/coordinator/trips/trip-b1/start-boarding', (route) => {
+    calls.started += 1
+    if (state.status !== 'LOCKED') {
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: errorEnvelope('INVALID_STATE_TRANSITION'),
+      })
+    }
+    state.status = 'BOARDING'
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: envelope(buildTrip(state)),
+    })
+  })
+
+  await page.route('**/api/v1/coordinator/trips/trip-b1/bookings/*/attendance', (route) => {
+    const bookingId = route.request().url().split('/bookings/')[1].split('/')[0]
+    const { status } = route.request().postDataJSON() as { status: TicketStatus }
+    calls.attendance.push({ bookingId, status })
+    if (state.status !== 'BOARDING') {
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: errorEnvelope('INVALID_STATE_TRANSITION'),
+      })
+    }
+    const ticket = state.tickets.find((t) => t.id === bookingId)!
+    ticket.status = status
+    const trip = buildTrip(state)
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: envelope({
+        bookingId,
+        status,
+        boardedAt: status === 'BOARDED' ? '2030-06-01T06:20:00+07:00' : null,
+        checkedBy: status === 'CONFIRMED' ? null : 'coord-1',
+        boardedCount: trip.boardedCount,
+        confirmedCount: trip.confirmedCount,
+        noShowCount: trip.noShowCount,
+        capacity: trip.capacity,
+      }),
+    })
+  })
+
+  await page.route('**/api/v1/coordinator/trips/trip-b1/complete', (route) => {
+    calls.completed += 1
+    state.tickets.forEach((t) => {
+      if (t.status === 'CONFIRMED') t.status = 'NO_SHOW'
+    })
+    state.status = 'COMPLETED'
+    const trip = buildTrip(state)
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: envelope({
+        tripId: 'trip-b1',
+        status: 'COMPLETED',
+        boardedCount: trip.boardedCount,
+        noShowCount: trip.noShowCount,
+        capacity: trip.capacity,
+      }),
+    })
+  })
+}
+
+function newBoardingState(status: BoardingState['status'] = 'LOCKED'): BoardingState {
+  return {
+    status,
+    capacity: 45,
+    tickets: [
+      { id: 'b1', name: 'Nguyễn Văn A', code: 'SE180001', status: 'CONFIRMED' },
+      { id: 'b2', name: 'Trần Thị B', code: 'SE180002', status: 'CONFIRMED' },
+      { id: 'b3', name: 'Lê Văn C', code: 'SE180003', status: 'CONFIRMED' },
+    ],
+  }
+}
+
+test('COORDINATOR bắt đầu đón ⇒ tick lên xe/vắng/hoàn tác, bộ đếm cập nhật, hoàn tất và xem tổng kết', async ({
+  page,
+}) => {
+  await loginAs(page, 'COORDINATOR')
+  const state = newBoardingState('LOCKED')
+  const calls = {
+    attendance: [] as { bookingId: string; status: string }[],
+    started: 0,
+    completed: 0,
+  }
+  await mockBoardingApi(page, state, calls)
+
+  await page.goto('/coordinator/trips/trip-b1')
+
+  // LOCKED: chưa có điều khiển điểm danh, chỉ có nút Bắt đầu đón khách
+  await expect(page.getByTestId('reconcile')).toContainText('0 / 3 / 45')
+  await expect(page.getByRole('button', { name: /Đánh dấu .* đã lên xe/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Bắt đầu đón khách' }).click()
+  await expect(page.getByText('Đang đón khách', { exact: true }).first()).toBeVisible()
+  expect(calls.started).toBe(1)
+  await expect(page.getByRole('button', { name: 'Bắt đầu đón khách' })).toHaveCount(0)
+
+  // Tick A lên xe, B vắng ⇒ bộ đếm cập nhật ngay
+  await page.getByRole('button', { name: 'Đánh dấu Nguyễn Văn A đã lên xe' }).click()
+  await expect(page.getByTestId('reconcile')).toContainText('1 / 3 / 45')
+  await page.getByRole('button', { name: 'Đánh dấu Trần Thị B vắng mặt' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Hoàn tác điểm danh của Trần Thị B' }),
+  ).toBeVisible()
+
+  // Hoàn tác B về CONFIRMED
+  await page.getByRole('button', { name: 'Hoàn tác điểm danh của Trần Thị B' }).click()
+  await expect(page.getByRole('button', { name: 'Hoàn tác điểm danh của Trần Thị B' })).toHaveCount(
+    0,
+  )
+  expect(calls.attendance).toEqual([
+    { bookingId: 'b1', status: 'BOARDED' },
+    { bookingId: 'b2', status: 'NO_SHOW' },
+    { bookingId: 'b2', status: 'CONFIRMED' },
+  ])
+
+  // Hoàn tất: hộp xác nhận nêu rõ số vé sẽ bị chốt vắng (B và C còn CONFIRMED)
+  await page.getByRole('button', { name: 'Hoàn tất chuyến' }).click()
+  await expect(page.getByTestId('will-be-no-show')).toHaveText('2')
+  await page.getByRole('button', { name: 'Xác nhận hoàn tất' }).click()
+
+  const summary = page.getByTestId('trip-summary')
+  await expect(summary).toContainText('Lên xe: 1')
+  await expect(summary).toContainText('Vắng mặt: 2')
+  await expect(summary).toContainText('Sức chứa: 45')
+  expect(calls.completed).toBe(1)
+
+  // Chuyến đã COMPLETED ⇒ khóa điểm danh
+  await expect(page.getByRole('button', { name: /Đánh dấu .* đã lên xe/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hoàn tất chuyến' })).toHaveCount(0)
+})
+
+test('bắt đầu đón / điểm danh gặp 409 INVALID_STATE_TRANSITION ⇒ hiện lỗi tiếng Việt', async ({
+  page,
+}) => {
+  await loginAs(page, 'COORDINATOR')
+  const state = newBoardingState('LOCKED')
+  const calls = {
+    attendance: [] as { bookingId: string; status: string }[],
+    started: 0,
+    completed: 0,
+  }
+  await mockBoardingApi(page, state, calls)
+  await page.goto('/coordinator/trips/trip-b1')
+
+  // Chờ roster tải xong (LOCKED) rồi mới giả lập người khác đổi trạng thái chuyến ⇒ server trả 409
+  await expect(page.getByRole('button', { name: 'Bắt đầu đón khách' })).toBeVisible()
+  state.status = 'OPEN'
+  await page.getByRole('button', { name: 'Bắt đầu đón khách' }).click()
+  await expect(page.getByRole('alert')).toContainText(ERROR_MESSAGES.INVALID_STATE_TRANSITION)
+  // Roster được tải lại theo trạng thái thật: OPEN ⇒ không còn nút bắt đầu đón
+  await expect(page.getByRole('button', { name: 'Bắt đầu đón khách' })).toHaveCount(0)
+})
+
+test('chuyến BOARDING mà server đã chuyển COMPLETED ⇒ điểm danh báo 409 và khóa điều khiển', async ({
+  page,
+}) => {
+  await loginAs(page, 'COORDINATOR')
+  const state = newBoardingState('BOARDING')
+  const calls = {
+    attendance: [] as { bookingId: string; status: string }[],
+    started: 0,
+    completed: 0,
+  }
+  await mockBoardingApi(page, state, calls)
+  await page.goto('/coordinator/trips/trip-b1')
+
+  await expect(page.getByRole('button', { name: 'Đánh dấu Nguyễn Văn A đã lên xe' })).toBeEnabled()
+  state.status = 'COMPLETED'
+  await page.getByRole('button', { name: 'Đánh dấu Nguyễn Văn A đã lên xe' }).click()
+
+  await expect(page.getByRole('alert')).toContainText(ERROR_MESSAGES.INVALID_STATE_TRANSITION)
+  await expect(page.getByTestId('trip-summary')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Đánh dấu .* đã lên xe/ })).toHaveCount(0)
+})
+
+test('chuyến chưa chốt (OPEN) chỉ xem: không có nút đón khách, điểm danh hay hoàn tất', async ({
+  page,
+}) => {
+  await loginAs(page, 'COORDINATOR')
+  const state = newBoardingState('OPEN')
+  const calls = {
+    attendance: [] as { bookingId: string; status: string }[],
+    started: 0,
+    completed: 0,
+  }
+  await mockBoardingApi(page, state, calls)
+
+  await page.goto('/coordinator/trips/trip-b1')
+
+  await expect(page.getByRole('heading', { name: 'FB-BOARD-01' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bắt đầu đón khách' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hoàn tất chuyến' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Đánh dấu .* đã lên xe/ })).toHaveCount(0)
+})

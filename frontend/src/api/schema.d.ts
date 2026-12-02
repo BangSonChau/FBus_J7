@@ -4,6 +4,167 @@
  */
 
 export interface paths {
+    "/api/v1/admin/students/{studentId}/violations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfStudentViolationsResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfStudentViolationsResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfStudentViolationsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/students/{studentId}/unban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnbanStudentRequest"];
+                    "text/json": components["schemas"]["UnbanStudentRequest"];
+                    "application/*+json": components["schemas"]["UnbanStudentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfUnbanStudentResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfUnbanStudentResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfUnbanStudentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips": {
         parameters: {
             query?: never;
@@ -356,79 +517,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/coordinator/trips/{tripId}/roster": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    tripId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiResponseOfRosterResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfRosterResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfRosterResponse"];
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/my": {
+    "/api/v1/admin/students": {
         parameters: {
             query?: never;
             header?: never;
@@ -438,7 +527,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    unreadOnly?: boolean;
+                    search?: string;
                 };
                 header?: never;
                 path?: never;
@@ -452,9 +541,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["ApiResponseOfNotificationListResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfNotificationListResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfNotificationListResponse"];
+                        "text/plain": components["schemas"]["ApiResponseOfIReadOnlyListOfStudentSearchItemDto"];
+                        "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfStudentSearchItemDto"];
+                        "text/json": components["schemas"]["ApiResponseOfIReadOnlyListOfStudentSearchItemDto"];
                     };
                 };
                 /** @description Bad Request */
@@ -479,110 +568,6 @@ export interface paths {
                         "text/json": components["schemas"]["ApiErrorResponse"];
                     };
                 };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiResponseOfReadAllResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfReadAllResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfReadAllResponse"];
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{notificationId}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    notificationId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiResponseOfNotificationResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfNotificationResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfNotificationResponse"];
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
                 /** @description Forbidden */
                 403: {
                     headers: {
@@ -594,19 +579,14 @@ export interface paths {
                         "text/json": components["schemas"]["ApiErrorResponse"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/stops": {
@@ -824,7 +804,260 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/v1/bookings/{bookingId}/cancel": {
+    "/api/v1/notifications/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    unreadOnly?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfNotificationListResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfNotificationListResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfNotificationListResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    notificationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfNotificationResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfNotificationResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfNotificationResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfReadAllResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfReadAllResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfReadAllResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coordinator/trips/{tripId}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tripId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfRosterResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfRosterResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfRosterResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coordinator/trips/{tripId}/start-boarding": {
         parameters: {
             query?: never;
             header?: never;
@@ -838,7 +1071,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    bookingId: string;
+                    tripId: string;
                 };
                 cookie?: never;
             };
@@ -850,9 +1083,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["ApiResponseOfCancelBookingResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfCancelBookingResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfCancelBookingResponse"];
+                        "text/plain": components["schemas"]["ApiResponseOfRosterTripDto"];
+                        "application/json": components["schemas"]["ApiResponseOfRosterTripDto"];
+                        "text/json": components["schemas"]["ApiResponseOfRosterTripDto"];
                     };
                 };
                 /** @description Unauthorized */
@@ -899,17 +1132,6 @@ export interface paths {
                         "text/json": components["schemas"]["ApiErrorResponse"];
                     };
                 };
-                /** @description Unprocessable Content */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ApiErrorResponse"];
-                        "application/json": components["schemas"]["ApiErrorResponse"];
-                        "text/json": components["schemas"]["ApiErrorResponse"];
-                    };
-                };
             };
         };
         delete?: never;
@@ -918,7 +1140,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/bookings/{bookingId}/switch-trip": {
+    "/api/v1/coordinator/trips/{tripId}/bookings/{bookingId}/attendance": {
         parameters: {
             query?: never;
             header?: never;
@@ -927,20 +1149,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: {
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
+                    tripId: string;
                     bookingId: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SwitchTripRequest"];
-                    "text/json": components["schemas"]["SwitchTripRequest"];
-                    "application/*+json": components["schemas"]["SwitchTripRequest"];
+                    "application/json": components["schemas"]["AttendanceRequest"];
+                    "text/json": components["schemas"]["AttendanceRequest"];
+                    "application/*+json": components["schemas"]["AttendanceRequest"];
                 };
             };
             responses: {
@@ -950,9 +1177,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["ApiResponseOfSwitchTripResponse"];
-                        "application/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
-                        "text/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                        "text/plain": components["schemas"]["ApiResponseOfAttendanceResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfAttendanceResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfAttendanceResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -1010,8 +1237,76 @@ export interface paths {
                         "text/json": components["schemas"]["ApiErrorResponse"];
                     };
                 };
-                /** @description Unprocessable Content */
-                422: {
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/coordinator/trips/{tripId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tripId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfCompleteTripResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfCompleteTripResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfCompleteTripResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1136,6 +1431,211 @@ export interface paths {
                         "text/plain": components["schemas"]["ApiResponseOfCreateBookingResponse"];
                         "application/json": components["schemas"]["ApiResponseOfCreateBookingResponse"];
                         "text/json": components["schemas"]["ApiResponseOfCreateBookingResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{bookingId}/switch-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bookingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SwitchTripRequest"];
+                    "text/json": components["schemas"]["SwitchTripRequest"];
+                    "application/*+json": components["schemas"]["SwitchTripRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfSwitchTripResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{bookingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bookingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfCancelBookingResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfCancelBookingResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfCancelBookingResponse"];
                     };
                 };
                 /** @description Unauthorized */
@@ -1344,6 +1844,11 @@ export interface components {
             success: boolean;
             error: components["schemas"]["ApiError"];
         };
+        ApiResponseOfAttendanceResponse: {
+            success: boolean;
+            data: null | components["schemas"]["AttendanceResponse"];
+            message: string;
+        };
         ApiResponseOfAuthResponse: {
             success: boolean;
             data: null | components["schemas"]["AuthResponse"];
@@ -1352,6 +1857,11 @@ export interface components {
         ApiResponseOfCancelBookingResponse: {
             success: boolean;
             data: null | components["schemas"]["CancelBookingResponse"];
+            message: string;
+        };
+        ApiResponseOfCompleteTripResponse: {
+            success: boolean;
+            data: null | components["schemas"]["CompleteTripResponse"];
             message: string;
         };
         ApiResponseOfCreateBookingResponse: {
@@ -1367,6 +1877,11 @@ export interface components {
         ApiResponseOfIReadOnlyListOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"][];
+            message: string;
+        };
+        ApiResponseOfIReadOnlyListOfStudentSearchItemDto: {
+            success: boolean;
+            data: null | components["schemas"]["StudentSearchItemDto"][];
             message: string;
         };
         ApiResponseOfIReadOnlyListOfTripSummaryResponse: {
@@ -1394,9 +1909,19 @@ export interface components {
             data: null | components["schemas"]["RosterResponse"];
             message: string;
         };
+        ApiResponseOfRosterTripDto: {
+            success: boolean;
+            data: null | components["schemas"]["RosterTripDto"];
+            message: string;
+        };
         ApiResponseOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"];
+            message: string;
+        };
+        ApiResponseOfStudentViolationsResponse: {
+            success: boolean;
+            data: null | components["schemas"]["StudentViolationsResponse"];
             message: string;
         };
         ApiResponseOfSwitchTripResponse: {
@@ -1408,6 +1933,31 @@ export interface components {
             success: boolean;
             data: null | components["schemas"]["TripSummaryResponse"];
             message: string;
+        };
+        ApiResponseOfUnbanStudentResponse: {
+            success: boolean;
+            data: null | components["schemas"]["UnbanStudentResponse"];
+            message: string;
+        };
+        AttendanceRequest: {
+            status: null | components["schemas"]["BookingStatus"];
+        };
+        AttendanceResponse: {
+            /** Format: uuid */
+            bookingId: string;
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            boardedAt: null | string;
+            /** Format: uuid */
+            checkedBy: null | string;
+            /** Format: int32 */
+            boardedCount: number | string;
+            /** Format: int32 */
+            confirmedCount: number | string;
+            /** Format: int32 */
+            noShowCount: number | string;
+            /** Format: int32 */
+            capacity: number | string;
         };
         AuthResponse: {
             accessToken: string;
@@ -1432,7 +1982,18 @@ export interface components {
             cancelledAt: string;
         };
         CancelTripRequest: {
-            reason: string;
+            reason?: null | string;
+        };
+        CompleteTripResponse: {
+            /** Format: uuid */
+            tripId: string;
+            status: components["schemas"]["TripStatus"];
+            /** Format: int32 */
+            boardedCount: number | string;
+            /** Format: int32 */
+            noShowCount: number | string;
+            /** Format: int32 */
+            capacity: number | string;
         };
         CreateBookingRequest: {
             /** @default false */
@@ -1520,9 +2081,20 @@ export interface components {
             /** Format: int32 */
             waitlistPosition: null | number | string;
         };
+        NoShowViolationItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            tripId: string;
+            tripCode: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
         NotificationListResponse: {
             /** Format: int32 */
-            unreadCount: number;
+            unreadCount: number | string;
             items: components["schemas"]["NotificationResponse"][];
         };
         NotificationResponse: {
@@ -1542,7 +2114,12 @@ export interface components {
         NotificationType: number;
         ReadAllResponse: {
             /** Format: int32 */
-            unreadCount: number;
+            unreadCount: number | string;
+        };
+        RescheduleTripRequest: {
+            /** Format: date-time */
+            departureTime?: null | string;
+            reason?: null | string;
         };
         RosterResponse: {
             trip: components["schemas"]["RosterTripDto"];
@@ -1566,15 +2143,15 @@ export interface components {
             tripCode: string;
             status: components["schemas"]["TripStatus"];
             /** Format: int32 */
-            capacity: number;
+            capacity: number | string;
             /** Format: int32 */
-            confirmedCount: number;
+            confirmedCount: number | string;
             /** Format: int32 */
-            boardedCount: number;
+            boardedCount: number | string;
             /** Format: int32 */
-            noShowCount: number;
+            noShowCount: number | string;
             /** Format: int32 */
-            waitlistCount: number;
+            waitlistCount: number | string;
         };
         RosterWaitlistDto: {
             /** Format: uuid */
@@ -1584,15 +2161,10 @@ export interface components {
             studentCode: null | string;
             fullName: string;
             /** Format: int32 */
-            queueSeq: number;
+            queueSeq: number | string;
             /** Format: int32 */
-            waitlistPosition: number;
+            waitlistPosition: number | string;
             status: components["schemas"]["BookingStatus"];
-        };
-        RescheduleTripRequest: {
-            /** Format: date-time */
-            departureTime: string;
-            reason: string;
         };
         StopResponse: {
             /** Format: uuid */
@@ -1602,6 +2174,24 @@ export interface components {
             address: null | string;
             isCampus: boolean;
             isActive: boolean;
+        };
+        StudentSearchItemDto: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            email: string;
+            studentCode: null | string;
+            /** Format: date-time */
+            bookingBannedUntil: null | string;
+        };
+        StudentViolationsResponse: {
+            /** Format: uuid */
+            studentId: string;
+            fullName: string;
+            studentCode: null | string;
+            /** Format: date-time */
+            bookingBannedUntil: null | string;
+            violations: components["schemas"]["NoShowViolationItemDto"][];
         };
         SwitchTripNewBookingDto: {
             /** Format: uuid */
@@ -1648,6 +2238,15 @@ export interface components {
             waitlistCount: number | string;
             status: components["schemas"]["TripStatus"];
             myBooking: null | components["schemas"]["MyTripBookingDto"];
+        };
+        UnbanStudentRequest: {
+            reason?: null | string;
+        };
+        UnbanStudentResponse: {
+            /** Format: uuid */
+            studentId: string;
+            /** Format: date-time */
+            bookingBannedUntil: null | string;
         };
         UpdateStopRequest: {
             name?: null | string;

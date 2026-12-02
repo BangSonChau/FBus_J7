@@ -18,3 +18,24 @@ export interface CoordinatorRoster {
   confirmedList: RosterTicket[]
   waitlist: RosterWaitlistItem[]
 }
+
+export type AttendanceStatus = Extract<BookingStatus, 'BOARDED' | 'NO_SHOW' | 'CONFIRMED'>
+
+export interface AttendanceResult {
+  bookingId: string
+  status: BookingStatus
+  boardedAt: string | null
+  checkedBy: string | null
+  boardedCount: number
+  confirmedCount: number
+  noShowCount: number
+  capacity: number
+}
+
+export interface CompleteTripResult {
+  tripId: string
+  status: TripStatus
+  boardedCount: number
+  noShowCount: number
+  capacity: number
+}
