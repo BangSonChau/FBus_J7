@@ -8,13 +8,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace FBus.Api.Features.Trips.Controllers;
 
 [ApiController]
-[Route("api/v1/trips")]
-[Authorize(Roles = $"{nameof(UserRole.STUDENT)},{nameof(UserRole.COORDINATOR)},{nameof(UserRole.ADMIN)}")]
 public sealed class TripsController(TripService tripService) : ControllerBase
 {
     private readonly TripService _tripService = tripService;
 
-    [HttpGet]
+    [HttpGet("api/v1/trips")]
+    [Authorize(Roles = $"{nameof(UserRole.STUDENT)},{nameof(UserRole.COORDINATOR)},{nameof(UserRole.ADMIN)}")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<TripSummaryResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -25,5 +24,21 @@ public sealed class TripsController(TripService tripService) : ControllerBase
         var userId = User.GetUserId();
         var trips = await _tripService.SearchTripsAsync(query, userId, ct);
         return Ok(ApiResponse.Ok(trips));
+    }
+
+    [HttpPost("api/v1/admin/trips")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> CreateTrip(
+        [FromBody] CreateTripRequest request,
+        CancellationToken ct)
+    {
+        var adminUserId = User.GetUserId();
+        var created = await _tripService.CreateTripAsync(request, adminUserId, ct);
+        return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(created));
     }
 }
