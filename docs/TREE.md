@@ -200,8 +200,10 @@
 │   │   │   │   └── types.ts
 │   │   │   ├── bookings/
 │   │   │   │   ├── components/
-│   │   │   │   │   └── BookingCard.tsx
+│   │   │   │   │   ├── BookingCard.tsx
+│   │   │   │   │   └── CancelBookingDialog.tsx
 │   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useCancelBooking.ts
 │   │   │   │   │   └── useMyBookings.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   └── MyTicketsPage.tsx

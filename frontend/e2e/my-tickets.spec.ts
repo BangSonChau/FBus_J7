@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { ERROR_MESSAGES } from '../src/shared/errorMessages'
 import { expect, loginAs, mockApi, test } from './fixtures'
 
 const KTX = { id: 's-ktx', code: 'KTX_DHQG', name: 'KTX ĐHQG' }
@@ -68,8 +69,12 @@ test('tab Đang hoạt động: tuyến, ngày giờ, ca, nhãn trạng thái v�
   await expect(page.getByText('KTX ĐHQG')).toHaveCount(2)
   await expect(page.getByText('06:30 · Slot 1 · Sáng')).toHaveCount(2)
   await expect(page.getByText('05/12/2026').first()).toBeVisible()
-  // Chỉ vé canCancel = false mới có chú thích.
+  // Chỉ vé canCancel = false mới có chú thích và nút Hủy vé bị disabled.
   await expect(page.getByText('Đã chốt danh sách, không thể hủy')).toHaveCount(1)
+  const cancelButtons = page.getByRole('button', { name: 'Hủy vé' })
+  await expect(cancelButtons).toHaveCount(2)
+  await expect(cancelButtons.nth(0)).toBeEnabled()
+  await expect(cancelButtons.nth(1)).toBeDisabled()
 })
 
 test('chuyển sang tab Lịch sử ⇒ gọi statusGroup=HISTORY và hiện vé đã đi / vắng / hủy / hết hạn', async ({
@@ -113,4 +118,82 @@ test('API lỗi ⇒ hiện hộp thông báo lỗi, không hiện danh sách', a
   await page.goto('/my-tickets')
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.getByText('Đã có chỗ')).toHaveCount(0)
+})
+
+test('hủy vé thành công trước T-12h ⇒ mở confirm dialog, gọi API cancel và chuyển vé khỏi tab Đang hoạt động', async ({
+  page,
+}) => {
+  const activeBookings = [booking('01', 'CONFIRMED')]
+  const historyBookings: unknown[] = []
+
+  await page.route('**/api/v1/bookings/my*', (route) => {
+    const group = new URL(route.request().url()).searchParams.get('statusGroup') ?? 'ACTIVE'
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: group === 'HISTORY' ? historyBookings : activeBookings,
+        message: 'OK',
+      }),
+    })
+  })
+
+  let cancelCalled = false
+  await page.route('**/api/v1/bookings/01/cancel', (route) => {
+    cancelCalled = true
+    const cancelled = activeBookings.shift()!
+    historyBookings.push({
+      ...cancelled,
+      status: 'CANCELLED',
+      canCancel: false,
+      cancelledAt: '2026-12-02T12:00:00+07:00',
+    })
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          bookingId: '01',
+          status: 'CANCELLED',
+          cancelledAt: '2026-12-02T12:00:00+07:00',
+        },
+        message: 'OK',
+      }),
+    })
+  })
+
+  await page.goto('/my-tickets')
+  await page.getByRole('button', { name: 'Hủy vé' }).click()
+
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('nhường cho sinh viên đứng đầu hàng chờ')
+  await page.getByRole('button', { name: 'Xác nhận hủy vé' }).click()
+
+  expect(cancelCalled).toBe(true)
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Đã hủy vé tuyến KTX ĐHQG → Đại học FPT')
+  await expect(page.getByText('Đã có chỗ')).toHaveCount(0)
+})
+
+test('API hủy vé trả CANCELLATION_WINDOW_CLOSED ⇒ hiện thông báo lỗi tiếng Việt trong dialog', async ({
+  page,
+}) => {
+  await mockMyBookings(page, {
+    ACTIVE: [booking('01', 'CONFIRMED')],
+  })
+  await mockApi(
+    page,
+    '/bookings/01/cancel',
+    { code: 'CANCELLATION_WINDOW_CLOSED', message: 'window closed' },
+    422,
+  )
+
+  await page.goto('/my-tickets')
+  await page.getByRole('button', { name: 'Hủy vé' }).click()
+  await page.getByRole('button', { name: 'Xác nhận hủy vé' }).click()
+
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+    ERROR_MESSAGES.CANCELLATION_WINDOW_CLOSED,
+  )
 })

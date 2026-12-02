@@ -8,3 +8,14 @@ export type StatusGroup = 'ACTIVE' | 'HISTORY'
 export type MyBooking = Omit<components['schemas']['MyBookingResponse'], 'status'> & {
   status: BookingStatus
 }
+
+export type CancelBookingResult = Omit<components['schemas']['CancelBookingResponse'], 'status'> & {
+  status: BookingStatus
+}
+
+export type CancelBookingResult = Omit<
+  components['schemas']['CancelBookingResponse'],
+  'status'
+> & {
+  status: BookingStatus
+}

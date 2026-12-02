@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertCircle, Loader2, Ticket } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Ticket } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { getErrorMessage } from '@/shared/errorMessages'
 import { cn } from '@/shared/lib/utils'
 import { BookingCard } from '../components/BookingCard'
+import { CancelBookingDialog } from '../components/CancelBookingDialog'
 import { useMyBookings } from '../hooks/useMyBookings'
-import type { StatusGroup } from '../types'
+import type { MyBooking, StatusGroup } from '../types'
 
 const TABS: { value: StatusGroup; label: string }[] = [
   { value: 'ACTIVE', label: 'Đang hoạt động' },
@@ -23,6 +25,8 @@ export function MyTicketsPage() {
   const statusGroup: StatusGroup =
     searchParams.get('statusGroup') === 'HISTORY' ? 'HISTORY' : 'ACTIVE'
   const { data, error, isPending } = useMyBookings(statusGroup)
+  const [cancellingBooking, setCancellingBooking] = useState<MyBooking | null>(null)
+  const [cancelSuccess, setCancelSuccess] = useState<string | null>(null)
 
   return (
     <section className="mx-auto w-full max-w-2xl space-y-4">
@@ -56,6 +60,16 @@ export function MyTicketsPage() {
       </div>
 
       <div role="tabpanel" className="space-y-3">
+        {cancelSuccess && (
+          <div
+            role="status"
+            className="animate-in fade-in slide-in-from-top-2 flex items-center gap-2.5 rounded-2xl border border-primary/25 bg-orange-50/70 px-3.5 py-3 text-sm text-foreground duration-200"
+          >
+            <CheckCircle2 className="size-4 shrink-0 text-primary" aria-hidden />
+            <span>{cancelSuccess}</span>
+          </div>
+        )}
+
         {isPending ? (
           <div className="flex justify-center py-10 text-muted-foreground">
             <Loader2 className="size-5 animate-spin" aria-label="Đang tải" />
@@ -79,9 +93,30 @@ export function MyTicketsPage() {
             </Button>
           </div>
         ) : (
-          data.map((booking) => <BookingCard key={booking.bookingId} booking={booking} />)
+          data.map((booking) => (
+            <BookingCard
+              key={booking.bookingId}
+              booking={booking}
+              onRequestCancel={(target) => {
+                setCancelSuccess(null)
+                setCancellingBooking(target)
+              }}
+            />
+          ))
         )}
       </div>
+
+      <CancelBookingDialog
+        booking={cancellingBooking}
+        onOpenChange={(open) => {
+          if (!open) setCancellingBooking(null)
+        }}
+        onCancelled={(cancelled) => {
+          setCancelSuccess(
+            `Đã hủy vé tuyến ${cancelled.trip.originStop.name} → ${cancelled.trip.destinationStop.name}.`,
+          )
+        }}
+      />
     </section>
   )
 }
