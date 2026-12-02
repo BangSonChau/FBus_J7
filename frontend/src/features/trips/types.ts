@@ -11,7 +11,10 @@ export type BookingStatus =
 export interface SlotOption {
   value: SlotKey
   label: string
-  defaultTime: string
+  /** Giờ bắt đầu ca (HH:mm, giờ VN) — chiều về trường tính theo mốc này. */
+  start: string
+  /** Giờ kết thúc ca (HH:mm, giờ VN) — chiều rời trường tính theo mốc này. */
+  end: string
 }
 
 export interface DynamicSlotOption {
@@ -20,12 +23,26 @@ export interface DynamicSlotOption {
   times: string[]
 }
 
+// BR-03: 4 ca cố định của FPTU. Phải khớp backend (TripSlotSchedule).
 export const SLOT_OPTIONS: SlotOption[] = [
-  { value: 'SLOT_1_MORNING', label: 'Slot 1 · Sáng sớm (06:30)', defaultTime: '06:30' },
-  { value: 'SLOT_2_MORNING', label: 'Slot 2 · Sáng muộn (09:30)', defaultTime: '09:30' },
-  { value: 'SLOT_3_AFTERNOON', label: 'Slot 3 · Chiều (13:00)', defaultTime: '13:00' },
-  { value: 'SLOT_4_EVENING', label: 'Slot 4 · Tối / Tan học (17:30)', defaultTime: '17:30' },
+  { value: 'SLOT_1_MORNING', label: 'Slot 1 · 07:00–09:15', start: '07:00', end: '09:15' },
+  { value: 'SLOT_2_MORNING', label: 'Slot 2 · 09:30–11:45', start: '09:30', end: '11:45' },
+  { value: 'SLOT_3_AFTERNOON', label: 'Slot 3 · 12:30–14:45', start: '12:30', end: '14:45' },
+  { value: 'SLOT_4_EVENING', label: 'Slot 4 · 15:00–17:15', start: '15:00', end: '17:15' },
 ]
+
+function shiftClock(clock: string, minutes: number): string {
+  const [h, m] = clock.split(':').map(Number)
+  const total = h * 60 + m + minutes
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** Khung giờ xuất phát cho phép (gồm 2 biên): TO_CAMPUS theo giờ bắt đầu ca, FROM_CAMPUS theo giờ kết thúc ca. */
+export function getDepartureWindow(slot: SlotOption, direction: TripDirection) {
+  return direction === 'TO_CAMPUS'
+    ? { from: shiftClock(slot.start, -90), to: shiftClock(slot.start, -30) }
+    : { from: shiftClock(slot.end, 15), to: shiftClock(slot.end, 60) }
+}
 
 export const SLOT_LABELS: Record<string, string> = {
   SLOT_1_MORNING: 'Slot 1 · Sáng',

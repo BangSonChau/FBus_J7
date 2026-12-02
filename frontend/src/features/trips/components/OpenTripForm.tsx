@@ -17,6 +17,7 @@ import { useCreateTrip } from '../hooks/useCreateTrip'
 import {
   DIRECTION_LABELS,
   SLOT_OPTIONS,
+  getDepartureWindow,
   getTomorrowDateInput,
   type StopItem,
   type TripDirection,
@@ -30,16 +31,14 @@ interface OpenTripFormProps {
   onCreated: (trip: TripSummary) => void
 }
 
-const CUSTOM_SLOT_VALUE = '__CUSTOM__'
-
 export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: OpenTripFormProps) {
   const [serviceDate, setServiceDate] = useState(getTomorrowDateInput)
-  const [slotPreset, setSlotPreset] = useState<string>('SLOT_1_MORNING')
-  const [customSlotKey, setCustomSlotKey] = useState('')
+  const [slotKey, setSlotKey] = useState<string>(SLOT_OPTIONS[0].value)
   const [direction, setDirection] = useState<TripDirection>('TO_CAMPUS')
   const [selectedOriginId, setSelectedOriginId] = useState('')
   const [selectedDestinationId, setSelectedDestinationId] = useState('')
-  const [departureClock, setDepartureClock] = useState(SLOT_OPTIONS[0].defaultTime)
+  // null = Admin chưa tự nhập ⇒ dùng đầu khung giờ cho phép của slot + chiều hiện tại (không ghi đè giờ đã nhập)
+  const [clockInput, setClockInput] = useState<string | null>(null)
   const [capacityInput, setCapacityInput] = useState('45')
   const [vehicleLabel, setVehicleLabel] = useState('')
   const [clientError, setClientError] = useState<string | null>(null)
@@ -48,6 +47,10 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
 
   const campusStops = useMemo(() => stops.filter((s) => s.isCampus), [stops])
   const pickupStops = useMemo(() => stops.filter((s) => !s.isCampus), [stops])
+
+  const slot = SLOT_OPTIONS.find((item) => item.value === slotKey) ?? SLOT_OPTIONS[0]
+  const departureWindow = getDepartureWindow(slot, direction)
+  const departureClock = clockInput ?? departureWindow.from
 
   const originOptions = direction === 'TO_CAMPUS' ? pickupStops : campusStops
   const destinationOptions = direction === 'TO_CAMPUS' ? campusStops : pickupStops
@@ -67,23 +70,8 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
     setClientError(null)
   }
 
-  function handleSlotChange(nextSlot: string) {
-    setSlotPreset(nextSlot)
-    const option = SLOT_OPTIONS.find((item) => item.value === nextSlot)
-    if (option) {
-      setDepartureClock(option.defaultTime)
-    }
-    setClientError(null)
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-
-    const resolvedSlotKey = slotPreset === CUSTOM_SLOT_VALUE ? customSlotKey.trim() : slotPreset
-    if (!resolvedSlotKey || resolvedSlotKey.length > 30) {
-      setClientError('Vui lòng nhập mã khung giờ hợp lệ (tối đa 30 ký tự).')
-      return
-    }
 
     if (!serviceDate) {
       setClientError('Vui lòng chọn ngày chạy.')
@@ -105,9 +93,17 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
       return
     }
 
-    const departureDate = new Date(`${serviceDate}T${departureClock}:00`)
+    // Giờ chạy là giờ Việt Nam (BR-03), không phụ thuộc múi giờ trình duyệt
+    const departureDate = new Date(`${serviceDate}T${departureClock}:00+07:00`)
     if (Number.isNaN(departureDate.getTime()) || departureDate.getTime() <= Date.now()) {
       setClientError('Giờ khởi hành phải nằm ở tương lai.')
+      return
+    }
+
+    if (departureClock < departureWindow.from || departureClock > departureWindow.to) {
+      setClientError(
+        `Giờ khởi hành ${DIRECTION_LABELS[direction]} của ${slot.label.split(' · ')[0]} phải trong khoảng ${departureWindow.from}–${departureWindow.to}.`,
+      )
       return
     }
 
@@ -127,7 +123,7 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
     createTrip.mutate(
       {
         serviceDate,
-        slotKey: resolvedSlotKey,
+        slotKey,
         direction,
         originStopId,
         destinationStopId,
@@ -210,21 +206,30 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
                 id="trip-departure-time"
                 type="time"
                 value={departureClock}
+                min={departureWindow.from}
+                max={departureWindow.to}
                 onChange={(event) => {
-                  setDepartureClock(event.target.value)
+                  setClockInput(event.target.value)
                   if (clientError) setClientError(null)
                 }}
+                aria-describedby="trip-departure-hint"
                 disabled={createTrip.isPending}
                 required
               />
+              <p id="trip-departure-hint" className="text-xs text-muted-foreground">
+                Giờ cho phép: {departureWindow.from}–{departureWindow.to}
+              </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="trip-slot">Khung giờ / slot *</Label>
             <Select
-              value={slotPreset}
-              onValueChange={(value) => handleSlotChange(value)}
+              value={slotKey}
+              onValueChange={(value) => {
+                setSlotKey(value)
+                if (clientError) setClientError(null)
+              }}
               disabled={createTrip.isPending}
             >
               <SelectTrigger id="trip-slot" className="w-full">
@@ -236,23 +241,8 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
                     {slot.label}
                   </SelectItem>
                 ))}
-                <SelectItem value={CUSTOM_SLOT_VALUE}>Tùy chỉnh (nhập mã khung giờ)...</SelectItem>
               </SelectContent>
             </Select>
-            {slotPreset === CUSTOM_SLOT_VALUE && (
-              <Input
-                id="trip-slot-custom"
-                placeholder="VD: CA_TRUA_11H hoặc SLOT_5_NOON"
-                value={customSlotKey}
-                maxLength={30}
-                onChange={(event) => {
-                  setCustomSlotKey(event.target.value)
-                  if (clientError) setClientError(null)
-                }}
-                disabled={createTrip.isPending}
-                required
-              />
-            )}
           </div>
 
           <div className="space-y-3">
