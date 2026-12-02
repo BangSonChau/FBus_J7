@@ -1,13 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import {
@@ -145,12 +139,9 @@ export function OpenTripForm({ stops, stopsLoading, onDateSync, onCreated }: Ope
   const errorMessage = clientError ?? (createTrip.error ? getErrorMessage(createTrip.error) : null)
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/80 shadow-xs">
       <CardHeader>
         <CardTitle>Mở chuyến xe mới</CardTitle>
-        <CardDescription>
-          Chọn chiều di chuyển để tự động lọc đúng điểm xuất phát và điểm kết thúc hợp lệ.
-        </CardDescription>
       </CardHeader>
 
       <CardContent>
