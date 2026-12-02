@@ -1,0 +1,372 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FBus.Api.Common;
+using FBus.Api.Features.Auth.Dtos;
+using FBus.Api.Features.Stops.Dtos;
+using FBus.Api.Infrastructure.Entities;
+using FBus.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace FBus.Tests.Features.Stops;
+
+[Collection(PostgresCollection.Name)]
+public sealed class StopsIntegrationTests(PostgresFixture postgres)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly PostgresFixture _postgres = postgres;
+
+    [Fact]
+    public async Task GetStops_WithoutToken_Returns401UnauthorizedEnvelope()
+    {
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/stops");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData(UserRole.STUDENT)]
+    [InlineData(UserRole.COORDINATOR)]
+    [InlineData(UserRole.ADMIN)]
+    public async Task GetStops_AllAuthenticatedRoles_ReturnsActiveStopsOnlyByDefault(UserRole role)
+    {
+        var user = await SeedUserAsync(role);
+        var activeStop = await SeedCustomStopAsync(isActive: true);
+        var inactiveStop = await SeedCustomStopAsync(isActive: false);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, user.Email);
+
+        var response = await client.GetAsync("/api/v1/stops");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.True(body.Success);
+
+        var codes = body.Data.Select(s => s.Code).ToHashSet();
+        Assert.Contains("FPTU_HCM", codes);
+        Assert.Contains("VINHOMES", codes);
+        Assert.Contains("KTX_DHQG", codes);
+        Assert.Contains("DH_GTVT", codes);
+        Assert.Contains(activeStop.Code, codes);
+        Assert.DoesNotContain(inactiveStop.Code, codes);
+        Assert.All(body.Data, s => Assert.True(s.IsActive));
+    }
+
+    [Fact]
+    public async Task GetStops_IncludeInactiveTrue_OnlyAdminReceivesInactiveStops()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var coordinator = await SeedUserAsync(UserRole.COORDINATOR);
+        var inactiveStop = await SeedCustomStopAsync(isActive: false);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+
+        // STUDENT truyền includeInactive=true vẫn không thấy trạm inactive
+        await AuthenticateAsync(client, student.Email);
+        var studentRes = await client.GetFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(
+            "/api/v1/stops?includeInactive=true",
+            JsonOptions);
+        Assert.NotNull(studentRes);
+        Assert.DoesNotContain(studentRes.Data, s => s.Id == inactiveStop.Id);
+
+        // COORDINATOR truyền includeInactive=true vẫn không thấy trạm inactive
+        await AuthenticateAsync(client, coordinator.Email);
+        var coordRes = await client.GetFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(
+            "/api/v1/stops?includeInactive=true",
+            JsonOptions);
+        Assert.NotNull(coordRes);
+        Assert.DoesNotContain(coordRes.Data, s => s.Id == inactiveStop.Id);
+
+        // ADMIN truyền includeInactive=true nhận cả trạm inactive để quản trị/bật lại
+        await AuthenticateAsync(client, admin.Email);
+        var adminRes = await client.GetFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(
+            "/api/v1/stops?includeInactive=true",
+            JsonOptions);
+        Assert.NotNull(adminRes);
+        Assert.Contains(adminRes.Data, s => s.Id == inactiveStop.Id && !s.IsActive);
+    }
+
+    [Fact]
+    public async Task CreateStop_ValidRequestByAdmin_Returns201CreatedAndNormalizesCode()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var rawCode = $"  st_{Guid.NewGuid():N}"[..16];
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new CreateStopRequest(rawCode, "  Trạm Suối Tiên  ", "  Xa lộ Hà Nội, TP. Thủ Đức  ", false));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.True(body.Success);
+        Assert.Equal(rawCode.Trim().ToUpperInvariant(), body.Data.Code);
+        Assert.Equal("Trạm Suối Tiên", body.Data.Name);
+        Assert.Equal("Xa lộ Hà Nội, TP. Thủ Đức", body.Data.Address);
+        Assert.False(body.Data.IsCampus);
+        Assert.True(body.Data.IsActive);
+
+        await using var db = _postgres.CreateDbContext();
+        var saved = await db.Stops.SingleAsync(s => s.Id == body.Data.Id);
+        Assert.Equal(rawCode.Trim().ToUpperInvariant(), saved.Code);
+    }
+
+    [Fact]
+    public async Task CreateStop_DuplicateCodeCaseInsensitive_Returns400ValidationErrorEnvelope()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new CreateStopRequest("vinhomes", "Trạm trùng mã", null, false));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
+    }
+
+    [Theory]
+    [InlineData("", "Tên hợp lệ", null)]
+    [InlineData("   ", "Tên hợp lệ", null)]
+    [InlineData("CODE_QUA_DAI_VUOT_30_KY_TU_12345", "Tên hợp lệ", null)]
+    [InlineData("VALID_CODE_1", "", null)]
+    [InlineData("VALID_CODE_2", "   ", null)]
+    public async Task CreateStop_MissingOrInvalidFields_Returns400ValidationErrorEnvelope(
+        string code,
+        string name,
+        string? address)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new { code, name, address, isCampus = false });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ValidationError);
+    }
+
+    [Fact]
+    public async Task CreateStop_NameOrAddressTooLong_Returns400ValidationErrorEnvelope()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var longNameRes = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new CreateStopRequest($"LN_{Guid.NewGuid():N}"[..14], new string('A', 151), null, false));
+        Assert.Equal(HttpStatusCode.BadRequest, longNameRes.StatusCode);
+        await AssertErrorEnvelopeAsync(longNameRes, ErrorCodes.ValidationError);
+
+        var longAddressRes = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new CreateStopRequest($"LA_{Guid.NewGuid():N}"[..14], "Tên hợp lệ", new string('B', 256), false));
+        Assert.Equal(HttpStatusCode.BadRequest, longAddressRes.StatusCode);
+        await AssertErrorEnvelopeAsync(longAddressRes, ErrorCodes.ValidationError);
+    }
+
+    [Theory]
+    [InlineData(UserRole.STUDENT)]
+    [InlineData(UserRole.COORDINATOR)]
+    public async Task CreateStop_CalledByNonAdmin_Returns403ForbiddenRoleEnvelope(UserRole role)
+    {
+        var user = await SeedUserAsync(role);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, user.Email);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/admin/stops",
+            new CreateStopRequest($"NA_{Guid.NewGuid():N}"[..14], "Trạm thử", null, false));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ForbiddenRole);
+    }
+
+    [Fact]
+    public async Task UpdateStop_PartialUpdateByAdmin_UpdatesFieldsAndTogglesIsActive()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        // 1. Sửa tên & địa chỉ
+        var renameRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}",
+            new UpdateStopRequest(Name: "  Trạm Đã Đổi Tên  ", Address: "  Số 1 Đường Mới  "));
+        Assert.Equal(HttpStatusCode.OK, renameRes.StatusCode);
+        var renamed = await renameRes.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
+        Assert.NotNull(renamed);
+        Assert.Equal("Trạm Đã Đổi Tên", renamed.Data.Name);
+        Assert.Equal("Số 1 Đường Mới", renamed.Data.Address);
+        Assert.True(renamed.Data.IsActive);
+
+        // 2. Chỉ tắt isActive (giữ nguyên tên & địa chỉ)
+        var disableRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}",
+            new UpdateStopRequest(IsActive: false));
+        Assert.Equal(HttpStatusCode.OK, disableRes.StatusCode);
+        var disabled = await disableRes.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
+        Assert.NotNull(disabled);
+        Assert.Equal("Trạm Đã Đổi Tên", disabled.Data.Name);
+        Assert.Equal("Số 1 Đường Mới", disabled.Data.Address);
+        Assert.False(disabled.Data.IsActive);
+
+        // 3. Xóa địa chỉ về rỗng -> null & bật lại isActive
+        var clearAddrRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}",
+            new UpdateStopRequest(Address: "   ", IsActive: true));
+        Assert.Equal(HttpStatusCode.OK, clearAddrRes.StatusCode);
+        var cleared = await clearAddrRes.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
+        Assert.NotNull(cleared);
+        Assert.Null(cleared.Data.Address);
+        Assert.True(cleared.Data.IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateStop_NonExistentId_Returns404ResourceNotFoundEnvelope()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{Guid.NewGuid()}",
+            new UpdateStopRequest(Name: "Không tồn tại"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
+    }
+
+    [Fact]
+    public async Task UpdateStop_InvalidNameOrInvalidGuid_Returns400ValidationErrorEnvelope()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var whitespaceNameRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}",
+            new UpdateStopRequest(Name: "   "));
+        Assert.Equal(HttpStatusCode.BadRequest, whitespaceNameRes.StatusCode);
+        await AssertErrorEnvelopeAsync(whitespaceNameRes, ErrorCodes.ValidationError);
+
+        var badGuidRes = await client.PatchAsJsonAsync(
+            "/api/v1/admin/stops/not-a-guid",
+            new UpdateStopRequest(Name: "Tên mới"));
+        Assert.Equal(HttpStatusCode.BadRequest, badGuidRes.StatusCode);
+        await AssertErrorEnvelopeAsync(badGuidRes, ErrorCodes.ValidationError);
+    }
+
+    [Theory]
+    [InlineData(UserRole.STUDENT)]
+    [InlineData(UserRole.COORDINATOR)]
+    public async Task UpdateStop_CalledByNonAdmin_Returns403ForbiddenRoleEnvelope(UserRole role)
+    {
+        var user = await SeedUserAsync(role);
+        var stop = await SeedCustomStopAsync(isActive: true);
+
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, user.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}",
+            new UpdateStopRequest(IsActive: false));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ForbiddenRole);
+    }
+
+    private async Task<User> SeedUserAsync(UserRole role)
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = $"stops.{role.ToString().ToLowerInvariant()}.{Guid.NewGuid():N}@fbus.test",
+            FullName = $"Test {role}",
+            Role = role,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
+    private async Task<Stop> SeedCustomStopAsync(bool isActive)
+    {
+        var stop = new Stop
+        {
+            Id = Guid.NewGuid(),
+            Code = $"TST_{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
+            Name = "Trạm kiểm thử",
+            Address = "Địa chỉ kiểm thử",
+            IsCampus = false,
+            IsActive = isActive,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Stops.Add(stop);
+        await db.SaveChangesAsync();
+        return stop;
+    }
+
+    private static async Task AuthenticateAsync(HttpClient client, string email)
+    {
+        var res = await client.PostAsJsonAsync("/api/v1/auth/dev-login", new DevLoginRequest(email));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOptions);
+        Assert.NotNull(body);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.Data.AccessToken);
+    }
+
+    private static async Task AssertErrorEnvelopeAsync(HttpResponseMessage response, string expectedCode)
+    {
+        var raw = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(raw);
+        var root = doc.RootElement;
+        Assert.False(root.GetProperty("success").GetBoolean());
+        var error = root.GetProperty("error");
+        Assert.Equal(expectedCode, error.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(error.GetProperty("message").GetString()));
+    }
+}

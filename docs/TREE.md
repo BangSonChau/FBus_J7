@@ -52,6 +52,17 @@
 │   │   │   │       ├── GoogleTokenValidator.cs
 │   │   │   │       ├── IGoogleTokenValidator.cs
 │   │   │   │       └── JwtTokenGenerator.cs
+│   │   │   ├── Stops/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── StopsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CreateStopRequest.cs
+│   │   │   │   │   ├── StopResponse.cs
+│   │   │   │   │   └── UpdateStopRequest.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── StopRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── StopService.cs
 │   │   │   └── Trips/
 │   │   │       ├── Controllers/
 │   │   │       │   └── TripsController.cs
@@ -98,6 +109,9 @@
 │   │   │   │   ├── AuthPipelineTests.cs
 │   │   │   │   ├── AuthWebApplicationFactory.cs
 │   │   │   │   └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Stops/
+│   │   │   │   ├── StopsIntegrationTests.cs
+│   │   │   │   └── StopsWebApplicationFactory.cs
 │   │   │   └── Trips/
 │   │   │       ├── TripsIntegrationTests.cs
 │   │   │       └── TripsWebApplicationFactory.cs
