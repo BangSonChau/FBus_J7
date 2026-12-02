@@ -218,6 +218,101 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Notification_WithRelatedTripAndBooking_PersistsWithDefaults()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+        var trip = BuildTrip(admin.Id, serviceDate: new DateOnly(2026, 12, 14));
+        db.Trips.Add(trip);
+        var booking = BuildBooking(trip, student.Id, BookingStatus.CONFIRMED);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        var id = Guid.NewGuid();
+        db.Notifications.Add(new Notification
+        {
+            Id = id,
+            UserId = student.Id,
+            Type = NotificationType.WAITLIST_PROMOTED,
+            Title = new string('t', 150),
+            Message = new string('m', 500),
+            RelatedTripId = trip.Id,
+            RelatedBookingId = booking.Id
+        });
+        await db.SaveChangesAsync();
+
+        await using var check = fixture.CreateDbContext();
+        var saved = await check.Notifications.AsNoTracking().SingleAsync(n => n.Id == id);
+        Assert.Equal(NotificationType.WAITLIST_PROMOTED, saved.Type);
+        Assert.False(saved.IsRead);
+        Assert.NotEqual(default, saved.CreatedAt);
+    }
+
+    [Fact]
+    public async Task Notification_UnknownUser_RejectedByForeignKey()
+    {
+        await using var db = fixture.CreateDbContext();
+
+        db.Notifications.Add(BuildNotification(Guid.NewGuid()));
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, pgEx.SqlState);
+        Assert.Equal("fk_notifications_users_user_id", pgEx.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData("fk_notifications_trips_related_trip_id")]
+    [InlineData("fk_notifications_bookings_related_booking_id")]
+    public async Task Notification_UnknownRelatedEntity_RejectedByForeignKey(string constraint)
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var notification = BuildNotification(student.Id);
+        if (constraint.Contains("trips"))
+            notification.RelatedTripId = Guid.NewGuid();
+        else
+            notification.RelatedBookingId = Guid.NewGuid();
+        db.Notifications.Add(notification);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(constraint, pgEx.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Notification_TitleOver150Chars_RejectedByColumnLength()
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var notification = BuildNotification(student.Id);
+        notification.Title = new string('t', 151);
+        db.Notifications.Add(notification);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.StringDataRightTruncation, pgEx.SqlState);
+    }
+
+    [Fact]
+    public async Task Notification_MessageOver500Chars_RejectedByColumnLength()
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+
+        var notification = BuildNotification(student.Id);
+        notification.Message = new string('m', 501);
+        db.Notifications.Add(notification);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.StringDataRightTruncation, pgEx.SqlState);
+    }
+
+    [Fact]
     public async Task DatabaseSeeder_UnconfiguredEmails_DoesNotThrow()
     {
         await using var db = fixture.CreateDbContext();
@@ -269,6 +364,16 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
             CreatedBy = createdBy
         };
     }
+
+    private static Notification BuildNotification(Guid userId) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Type = NotificationType.PICKUP_REMINDER,
+            Title = "Nhắc giờ đón",
+            Message = "Xe sẽ đón bạn sau 45 phút."
+        };
 
     private static Booking BuildBooking(Trip trip, Guid studentId, BookingStatus status, int? queueSeq = null) =>
         new()
