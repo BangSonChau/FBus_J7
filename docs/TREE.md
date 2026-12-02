@@ -35,23 +35,44 @@
 │   │   │   ├── ErrorHandlingMiddleware.cs
 │   │   │   └── ValidationErrors.cs
 │   │   ├── Features/
-│   │   │   └── Auth/
+│   │   │   ├── Auth/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── AuthController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── AuthResponse.cs
+│   │   │   │   │   ├── DevLoginRequest.cs
+│   │   │   │   │   └── GoogleLoginRequest.cs
+│   │   │   │   ├── Options/
+│   │   │   │   │   ├── GoogleAuthOptions.cs
+│   │   │   │   │   └── JwtOptions.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── AuthRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       ├── AuthService.cs
+│   │   │   │       ├── GoogleTokenValidator.cs
+│   │   │   │       ├── IGoogleTokenValidator.cs
+│   │   │   │       └── JwtTokenGenerator.cs
+│   │   │   ├── Stops/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── StopsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CreateStopRequest.cs
+│   │   │   │   │   ├── StopResponse.cs
+│   │   │   │   │   └── UpdateStopRequest.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── StopRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── StopService.cs
+│   │   │   └── Trips/
 │   │   │       ├── Controllers/
-│   │   │       │   └── AuthController.cs
+│   │   │       │   └── TripsController.cs
 │   │   │       ├── Dtos/
-│   │   │       │   ├── AuthResponse.cs
-│   │   │       │   ├── DevLoginRequest.cs
-│   │   │       │   └── GoogleLoginRequest.cs
-│   │   │       ├── Options/
-│   │   │       │   ├── GoogleAuthOptions.cs
-│   │   │       │   └── JwtOptions.cs
+│   │   │       │   ├── TripSearchQuery.cs
+│   │   │       │   └── TripSummaryResponse.cs
 │   │   │       ├── Repositories/
-│   │   │       │   └── AuthRepository.cs
+│   │   │       │   └── TripRepository.cs
 │   │   │       └── Services/
-│   │   │           ├── AuthService.cs
-│   │   │           ├── GoogleTokenValidator.cs
-│   │   │           ├── IGoogleTokenValidator.cs
-│   │   │           └── JwtTokenGenerator.cs
+│   │   │           └── TripService.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
@@ -83,11 +104,17 @@
 │   │   │   ├── ErrorCodesTests.cs
 │   │   │   └── ErrorHandlingMiddlewareTests.cs
 │   │   ├── Features/
-│   │   │   └── Auth/
-│   │   │       ├── AuthIntegrationTests.cs
-│   │   │       ├── AuthPipelineTests.cs
-│   │   │       ├── AuthWebApplicationFactory.cs
-│   │   │       └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Auth/
+│   │   │   │   ├── AuthIntegrationTests.cs
+│   │   │   │   ├── AuthPipelineTests.cs
+│   │   │   │   ├── AuthWebApplicationFactory.cs
+│   │   │   │   └── FakeGoogleTokenValidator.cs
+│   │   │   ├── Stops/
+│   │   │   │   ├── StopsIntegrationTests.cs
+│   │   │   │   └── StopsWebApplicationFactory.cs
+│   │   │   └── Trips/
+│   │   │       ├── TripsIntegrationTests.cs
+│   │   │       └── TripsWebApplicationFactory.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
 │   │   │   ├── PostgresFixture.cs
@@ -113,6 +140,9 @@
 │   ├── TREE.md
 │   └── WORKFLOW.md
 ├── frontend/
+│   ├── e2e/
+│   │   ├── auth.spec.ts
+│   │   └── fixtures.ts
 │   ├── public/
 │   │   └── favicon.svg
 │   ├── src/
@@ -185,7 +215,9 @@
 │   ├── components.json
 │   ├── index.html
 │   ├── package.json
+│   ├── playwright.config.ts
 │   ├── tsconfig.app.json
+│   ├── tsconfig.e2e.json
 │   ├── tsconfig.json
 │   ├── tsconfig.node.json
 │   └── vite.config.ts

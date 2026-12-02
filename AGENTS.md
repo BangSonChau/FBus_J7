@@ -15,7 +15,7 @@ dotnet test backend                                    # all tests (Testcontaine
 dotnet test backend --filter "FullyQualifiedName~Bookings"   # a subset / single test
 dotnet format backend                                  # fix formatting (CI runs --verify-no-changes)
 cd frontend && npm install && npm run dev              # http://localhost:5173, /api proxied to :5080
-npm run lint && npm run typecheck && npm run format:check && npm run build   # same as CI
+npm run lint && npm run typecheck && npm run format:check && npm run build && npm run test:e2e   # same as CI (once: npx playwright install chromium)
 npm run gen:api                                        # regenerate src/api/schema.d.ts (API must be running)
 ```
 

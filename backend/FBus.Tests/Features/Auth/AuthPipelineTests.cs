@@ -83,7 +83,7 @@ public sealed class AuthPipelineTests
     [Fact]
     public async Task GoogleTokenValidator_MissingClientId_ThrowsUnauthorizedWithoutNetwork()
     {
-        var validator = new GoogleTokenValidator(Options.Create(new GoogleAuthOptions { ClientId = string.Empty }));
+        var validator = new GoogleTokenValidator(Options.Create(new GoogleAuthOptions { ClientId = string.Empty }), Microsoft.Extensions.Logging.Abstractions.NullLogger<GoogleTokenValidator>.Instance);
 
         var ex = await Assert.ThrowsAsync<AppException>(() => validator.ValidateAsync("any-token"));
 

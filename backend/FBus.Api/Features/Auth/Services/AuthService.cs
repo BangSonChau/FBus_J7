@@ -2,6 +2,8 @@ using FBus.Api.Common;
 using FBus.Api.Features.Auth.Dtos;
 using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Infrastructure.Entities;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FBus.Api.Features.Auth.Services;
 
@@ -41,7 +43,17 @@ public sealed class AuthService(
                 CreatedAt = _timeProvider.GetUtcNow().ToUniversalTime(),
             };
             _repository.AddUser(user);
-            await _repository.SaveChangesAsync(ct);
+            try
+            {
+                await _repository.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Hai request đăng nhập lần đầu chạy song song (bấm đúp, 2 tab) ⇒ request kia đã tạo user, dùng lại.
+                _repository.Detach(user);
+                user = await _repository.FindByGoogleSubjectOrEmailAsync(payload.Subject, normalizedEmail, ct)
+                    ?? throw new AppException(ErrorCodes.Unauthorized);
+            }
         }
         else if (user.GoogleSubject is null)
         {

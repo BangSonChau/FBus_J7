@@ -2,6 +2,10 @@ using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Repositories;
 using FBus.Api.Features.Auth.Services;
+using FBus.Api.Features.Stops.Repositories;
+using FBus.Api.Features.Stops.Services;
+using FBus.Api.Features.Trips.Repositories;
+using FBus.Api.Features.Trips.Services;
 using FBus.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -29,6 +33,10 @@ builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddSingleton<JwtTokenGenerator>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<StopRepository>();
+builder.Services.AddScoped<StopService>();
+builder.Services.AddScoped<TripRepository>();
+builder.Services.AddScoped<TripService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))

@@ -49,7 +49,7 @@ public static class DatabaseSeeder
             return;
 
         var existingUsers = await db.Users
-            .Where(u => emails.Contains(u.Email.ToLower()))
+            .Where(u => emails.Contains(u.Email))
             .ToListAsync(ct);
         var existingEmails = existingUsers.Select(u => u.Email.ToLowerInvariant()).ToList();
 
