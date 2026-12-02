@@ -41,4 +41,21 @@ public sealed class TripsController(TripService tripService) : ControllerBase
         var created = await _tripService.CreateTripAsync(request, adminUserId, ct);
         return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(created));
     }
+
+    [HttpPatch("api/v1/admin/trips/{tripId:guid}")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> RescheduleTrip(
+        Guid tripId,
+        [FromBody] RescheduleTripRequest request,
+        CancellationToken ct)
+    {
+        var updated = await _tripService.RescheduleTripAsync(tripId, request, ct);
+        return Ok(ApiResponse.Ok(updated));
+    }
 }
