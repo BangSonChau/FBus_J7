@@ -87,20 +87,29 @@
 │   │   │   │   │   └── StopRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── StopService.cs
-│   │   │   └── Trips/
+│   │   │   ├── Trips/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── TripsController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   ├── CancelTripRequest.cs
+│   │   │   │   │   ├── CreateTripRequest.cs
+│   │   │   │   │   ├── RescheduleTripRequest.cs
+│   │   │   │   │   ├── TripSearchQuery.cs
+│   │   │   │   │   └── TripSummaryResponse.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── TripRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       ├── TripService.cs
+│   │   │   │       └── TripSlotSchedule.cs
+│   │   │   └── Violations/
 │   │   │       ├── Controllers/
-│   │   │       │   └── TripsController.cs
+│   │   │       │   └── ViolationsController.cs
 │   │   │       ├── Dtos/
-│   │   │       │   ├── CancelTripRequest.cs
-│   │   │       │   ├── CreateTripRequest.cs
-│   │   │       │   ├── RescheduleTripRequest.cs
-│   │   │       │   ├── TripSearchQuery.cs
-│   │   │       │   └── TripSummaryResponse.cs
+│   │   │       │   └── ViolationDtos.cs
 │   │   │       ├── Repositories/
-│   │   │       │   └── TripRepository.cs
+│   │   │       │   └── ViolationRepository.cs
 │   │   │       └── Services/
-│   │   │           ├── TripService.cs
-│   │   │           └── TripSlotSchedule.cs
+│   │   │           └── ViolationService.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── Configurations/
 │   │   │   │   ├── BookingConfiguration.cs
@@ -159,12 +168,15 @@
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs
-│   │   │   └── Trips/
-│   │   │       ├── AdminTripCancelIntegrationTests.cs
-│   │   │       ├── AdminTripRescheduleIntegrationTests.cs
-│   │   │       ├── AdminTripsIntegrationTests.cs
-│   │   │       ├── TripsIntegrationTests.cs
-│   │   │       └── TripsWebApplicationFactory.cs
+│   │   │   ├── Trips/
+│   │   │   │   ├── AdminTripCancelIntegrationTests.cs
+│   │   │   │   ├── AdminTripRescheduleIntegrationTests.cs
+│   │   │   │   ├── AdminTripsIntegrationTests.cs
+│   │   │   │   ├── TripsIntegrationTests.cs
+│   │   │   │   └── TripsWebApplicationFactory.cs
+│   │   │   └── Violations/
+│   │   │       ├── ViolationsIntegrationTests.cs
+│   │   │       └── ViolationsWebApplicationFactory.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
 │   │   │   ├── PostgresFixture.cs

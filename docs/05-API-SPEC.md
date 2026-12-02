@@ -401,14 +401,18 @@
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
 
 ### 6.4. Xem vi phạm No-Show & Gỡ khóa ngoại lệ
-- **Xem vi phạm của sinh viên:** `GET /admin/students/{studentId}/violations` → `200 OK` (trả về danh sách `NoShowViolation` và `bookingBannedUntil`).
-- **Gỡ khóa đặt chỗ:** `POST /admin/students/{studentId}/unban`
+- **Xem vi phạm của sinh viên:** `GET /admin/students/{studentId}/violations` (`ADMIN`) → `200 OK`
+  - Trả về `studentId`, `fullName`, `studentCode`, `bookingBannedUntil` và `violations` (`id`, `bookingId`, `tripId`, `tripCode`, `occurredAt`) sắp xếp mới nhất trước.
+  - Tài khoản không tồn tại hoặc không phải `STUDENT` → `404 RESOURCE_NOT_FOUND`.
+- **Gỡ khóa đặt chỗ:** `POST /admin/students/{studentId}/unban` (`ADMIN`)
 ```json
 {
   "reason": "Sinh viên cung cấp xác nhận xe gặp sự cố / khiếu nại hợp lệ"
 }
 ```
-- **Response `200 OK`:** Đặt `bookingBannedUntil = null` (`BR-22`).
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự), chỉ ghi vào log hệ thống kèm `adminId` và `studentId` (chưa lưu DB); gỡ khóa cho sinh viên không đang bị khóa vẫn trả `200 OK` (idempotent) và giữ nguyên các bản ghi `NoShowViolation`.
+  - **Response `200 OK`:** `{ "studentId": "...", "bookingBannedUntil": null }` (`BR-22`).
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`.
 
 ---
 
