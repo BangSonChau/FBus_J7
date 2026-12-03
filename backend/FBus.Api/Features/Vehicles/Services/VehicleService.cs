@@ -12,6 +12,8 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
     private const int MaxNameLength = 50;
     private const int MaxLicensePlateLength = 20;
     private const int MaxColorLength = 30;
+    private const decimal MaxFuelConsumptionLitersPer100Km = 100m;
+    private const decimal MaxAverageSpeedKmh = 150m;
 
     private readonly VehicleRepository _repository = repository;
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -51,6 +53,10 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
         var licensePlate = NormalizeLicensePlate(request.LicensePlate);
         var color = ValidateRequiredText(request.Color, MaxColorLength, "color", "Màu xe không hợp lệ.");
         var capacity = ValidateCapacity(request.Capacity);
+        var fuelConsumption = ValidateOptionalRange(
+            request.FuelConsumptionLitersPer100Km, MaxFuelConsumptionLitersPer100Km, "fuelConsumptionLitersPer100Km", "Mức tiêu hao nhiên liệu", "lít/100 km");
+        var averageSpeed = ValidateOptionalRange(
+            request.AverageSpeedKmh, MaxAverageSpeedKmh, "averageSpeedKmh", "Vận tốc trung bình", "km/h");
 
         Stop? assignedStop = null;
         if (request.AssignedStopId.HasValue)
@@ -73,6 +79,8 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
             Capacity = capacity,
             AssignedStopId = assignedStop?.Id,
             IsActive = true,
+            FuelConsumptionLitersPer100Km = fuelConsumption,
+            AverageSpeedKmh = averageSpeed,
             CreatedAt = nowUtc,
             UpdatedAt = nowUtc,
         };
@@ -208,6 +216,18 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
             vehicle.IsActive = request.IsActive.Value;
         }
 
+        if (request.HasFuelConsumptionLitersPer100Km)
+        {
+            vehicle.FuelConsumptionLitersPer100Km = ValidateOptionalRange(
+                request.FuelConsumptionLitersPer100Km, MaxFuelConsumptionLitersPer100Km, "fuelConsumptionLitersPer100Km", "Mức tiêu hao nhiên liệu", "lít/100 km");
+        }
+
+        if (request.HasAverageSpeedKmh)
+        {
+            vehicle.AverageSpeedKmh = ValidateOptionalRange(
+                request.AverageSpeedKmh, MaxAverageSpeedKmh, "averageSpeedKmh", "Vận tốc trung bình", "km/h");
+        }
+
         vehicle.UpdatedAt = _timeProvider.GetUtcNow().ToUniversalTime();
         await SaveWithUniquePlateGuardAsync(ct);
 
@@ -283,6 +303,26 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
         return rawCapacity.Value;
     }
 
+    // Cột NUMERIC(5,2): làm tròn 2 chữ số để giá trị lưu và giá trị trả về luôn khớp nhau.
+    private static decimal? ValidateOptionalRange(decimal? raw, decimal max, string field, string label, string unit)
+    {
+        if (raw is null)
+        {
+            return null;
+        }
+
+        var value = Math.Round(raw.Value, 2, MidpointRounding.AwayFromZero);
+        if (value <= 0 || value > max)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"{label} phải lớn hơn 0 và không vượt quá {max:0} {unit}.",
+                new { field });
+        }
+
+        return value;
+    }
+
     private static VehicleResponse ToResponse(Vehicle vehicle, Stop? assignedStop, int activeTripCount) =>
         new(
             vehicle.Id,
@@ -293,6 +333,8 @@ public sealed class VehicleService(VehicleRepository repository, TimeProvider ti
             assignedStop is not null ? new VehicleStopDto(assignedStop.Id, assignedStop.Code, assignedStop.Name) : null,
             assignedStop is null,
             vehicle.IsActive,
+            vehicle.FuelConsumptionLitersPer100Km,
+            vehicle.AverageSpeedKmh,
             activeTripCount,
             vehicle.CreatedAt,
             vehicle.UpdatedAt);

@@ -476,6 +476,54 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
         }
     }
 
+    [Theory]
+    [InlineData(30, 540)] // 4500 m ÷ 30 km/h = 540 giây, khác thời gian tuyến 1230 giây
+    [InlineData(null, 1230)] // xe chưa khai báo vận tốc -> dùng thời gian tuyến (BR-28)
+    public async Task SearchTrips_EstimatedArrival_UsesVehicleSpeedWhenPresentElseRouteDuration(
+        int? speedKmh,
+        int expectedSeconds)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var targetDate = new DateOnly(2031, 5, 1);
+        var customStop = await SeedCustomStopAsync(latitude: 10.84, longitude: 106.80);
+        var vehicle = await TripTestSupport.SeedVehicleAsync(
+            _postgres, backup: true, averageSpeedKmh: speedKmh);
+
+        try
+        {
+            await SeedStopRouteAsync(customStop.Id, durationSeconds: 1230);
+            var trip = await SeedTripAsync(
+                admin.Id,
+                targetDate,
+                "SLOT_1_MORNING",
+                TripDirection.TO_CAMPUS,
+                customStop.Id,
+                StopConfiguration.FptuHcmId,
+                new TimeOnly(6, 0),
+                vehicleId: vehicle.Id);
+
+            await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+            using var client = factory.CreateClient();
+            var token = await DevLoginTokenAsync(client, student.Email);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+            Assert.NotNull(body);
+            var item = body.Data.Single(t => t.Id == trip.Id);
+            Assert.Equal(trip.DepartureTime.AddSeconds(expectedSeconds), item.EstimatedArrivalTime);
+        }
+        finally
+        {
+            await CleanupStopAndTripsAsync(customStop.Id);
+            await using var db = _postgres.CreateDbContext();
+            await db.Vehicles.Where(v => v.Id == vehicle.Id).ExecuteDeleteAsync();
+        }
+    }
+
     [Fact]
     public async Task SearchTrips_StopWithoutRoute_ReturnsNullEstimatedArrival()
     {
@@ -599,7 +647,8 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
         int capacity = 45,
         int availableSeats = 45,
         string? vehicleLabel = "F-Bus Test",
-        TripStatus status = TripStatus.OPEN)
+        TripStatus status = TripStatus.OPEN,
+        Guid? vehicleId = null)
     {
         var now = DateTimeOffset.UtcNow;
         var departureTime = new DateTimeOffset(serviceDate.ToDateTime(departureLocalTime), VietnamOffset).ToUniversalTime();
@@ -615,6 +664,7 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
             DepartureTime = departureTime,
             Capacity = capacity,
             AvailableSeats = availableSeats,
+            VehicleId = vehicleId,
             VehicleLabel = vehicleLabel,
             Status = status,
             CreatedBy = createdBy,

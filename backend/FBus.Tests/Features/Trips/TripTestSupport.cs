@@ -42,7 +42,8 @@ internal static class TripTestSupport
         int capacity = 45,
         bool isActive = true,
         Guid? assignedStopId = null,
-        bool backup = false)
+        bool backup = false,
+        decimal? averageSpeedKmh = null)
     {
         var id = Guid.NewGuid();
         var vehicle = new Vehicle
@@ -54,6 +55,7 @@ internal static class TripTestSupport
             Capacity = capacity,
             AssignedStopId = backup ? null : assignedStopId ?? StopConfiguration.KtxDhqgId,
             IsActive = isActive,
+            AverageSpeedKmh = averageSpeedKmh,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
         };

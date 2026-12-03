@@ -17,6 +17,8 @@ public sealed record VehicleResponse(
     VehicleStopDto? AssignedStop,
     bool IsBackup,
     bool IsActive,
+    decimal? FuelConsumptionLitersPer100Km,
+    decimal? AverageSpeedKmh,
     int ActiveTripCount,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
@@ -38,11 +40,15 @@ public sealed class CreateVehicleRequest
     public string? Color { get; init; }
     public int? Capacity { get; init; }
     public Guid? AssignedStopId { get; init; }
+    public decimal? FuelConsumptionLitersPer100Km { get; init; }
+    public decimal? AverageSpeedKmh { get; init; }
 }
 
 public sealed class UpdateVehicleRequest
 {
     private Guid? _assignedStopId;
+    private decimal? _fuelConsumptionLitersPer100Km;
+    private decimal? _averageSpeedKmh;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
@@ -75,4 +81,33 @@ public sealed class UpdateVehicleRequest
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? IsActive { get; init; }
+
+    // Không gửi = giữ nguyên; gửi null tường minh = xóa về chưa khai báo (cùng cách với assignedStopId).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? FuelConsumptionLitersPer100Km
+    {
+        get => _fuelConsumptionLitersPer100Km;
+        init
+        {
+            _fuelConsumptionLitersPer100Km = value;
+            HasFuelConsumptionLitersPer100Km = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasFuelConsumptionLitersPer100Km { get; private set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? AverageSpeedKmh
+    {
+        get => _averageSpeedKmh;
+        init
+        {
+            _averageSpeedKmh = value;
+            HasAverageSpeedKmh = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasAverageSpeedKmh { get; private set; }
 }

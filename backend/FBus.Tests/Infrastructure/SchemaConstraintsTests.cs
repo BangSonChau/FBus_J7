@@ -491,6 +491,30 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
         Assert.Equal("ck_vehicles_capacity_positive", pgEx.ConstraintName);
     }
 
+    [Theory]
+    [InlineData("ck_vehicles_fuel_consumption_positive", true)]
+    [InlineData("ck_vehicles_average_speed_positive", false)]
+    public async Task Vehicles_NonPositiveFuelOrSpeed_ThrowsCheckViolation(string constraint, bool fuel)
+    {
+        await using var db = fixture.CreateDbContext();
+        var vehicle = BuildVehicle($"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}");
+        if (fuel)
+        {
+            vehicle.FuelConsumptionLitersPer100Km = 0m;
+        }
+        else
+        {
+            vehicle.AverageSpeedKmh = -1m;
+        }
+
+        db.Vehicles.Add(vehicle);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+        Assert.Equal(constraint, pgEx.ConstraintName);
+    }
+
     [Fact]
     public async Task Trips_DraftAndOpenCollideOnSameVehicleSlotDirection_AndCancelledFreesVehicle()
     {

@@ -582,6 +582,11 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assigned_stop_id");
 
+                    b.Property<decimal?>("AverageSpeedKmh")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("average_speed_kmh");
+
                     b.Property<int>("Capacity")
                         .HasColumnType("integer")
                         .HasColumnName("capacity");
@@ -597,6 +602,11 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<decimal?>("FuelConsumptionLitersPer100Km")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("fuel_consumption_liters_per_100km");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -634,7 +644,11 @@ namespace FBus.Api.Infrastructure.Migrations
 
                     b.ToTable("vehicles", null, t =>
                         {
+                            t.HasCheckConstraint("ck_vehicles_average_speed_positive", "average_speed_kmh IS NULL OR average_speed_kmh > 0");
+
                             t.HasCheckConstraint("ck_vehicles_capacity_positive", "capacity >= 1");
+
+                            t.HasCheckConstraint("ck_vehicles_fuel_consumption_positive", "fuel_consumption_liters_per_100km IS NULL OR fuel_consumption_liters_per_100km > 0");
                         });
                 });
 

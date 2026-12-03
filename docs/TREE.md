@@ -186,6 +186,8 @@
 │   │   │   │   ├── 20261203081943_AddVehiclesAndTripDraft.cs
 │   │   │   │   ├── 20261203171951_AddStopCoordinatesAndRoutes.Designer.cs
 │   │   │   │   ├── 20261203171951_AddStopCoordinatesAndRoutes.cs
+│   │   │   │   ├── 20261203215811_AddVehicleFuelAndSpeed.Designer.cs
+│   │   │   │   ├── 20261203215811_AddVehicleFuelAndSpeed.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs
