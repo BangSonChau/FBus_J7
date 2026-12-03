@@ -67,6 +67,15 @@ public sealed class StopRepository(AppDbContext db)
                         && (b.Trip.OriginStopId == stopId || b.Trip.DestinationStopId == stopId))
             .ToListAsync(ct);
 
+    public async Task DeleteRouteAsync(Guid stopId, CancellationToken ct = default)
+    {
+        var route = await _db.StopRoutes.FirstOrDefaultAsync(r => r.StopId == stopId, ct);
+        if (route is not null)
+        {
+            _db.StopRoutes.Remove(route);
+        }
+    }
+
     public void AddNotifications(IEnumerable<Notification> notifications) => _db.Notifications.AddRange(notifications);
 
     public void Add(Stop stop) => _db.Stops.Add(stop);

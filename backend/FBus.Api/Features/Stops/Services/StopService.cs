@@ -66,6 +66,8 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
             throw new AppException(ErrorCodes.ValidationError, "Mã trạm đã tồn tại.");
         }
 
+        var coords = ValidateCoordinates(request.Latitude, request.Longitude);
+
         var stop = new Stop
         {
             Id = Guid.NewGuid(),
@@ -74,6 +76,8 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
             Address = normalizedAddress,
             IsCampus = request.IsCampus,
             IsActive = true,
+            Latitude = coords?.Latitude,
+            Longitude = coords?.Longitude,
         };
 
         _repository.Add(stop);
@@ -119,6 +123,10 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
             newAddress = trimmedAddress.Length == 0 ? null : trimmedAddress;
         }
 
+        var coords = ValidateCoordinates(request.Latitude, request.Longitude);
+        var coordsChanged = coords is not null
+                            && (stop.Latitude != coords.Value.Latitude || stop.Longitude != coords.Value.Longitude);
+
         var infoChanged = (newName is not null && newName != stop.Name)
                           || (request.Address is not null && newAddress != stop.Address);
         var disabling = request.IsActive == false && stop.IsActive;
@@ -160,6 +168,18 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
         if (request.IsActive.HasValue)
         {
             stop.IsActive = request.IsActive.Value;
+        }
+
+        if (coords is not null)
+        {
+            stop.Latitude = coords.Value.Latitude;
+            stop.Longitude = coords.Value.Longitude;
+        }
+
+        // Xóa tuyến cũ khi tọa độ đổi để không dùng duration lỗi thời; cùng transaction SaveChangesAsync.
+        if (coordsChanged)
+        {
+            await _repository.DeleteRouteAsync(stop.Id, ct);
         }
 
         // shortcut: kiểm tra rồi ghi không khóa dòng, một chuyến mới tạo/chốt xen giữa vẫn lọt; nâng lên FOR UPDATE nếu thành vấn đề.
@@ -215,6 +235,28 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
         return rawAddress.Trim();
     }
 
+    private static (double Latitude, double Longitude)? ValidateCoordinates(double? latitude, double? longitude)
+    {
+        if (latitude is null && longitude is null)
+        {
+            return null;
+        }
+
+        if (latitude is null || longitude is null)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Phải cung cấp đồng thời cả vĩ độ và kinh độ.");
+        }
+
+        var lat = latitude.Value;
+        var lng = longitude.Value;
+        if (!double.IsFinite(lat) || lat < -90 || lat > 90 || !double.IsFinite(lng) || lng < -180 || lng > 180)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Tọa độ không hợp lệ (vĩ độ [-90, 90], kinh độ [-180, 180]).");
+        }
+
+        return (lat, lng);
+    }
+
     private static StopResponse ToResponse(Stop stop, int? activeTripCount) =>
-        new(stop.Id, stop.Code, stop.Name, stop.Address, stop.IsCampus, stop.IsActive, activeTripCount);
+        new(stop.Id, stop.Code, stop.Name, stop.Address, stop.IsCampus, stop.IsActive, activeTripCount, stop.Latitude, stop.Longitude);
 }
