@@ -144,7 +144,7 @@ public sealed class ViolationsIntegrationTests(PostgresFixture postgres)
     {
         var admin = await SeedUserAsync(UserRole.ADMIN);
         var bannedUntil = new DateTimeOffset(2027, 7, 10, 12, 0, 0, TimeSpan.Zero);
-        var student = await SeedUserAsync(UserRole.STUDENT, studentCode: $"SE{Random.Shared.Next(100000, 999999)}", bookingBannedUntil: bannedUntil);
+        var student = await SeedUserAsync(UserRole.STUDENT, studentCode: $"SE{Guid.NewGuid():N}"[..16].ToUpperInvariant(), bookingBannedUntil: bannedUntil);
         var otherStudent = await SeedUserAsync(UserRole.STUDENT);
 
         var trip1 = await SeedTripAsync(admin.Id, new DateOnly(2027, 7, 1));

@@ -194,7 +194,7 @@ public sealed class MyBookingsIntegrationTests(PostgresFixture postgres)
             Email = $"{role.ToString().ToLowerInvariant()}-{Guid.NewGuid():N}@fpt.edu.vn",
             FullName = $"MyBookings Test {role}",
             Role = role,
-            StudentCode = role == UserRole.STUDENT ? $"SE{Random.Shared.Next(100000, 999999)}" : null,
+            StudentCode = role == UserRole.STUDENT ? $"SE{Guid.NewGuid():N}"[..16].ToUpperInvariant() : null,
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();
