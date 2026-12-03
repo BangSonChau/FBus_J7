@@ -126,25 +126,20 @@ export function AppShell({ navItems }: AppShellProps) {
         aria-label="Điều hướng di động"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur-md md:hidden"
       >
-        <div
-          className={cn(
-            'mx-auto grid max-w-md px-2 py-1.5',
-            navItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
-          )}
-        >
+        <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col gap-1 px-2 py-1.5">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium transition-colors',
+                  'flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium transition-colors',
                   isActive ? 'bg-muted/80 text-foreground' : 'text-muted-foreground',
                 )
               }
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span className="max-w-full truncate">{item.label}</span>
             </NavLink>
           ))}
         </div>

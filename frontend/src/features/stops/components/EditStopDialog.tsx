@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Info } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -115,12 +115,26 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
         />
       </div>
 
+      {(stop.isCampus || (stop.activeTripCount ?? 0) > 0) && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          <span>
+            {stop.isCampus
+              ? 'Trạm cơ sở ĐH FPT không thể tắt.'
+              : `Trạm đang có ${stop.activeTripCount} chuyến chưa kết thúc: không thể tắt trạm và không thể sửa tên/địa chỉ nếu có chuyến đã chốt hoặc đang đón khách.`}
+          </span>
+        </div>
+      )}
+
       <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm">
         <input
           type="checkbox"
           checked={isActive}
           onChange={(event) => setIsActive(event.target.checked)}
-          disabled={updateStop.isPending}
+          disabled={
+            updateStop.isPending ||
+            (stop.isActive && (stop.isCampus || (stop.activeTripCount ?? 0) > 0))
+          }
           className="size-4 accent-primary"
         />
         <span>Đang hoạt động</span>

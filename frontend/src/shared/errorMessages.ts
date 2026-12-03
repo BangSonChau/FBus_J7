@@ -10,6 +10,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   RESOURCE_NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
   TRIP_FULL: 'Chuyến xe đã hết chỗ trống.',
   TARGET_TRIP_FULL: 'Chuyến xe bạn muốn đổi sang đã hết chỗ trống.',
+  VEHICLE_CONFLICT:
+    'Xe này đã được phân công cho một chuyến khác trong cùng ngày, ca và chiều di chuyển.',
   SLOT_CONFLICT: 'Bạn đã có một vé khác trong cùng khung giờ và chiều di chuyển.',
   INVALID_STATE_TRANSITION: 'Trạng thái hiện tại không cho phép thực hiện thao tác này.',
   BOOKING_WINDOW_CLOSED:

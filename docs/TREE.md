@@ -251,6 +251,7 @@
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
+│   │   ├── admin-vehicles.spec.ts
 │   │   ├── admin-violations.spec.ts
 │   │   ├── auth.spec.ts
 │   │   ├── coordinator.spec.ts
@@ -352,6 +353,16 @@
 │   │   │   │   │   └── StudentTripsPage.tsx
 │   │   │   │   ├── services/
 │   │   │   │   │   └── trip.service.ts
+│   │   │   │   └── types.ts
+│   │   │   ├── vehicles/
+│   │   │   │   ├── components/
+│   │   │   │   │   └── VehicleFormDialog.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useVehicles.ts
+│   │   │   │   ├── pages/
+│   │   │   │   │   └── AdminVehiclesPage.tsx
+│   │   │   │   ├── services/
+│   │   │   │   │   └── vehicles.service.ts
 │   │   │   │   └── types.ts
 │   │   │   └── violations/
 │   │   │       ├── components/
