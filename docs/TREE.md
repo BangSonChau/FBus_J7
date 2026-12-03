@@ -268,6 +268,8 @@
 │   │   ├── notifications.spec.ts
 │   │   └── student-trips.spec.ts
 │   ├── public/
+│   │   ├── images/
+│   │   │   └── login-bg.jpg
 │   │   └── favicon.svg
 │   ├── src/
 │   │   ├── api/
