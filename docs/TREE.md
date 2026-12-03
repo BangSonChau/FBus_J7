@@ -87,6 +87,19 @@
 │   │   │   │   │   └── NotificationRepository.cs
 │   │   │   │   └── Services/
 │   │   │   │       └── NotificationService.cs
+│   │   │   ├── Routing/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── RoutingController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── RoutingDtos.cs
+│   │   │   │   ├── Options/
+│   │   │   │   │   └── OpenRouteServiceOptions.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── RoutingRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       ├── IRouteProvider.cs
+│   │   │   │       ├── OpenRouteServiceClient.cs
+│   │   │   │       └── RoutingService.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── Controllers/
 │   │   │   │   │   └── StopsController.cs
@@ -207,6 +220,9 @@
 │   │   │   │   └── CoordinatorIntegrationTests.cs
 │   │   │   ├── Notifications/
 │   │   │   │   └── NotificationsIntegrationTests.cs
+│   │   │   ├── Routing/
+│   │   │   │   ├── OpenRouteServiceClientTests.cs
+│   │   │   │   └── RoutingIntegrationTests.cs
 │   │   │   ├── Stops/
 │   │   │   │   ├── StopsIntegrationTests.cs
 │   │   │   │   └── StopsWebApplicationFactory.cs

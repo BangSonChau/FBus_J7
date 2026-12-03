@@ -9,6 +9,9 @@ using FBus.Api.Features.Coordinator.Repositories;
 using FBus.Api.Features.Coordinator.Services;
 using FBus.Api.Features.Notifications.Repositories;
 using FBus.Api.Features.Notifications.Services;
+using FBus.Api.Features.Routing.Options;
+using FBus.Api.Features.Routing.Repositories;
+using FBus.Api.Features.Routing.Services;
 using FBus.Api.Features.Stops.Repositories;
 using FBus.Api.Features.Stops.Services;
 using FBus.Api.Features.Students;
@@ -58,6 +61,14 @@ builder.Services.AddScoped<ViolationRepository>();
 builder.Services.AddScoped<ViolationService>();
 builder.Services.AddScoped<CoordinatorRepository>();
 builder.Services.AddScoped<CoordinatorService>();
+builder.Services.Configure<OpenRouteServiceOptions>(
+    builder.Configuration.GetSection(OpenRouteServiceOptions.SectionName));
+builder.Services.AddHttpClient<IRouteProvider, OpenRouteServiceClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<RoutingRepository>();
+builder.Services.AddScoped<RoutingService>();
 builder.Services.AddScoped<StudentRepository>();
 builder.Services.AddScoped<StudentService>();
 builder.Services.AddScoped<VehicleRepository>();
