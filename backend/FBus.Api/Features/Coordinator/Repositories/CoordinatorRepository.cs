@@ -71,6 +71,12 @@ public sealed class CoordinatorRepository(AppDbContext db)
             return new StartBoardingAttempt(CoordinatorOutcome.InvalidState);
         }
 
+        // BR-04: xe đã tắt thì Admin phải đổi xe (hoặc hủy chuyến) trước; chuyến cũ vehicle_id = NULL bỏ qua.
+        if (trip.VehicleId is { } vehicleId && await _db.Vehicles.AnyAsync(v => v.Id == vehicleId && !v.IsActive, ct))
+        {
+            return new StartBoardingAttempt(CoordinatorOutcome.InvalidState);
+        }
+
         trip.Status = TripStatus.BOARDING;
         trip.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);

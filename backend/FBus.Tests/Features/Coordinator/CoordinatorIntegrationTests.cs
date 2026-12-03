@@ -182,6 +182,39 @@ public sealed class CoordinatorIntegrationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task StartBoarding_InactiveVehicle_Returns409_AndStaysLocked()
+    {
+        var trip = await SeedTripAsync(TripStatus.LOCKED);
+        await using (var seedDb = _postgres.CreateDbContext())
+        {
+            var id = Guid.NewGuid();
+            seedDb.Vehicles.Add(new Vehicle
+            {
+                Id = id,
+                Name = "Xe tắt",
+                LicensePlate = $"51T-{id.ToString("N")[..8].ToUpperInvariant()}",
+                Color = "Cam",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.VinhomesId,
+                IsActive = false,
+            });
+            await seedDb.SaveChangesAsync();
+            (await seedDb.Trips.SingleAsync(t => t.Id == trip.Id)).VehicleId = id;
+            await seedDb.SaveChangesAsync();
+        }
+
+        await using var factory = new BookingsWebApplicationFactory(_postgres.ConnectionString, new FakeTimeProvider(Now));
+        using var client = await LoginCoordinatorAsync(factory);
+
+        var response = await client.PostAsync($"/api/v1/coordinator/trips/{trip.Id}/start-boarding", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
+        await using var db = _postgres.CreateDbContext();
+        Assert.Equal(TripStatus.LOCKED, (await db.Trips.SingleAsync(t => t.Id == trip.Id)).Status);
+    }
+
+    [Fact]
     public async Task StartBoarding_DraftTrip_Returns404_AndStaysDraft()
     {
         var trip = await SeedTripAsync(TripStatus.DRAFT);

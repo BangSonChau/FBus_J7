@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace FBus.Api.Features.Trips.Services;
 
-public sealed class TripService(TripRepository repository, TimeProvider timeProvider)
+public sealed class TripService(TripRepository repository, WaitlistPromoter promoter, TimeProvider timeProvider)
 {
     private const int TripLockHours = 12;
     private const int MaxSlotKeyLength = 30;
@@ -19,6 +19,7 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
     private readonly TripRepository _repository = repository;
+    private readonly WaitlistPromoter _promoter = promoter;
     private readonly TimeProvider _timeProvider = timeProvider;
 
     public Task<IReadOnlyList<TripSummaryResponse>> SearchTripsAsync(
@@ -435,48 +436,141 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
                 ? new TripVehicleDto(vehicle.Id, vehicle.Name, vehicle.LicensePlate, vehicle.Color, vehicle.Capacity, vehicle.IsActive)
                 : null);
 
+    /// <summary>
+    /// PATCH /admin/trips/{id} theo ma trận trạng thái của BR-18: đổi giờ và/hoặc sức chứa.
+    /// OPEN: giờ mới phải còn trước T_mới - 12h; LOCKED: chỉ dời trễ hơn và vẫn LOCKED; sức chứa chỉ sửa khi OPEN.
+    /// </summary>
     public async Task<TripSummaryResponse> RescheduleTripAsync(
         Guid tripId,
         RescheduleTripRequest request,
         CancellationToken ct = default)
     {
-        var reason = request.Reason?.Trim();
-        if (string.IsNullOrEmpty(reason) || reason.Length > MaxReasonLength)
+        if (request.DepartureTime is null && request.Capacity is null)
         {
             throw new AppException(
                 ErrorCodes.ValidationError,
-                $"Lý do đổi giờ bắt buộc và tối đa {MaxReasonLength} ký tự.",
+                "Cần ít nhất một trong hai trường: giờ khởi hành mới hoặc sức chứa mới.");
+        }
+
+        if (request.Capacity is < 1)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Sức chứa phải lớn hơn hoặc bằng 1.",
+                new { field = "capacity" });
+        }
+
+        var reason = request.Reason?.Trim();
+        if (reason is { Length: > MaxReasonLength })
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Lý do tối đa {MaxReasonLength} ký tự.",
                 new { field = "reason" });
         }
 
-        if (request.DepartureTime is null)
-        {
-            throw new AppException(
-                ErrorCodes.ValidationError,
-                "Giờ khởi hành mới không được để trống.",
-                new { field = "departureTime" });
-        }
-
         var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
-        var newDepartureUtc = request.DepartureTime.Value.ToUniversalTime();
-        if (newDepartureUtc <= nowUtc)
-        {
-            throw new AppException(
-                ErrorCodes.ValidationError,
-                "Giờ khởi hành mới phải nằm ở tương lai.",
-                new { field = "departureTime" });
-        }
 
         await using var tx = await _repository.BeginTransactionAsync(ct);
 
         var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
             ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
 
-        if (trip.Status is TripStatus.COMPLETED or TripStatus.CANCELLED)
+        // DRAFT dùng PUT; BOARDING không đổi giờ/sức chứa; COMPLETED/CANCELLED đã khóa.
+        if (trip.Status is not (TripStatus.OPEN or TripStatus.LOCKED))
         {
             throw new AppException(
                 ErrorCodes.InvalidStateTransition,
-                "Không thể đổi giờ chuyến đã hoàn tất hoặc đã hủy.");
+                "Chỉ đổi giờ hoặc sức chứa được với chuyến đang mở hoặc đã chốt danh sách (bản nháp dùng thao tác sửa nháp).");
+        }
+
+        var oldDepartureUtc = trip.DepartureTime;
+        var timeChanged = request.DepartureTime is not null
+                          && request.DepartureTime.Value.ToUniversalTime() != oldDepartureUtc;
+        var capacityChanged = request.Capacity is not null && request.Capacity.Value != trip.Capacity;
+
+        if (timeChanged)
+        {
+            if (string.IsNullOrEmpty(reason))
+            {
+                throw new AppException(
+                    ErrorCodes.ValidationError,
+                    $"Lý do đổi giờ bắt buộc và tối đa {MaxReasonLength} ký tự.",
+                    new { field = "reason" });
+            }
+
+            ValidateNewDeparture(trip, request.DepartureTime!.Value.ToUniversalTime(), nowUtc);
+        }
+
+        if (capacityChanged && trip.Status != TripStatus.OPEN)
+        {
+            throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Chuyến đã chốt danh sách, không thể sửa sức chứa.");
+        }
+
+        if (!timeChanged && !capacityChanged)
+        {
+            // Gửi lại đúng giá trị cũ: không đổi gì, không thông báo, không reset nhắc giờ.
+            return await ToSummaryAfterChangeAsync(trip, tx, ct);
+        }
+
+        var oldDepartureLocal = oldDepartureUtc.ToOffset(VietnamOffset);
+        if (capacityChanged)
+        {
+            await ApplyCapacityChangeAsync(trip, request.Capacity!.Value, nowUtc, ct);
+        }
+
+        if (timeChanged)
+        {
+            var newDepartureUtc = request.DepartureTime!.Value.ToUniversalTime();
+            trip.DepartureTime = newDepartureUtc;
+            trip.ReminderSentAt = null; // Không tự mở lại chuyến LOCKED; chỉ để worker nhắc theo giờ mới.
+        }
+
+        trip.UpdatedAt = nowUtc;
+
+        if (timeChanged)
+        {
+            var activeBookings = await _repository.FindActiveBookingsByTripIdAsync(trip.Id, ct);
+            if (activeBookings.Count > 0)
+            {
+                var newDepartureLocal = trip.DepartureTime.ToOffset(VietnamOffset);
+                var title = TruncateText($"Chuyến {trip.TripCode} đổi giờ khởi hành", MaxNotificationTitleLength);
+                var lockedNote = trip.Status == TripStatus.LOCKED
+                    ? "Danh sách đã chốt nên không thể hủy vé trên hệ thống. "
+                    : string.Empty;
+                var prefix = $"Chuyến {trip.TripCode} đổi giờ khởi hành từ {oldDepartureLocal:HH:mm dd/MM/yyyy} "
+                             + $"sang {newDepartureLocal:HH:mm dd/MM/yyyy}. {lockedNote}Lý do: ";
+                var message = BuildNotificationMessage(prefix, reason!);
+
+                _repository.AddNotifications(activeBookings.Select(b => new Notification
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = b.StudentId,
+                    Type = NotificationType.TRIP_RESCHEDULED,
+                    Title = title,
+                    Message = message,
+                    RelatedTripId = trip.Id,
+                    RelatedBookingId = b.Id,
+                    IsRead = false,
+                    CreatedAt = nowUtc,
+                }));
+            }
+        }
+
+        await _repository.SaveChangesAsync(ct);
+        return await ToSummaryAfterChangeAsync(trip, tx, ct);
+    }
+
+    private void ValidateNewDeparture(Trip trip, DateTimeOffset newDepartureUtc, DateTimeOffset nowUtc)
+    {
+        if (newDepartureUtc <= nowUtc)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Giờ khởi hành mới phải nằm ở tương lai.",
+                new { field = "departureTime" });
         }
 
         var newLocalDate = DateOnly.FromDateTime(newDepartureUtc.ToOffset(VietnamOffset).DateTime);
@@ -497,43 +591,192 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
                 new { field = "departureTime" });
         }
 
-        var oldDepartureLocal = trip.DepartureTime.ToOffset(VietnamOffset);
-        var newDepartureLocal = newDepartureUtc.ToOffset(VietnamOffset);
+        if (trip.Status == TripStatus.LOCKED && newDepartureUtc <= trip.DepartureTime)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Chuyến đã chốt danh sách chỉ được dời sang giờ trễ hơn (sinh viên đã bị khóa hủy vé).",
+                new { field = "departureTime" });
+        }
 
-        // Không tự mở lại chuyến đã LOCKED; chỉ đặt lại ReminderSentAt để worker nhắc theo giờ mới.
-        trip.DepartureTime = newDepartureUtc;
-        trip.ReminderSentAt = null;
+        // OPEN: giờ mới sát mốc T-12h sẽ làm sinh viên đang giữ vé bất ngờ mất quyền hủy.
+        if (trip.Status == TripStatus.OPEN && nowUtc >= newDepartureUtc.AddHours(-TripLockHours))
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Giờ khởi hành mới phải còn cách hiện tại hơn 12 giờ để sinh viên giữ vé vẫn có thể hủy.",
+                new { field = "departureTime" });
+        }
+    }
+
+    /// <summary>Đổi sức chứa chuyến OPEN: giữ bookedSeats, tăng ghế thì đẩy hàng chờ theo BR-14 nếu còn trước T-12h.</summary>
+    private async Task ApplyCapacityChangeAsync(Trip trip, int newCapacity, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        var bookedSeats = trip.Capacity - trip.AvailableSeats;
+        // D8: chuyến cũ VehicleId = null không có trần theo xe.
+        var ceiling = trip.Vehicle?.Capacity;
+        if (newCapacity < bookedSeats || (ceiling.HasValue && newCapacity > ceiling.Value))
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                ceiling.HasValue
+                    ? $"Sức chứa phải trong khoảng {bookedSeats}–{ceiling.Value} (số ghế đã giữ đến số ghế của xe)."
+                    : $"Sức chứa không được nhỏ hơn số ghế đã giữ ({bookedSeats}).",
+                new { field = "capacity" });
+        }
+
+        var delta = newCapacity - trip.Capacity;
+        trip.Capacity = newCapacity;
         trip.UpdatedAt = nowUtc;
+
+        if (delta < 0)
+        {
+            trip.AvailableSeats += delta;
+            return;
+        }
+
+        await GrowSeatsAsync(trip, delta, nowUtc, ct);
+    }
+
+    /// <summary>
+    /// Thêm <paramref name="seats"/> ghế: trước T-12h thì mỗi ghế đi qua BR-14 (đẩy người chờ hoặc trả ghế);
+    /// từ T-12h trở đi chỉ tăng <c>AvailableSeats</c> (không còn hàng chờ, không nhận đặt chỗ mới).
+    /// </summary>
+    private async Task GrowSeatsAsync(Trip trip, int seats, DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        if (trip.Status != TripStatus.OPEN || nowUtc >= trip.DepartureTime.AddHours(-TripLockHours))
+        {
+            trip.AvailableSeats += seats;
+            return;
+        }
+
+        for (var i = 0; i < seats; i++)
+        {
+            await _promoter.PromoteNextEligibleWaitlistOrReleaseSeatAsync(trip, nowUtc, ct);
+        }
+    }
+
+    private async Task<TripSummaryResponse> ToSummaryAfterChangeAsync(
+        Trip trip,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx,
+        CancellationToken ct)
+    {
+        await tx.CommitAsync(ct);
+        var waitlistCount = await _repository.CountWaitlistedAsync(trip.Id, ct);
+        return ToSummaryResponse(trip, trip.OriginStop, trip.DestinationStop, trip.Vehicle, waitlistCount);
+    }
+
+    /// <summary>
+    /// PATCH /admin/trips/{id}/vehicle (BR-04, BR-18): đổi xe cho chuyến OPEN/LOCKED/BOARDING.
+    /// Chỉ chuyến OPEN trước T-12h mới đẩy hàng chờ khi có thêm ghế; LOCKED/BOARDING chỉ tăng ghế trống.
+    /// </summary>
+    public async Task<TripSummaryResponse> ChangeTripVehicleAsync(
+        Guid tripId,
+        ChangeTripVehicleRequest request,
+        CancellationToken ct = default)
+    {
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason) || reason.Length > MaxReasonLength)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Lý do đổi xe bắt buộc và tối đa {MaxReasonLength} ký tự.",
+                new { field = "reason" });
+        }
+
+        if (request.VehicleId is null)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Thiếu xe mới (vehicleId).", new { field = "vehicleId" });
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status is not (TripStatus.OPEN or TripStatus.LOCKED or TripStatus.BOARDING))
+        {
+            throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Chỉ đổi xe được với chuyến đang mở, đã chốt hoặc đang đón khách (bản nháp dùng thao tác sửa nháp).");
+        }
+
+        var newVehicle = await _repository.FindVehicleByIdAsync(request.VehicleId.Value, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy xe.");
+
+        if (trip.VehicleId == newVehicle.Id)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Xe mới trùng với xe hiện tại.", new { field = "vehicleId" });
+        }
+
+        if (!newVehicle.IsActive)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Xe hiện không hoạt động.", new { field = "vehicleId" });
+        }
+
+        var nonCampusStopId = trip.Direction == TripDirection.TO_CAMPUS ? trip.OriginStopId : trip.DestinationStopId;
+        if (newVehicle.AssignedStopId.HasValue && newVehicle.AssignedStopId.Value != nonCampusStopId)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Xe không thuộc trạm ngoài trường của tuyến này.", new { field = "vehicleId" });
+        }
+
+        var bookedSeats = trip.Capacity - trip.AvailableSeats;
+        if (newVehicle.Capacity < bookedSeats)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Xe mới chỉ có {newVehicle.Capacity} ghế, ít hơn số ghế đã giữ ({bookedSeats}).",
+                new { field = "vehicleId" });
+        }
+
+        if (await _repository.HasActiveVehicleConflictAsync(
+                trip.ServiceDate, trip.SlotKey, trip.Direction, newVehicle.Id, trip.Id, ct))
+        {
+            throw new AppException(ErrorCodes.VehicleConflict);
+        }
+
+        var oldLabel = trip.VehicleLabel ?? "chưa gán xe";
+        var delta = newVehicle.Capacity - trip.Capacity;
+        trip.VehicleId = newVehicle.Id;
+        trip.Vehicle = newVehicle;
+        trip.VehicleLabel = $"{newVehicle.Name} ({newVehicle.LicensePlate})";
+        trip.Capacity = newVehicle.Capacity;
+        trip.UpdatedAt = nowUtc;
+
+        if (delta < 0)
+        {
+            trip.AvailableSeats += delta; // = newCapacity - bookedSeats, không âm nhờ kiểm tra ở trên.
+        }
+        else if (delta > 0)
+        {
+            await GrowSeatsAsync(trip, delta, nowUtc, ct);
+        }
 
         var activeBookings = await _repository.FindActiveBookingsByTripIdAsync(trip.Id, ct);
         if (activeBookings.Count > 0)
         {
-            var title = TruncateText($"Chuyến {trip.TripCode} đổi giờ khởi hành", MaxNotificationTitleLength);
-            var prefix = $"Chuyến {trip.TripCode} đổi giờ khởi hành từ {oldDepartureLocal:HH:mm dd/MM/yyyy} "
-                         + $"sang {newDepartureLocal:HH:mm dd/MM/yyyy}. Lý do: ";
+            var title = TruncateText($"Chuyến {trip.TripCode} đổi xe", MaxNotificationTitleLength);
+            var prefix = $"Chuyến {trip.TripCode} đổi từ {oldLabel} sang xe {newVehicle.Name}, "
+                         + $"biển số {newVehicle.LicensePlate}, màu {newVehicle.Color}. Lý do: ";
             var message = BuildNotificationMessage(prefix, reason);
-
-            var notifications = activeBookings.Select(b => new Notification
+            _repository.AddNotifications(activeBookings.Select(b => new Notification
             {
                 Id = Guid.NewGuid(),
                 UserId = b.StudentId,
-                Type = NotificationType.TRIP_RESCHEDULED,
+                Type = NotificationType.TRIP_VEHICLE_CHANGED,
                 Title = title,
                 Message = message,
                 RelatedTripId = trip.Id,
                 RelatedBookingId = b.Id,
                 IsRead = false,
                 CreatedAt = nowUtc,
-            });
-            _repository.AddNotifications(notifications);
+            }));
         }
 
-        await _repository.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        var waitlistCount = activeBookings.Count(b => b.Status == BookingStatus.WAITLISTED);
-
-        return ToSummaryResponse(trip, trip.OriginStop, trip.DestinationStop, trip.Vehicle, waitlistCount);
+        await SaveWithVehicleConflictHandlingAsync(ct);
+        return await ToSummaryAfterChangeAsync(trip, tx, ct);
     }
 
     public async Task<TripSummaryResponse> CancelTripAsync(

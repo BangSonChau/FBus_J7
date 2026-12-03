@@ -122,6 +122,23 @@ public sealed class TripsController(TripService tripService) : ControllerBase
         return Ok(ApiResponse.Ok(updated));
     }
 
+    [HttpPatch("api/v1/admin/trips/{tripId:guid}/vehicle")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> ChangeTripVehicle(
+        Guid tripId,
+        [FromBody] ChangeTripVehicleRequest request,
+        CancellationToken ct)
+    {
+        var updated = await _tripService.ChangeTripVehicleAsync(tripId, request, ct);
+        return Ok(ApiResponse.Ok(updated));
+    }
+
     [HttpPost("api/v1/admin/trips/{tripId:guid}/cancel")]
     [Authorize(Roles = nameof(UserRole.ADMIN))]
     [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status200OK)]
