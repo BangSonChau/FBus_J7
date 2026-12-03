@@ -382,3 +382,100 @@ test('Sửa trạm: đổi tọa độ cảnh báo xóa tuyến cũ và gửi t�
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect.poll(() => patchBody).toMatchObject({ latitude: 10.85, longitude: 106.83 })
 })
+
+// ---------- Chọn tọa độ bằng cách bấm trên bản đồ ----------
+
+test('ADMIN chọn tọa độ bằng bản đồ khi thêm trạm: bấm điền hai ô, bấm lại đổi giá trị, gửi đúng tọa độ', async ({
+  page,
+}) => {
+  await loginAs(page, 'ADMIN')
+  // Không gọi mạng thật: chặn ô bản đồ (bản đồ vẫn phải dùng được để chọn điểm).
+  await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
+  await mockApi(page, '/stops', [CAMPUS_STOP, VINHOMES_STOP])
+  let createBody: { latitude?: number; longitude?: number } | null = null
+  await page.route('**/api/v1/admin/stops', async (route) => {
+    createBody = route.request().postDataJSON()
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: { ...INITIAL_STOPS[1], id: 'new-stop', code: 'THU_DUC', name: 'Trạm Thủ Đức' },
+        message: 'OK',
+      }),
+    })
+  })
+
+  await page.goto('/admin/stops')
+  await page.getByRole('button', { name: 'Thêm trạm' }).click()
+  await page.getByLabel('Mã trạm *').fill('thu_duc')
+  await page.getByLabel('Tên điểm tập kết *').fill('Trạm Thủ Đức')
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.leaflet-container')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Chọn trên bản đồ' }).click()
+
+  const map = dialog.locator('.leaflet-container')
+  await expect(map).toBeVisible()
+  await expect(map).toContainText('OpenStreetMap')
+  // Hai trạm đã có tọa độ hiện làm điểm tham chiếu
+  await expect(map.locator('.leaflet-marker-icon')).toHaveCount(2)
+
+  // Bấm lần 1 ⇒ điền hai ô và hiện thêm marker điểm đang chọn
+  await map.click({ position: { x: 200, y: 150 } })
+  const lat = dialog.getByLabel('Vĩ độ')
+  const lng = dialog.getByLabel('Kinh độ')
+  await expect(lat).toHaveValue(/^10\.\d{5}$/)
+  await expect(lng).toHaveValue(/^106\.\d{5}$/)
+  await expect(map.locator('.leaflet-marker-icon')).toHaveCount(3)
+  const firstLat = await lat.inputValue()
+  const firstLng = await lng.inputValue()
+
+  // Bấm lần 2 ở chỗ khác ⇒ giá trị đổi theo
+  await map.click({ position: { x: 140, y: 100 } })
+  await expect(lat).not.toHaveValue(firstLat)
+  await expect(lng).not.toHaveValue(firstLng)
+
+  const pickedLat = await lat.inputValue()
+  const pickedLng = await lng.inputValue()
+  await dialog.getByRole('button', { name: 'Tạo trạm' }).click()
+  await expect
+    .poll(() => createBody)
+    .toMatchObject({ latitude: Number(pickedLat), longitude: Number(pickedLng) })
+})
+
+test('Sửa trạm: bản đồ mở đúng tại tọa độ hiện có, chọn điểm khác thì cảnh báo xóa tuyến cũ và vẫn nhập tay được', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
+  await mockApi(page, '/stops', [CAMPUS_STOP, VINHOMES_STOP])
+
+  await page.goto('/admin/stops')
+  const listView = page.getByTestId(isMobile ? 'stops-cards' : 'stops-table')
+  const vinhomes = isMobile
+    ? listView.getByTestId('stop-card').filter({ hasText: 'VINHOMES' })
+    : listView.locator('tr', { hasText: 'VINHOMES' })
+  await vinhomes.getByRole('button', { name: 'Sửa' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Chọn trên bản đồ' }).click()
+  const map = dialog.locator('.leaflet-container')
+  await expect(map).toBeVisible()
+  // Điểm đang chọn (chính trạm này) + trạm trường làm tham chiếu; chính nó không bị vẽ trùng
+  await expect(map.locator('.leaflet-marker-icon')).toHaveCount(2)
+  await expect(dialog).not.toContainText('Đổi tọa độ sẽ xóa tuyến đã lưu')
+
+  await map.click({ position: { x: 90, y: 200 } })
+  await expect(dialog).toContainText('Đổi tọa độ sẽ xóa tuyến đã lưu')
+  await expect(dialog.getByLabel('Vĩ độ')).not.toHaveValue('10.8426')
+
+  // Vẫn nhập tay được và vẫn được kiểm tra
+  await dialog.getByLabel('Vĩ độ').fill('106.9')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('nhầm vĩ độ với kinh độ')
+
+  await dialog.getByRole('button', { name: 'Ẩn bản đồ' }).click()
+  await expect(dialog.locator('.leaflet-container')).toHaveCount(0)
+})
