@@ -16,6 +16,10 @@ import { getErrorMessage } from '@/shared/errorMessages'
 import { cn } from '@/shared/lib/utils'
 import { CreateStopDialog } from '../components/CreateStopDialog'
 import { EditStopDialog } from '../components/EditStopDialog'
+import { StopRouteInfo } from '../components/StopRouteInfo'
+import { formatDistanceKm, formatDurationMinutes } from '../coordinates'
+import { useRefreshStopRoute } from '../hooks/useRefreshStopRoute'
+import { useStopRoutes } from '../hooks/useStopRoutes'
 import { useStops } from '../hooks/useStops'
 import { useUpdateStop } from '../hooks/useUpdateStop'
 import type { Stop } from '../services/stop.service'
@@ -37,6 +41,13 @@ export function AdminStopsPage() {
 
   const { data: stops = [], isLoading, error: loadError } = useStops(true)
   const updateStop = useUpdateStop()
+  // Lỗi tải tuyến không chặn trang: trạm sẽ hiện "Chưa có tuyến".
+  const { data: stopRoutes = [] } = useStopRoutes()
+  const refreshRoute = useRefreshStopRoute()
+  const routeByStopId = useMemo(
+    () => new Map(stopRoutes.map((route) => [route.stopId, route])),
+    [stopRoutes],
+  )
 
   const filteredStops = useMemo(() => {
     const keyword = searchTerm.trim().toLowerCase()
@@ -71,7 +82,27 @@ export function AdminStopsPage() {
     )
   }
 
-  const activeError = loadError ?? updateStop.error
+  function handleRefreshRoute(stop: Stop) {
+    setFeedback(null)
+    refreshRoute.mutate(stop.id, {
+      onSuccess: (route) => {
+        setFeedback(
+          `Đã tính lại tuyến của trạm "${stop.name}": ${formatDistanceKm(route.distanceMeters)} km, khoảng ${formatDurationMinutes(route.durationSeconds)} phút.`,
+        )
+      },
+    })
+  }
+
+  const activeError = loadError ?? updateStop.error ?? refreshRoute.error
+  const routeInfo = (stop: Stop) => (
+    <StopRouteInfo
+      stop={stop}
+      route={routeByStopId.get(stop.id)}
+      refreshing={refreshRoute.isPending && refreshRoute.variables === stop.id}
+      busy={refreshRoute.isPending}
+      onRefresh={handleRefreshRoute}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -177,6 +208,7 @@ export function AdminStopsPage() {
                   <TableHead>Tên điểm tập kết</TableHead>
                   <TableHead>Địa chỉ</TableHead>
                   <TableHead>Loại</TableHead>
+                  <TableHead>Tọa độ &amp; tuyến</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="pr-4 text-right">Thao tác</TableHead>
                 </TableRow>
@@ -198,6 +230,7 @@ export function AdminStopsPage() {
                         <Badge variant="outline">Điểm tập kết</Badge>
                       )}
                     </TableCell>
+                    <TableCell className="whitespace-normal">{routeInfo(stop)}</TableCell>
                     <TableCell>
                       {stop.isActive ? (
                         <Badge variant="secondary">Đang hoạt động</Badge>
@@ -282,6 +315,8 @@ export function AdminStopsPage() {
                   <p className="text-xs text-muted-foreground">
                     {stop.address || 'Chưa có địa chỉ'}
                   </p>
+
+                  {routeInfo(stop)}
 
                   <div className="flex items-center gap-2 border-t border-border/70 pt-2.5">
                     <Button

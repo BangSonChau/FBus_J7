@@ -12,7 +12,9 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { getErrorMessage } from '@/shared/errorMessages'
+import { checkCoordinates } from '../coordinates'
 import { useCreateStop } from '../hooks/useCreateStop'
+import { CoordinateFields } from './CoordinateFields'
 
 interface CreateStopDialogProps {
   open: boolean
@@ -25,6 +27,8 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
   const [isCampus, setIsCampus] = useState(false)
+  const [latitude, setLatitude] = useState('')
+  const [longitude, setLongitude] = useState('')
   const [clientError, setClientError] = useState<string | null>(null)
 
   const createStop = useCreateStop()
@@ -34,6 +38,8 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
     setName('')
     setAddress('')
     setIsCampus(false)
+    setLatitude('')
+    setLongitude('')
     setClientError(null)
     createStop.reset()
   }
@@ -68,6 +74,12 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
       return
     }
 
+    const coordinates = checkCoordinates(latitude, longitude)
+    if (coordinates.error) {
+      setClientError(coordinates.error)
+      return
+    }
+
     setClientError(null)
     createStop.mutate(
       {
@@ -75,6 +87,9 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
         name: trimmedName,
         address: trimmedAddress || null,
         isCampus,
+        ...(coordinates.provided
+          ? { latitude: coordinates.latitude, longitude: coordinates.longitude }
+          : {}),
       },
       {
         onSuccess: (created) => {
@@ -151,6 +166,18 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
               disabled={createStop.isPending}
             />
           </div>
+
+          <CoordinateFields
+            idPrefix="create-stop"
+            latitude={latitude}
+            longitude={longitude}
+            disabled={createStop.isPending}
+            onChange={(next) => {
+              setLatitude(next.latitude)
+              setLongitude(next.longitude)
+              if (clientError) setClientError(null)
+            }}
+          />
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm">
             <input

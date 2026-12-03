@@ -13,8 +13,10 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { getErrorMessage } from '@/shared/errorMessages'
+import { checkCoordinates, coordinateToInput } from '../coordinates'
 import { useUpdateStop } from '../hooks/useUpdateStop'
 import type { Stop } from '../services/stop.service'
+import { CoordinateFields } from './CoordinateFields'
 
 interface EditStopDialogProps {
   stop: Stop | null
@@ -32,6 +34,8 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
   const [name, setName] = useState(stop.name)
   const [address, setAddress] = useState(stop.address ?? '')
   const [isActive, setIsActive] = useState(stop.isActive)
+  const [latitude, setLatitude] = useState(coordinateToInput(stop.latitude))
+  const [longitude, setLongitude] = useState(coordinateToInput(stop.longitude))
   const [clientError, setClientError] = useState<string | null>(null)
 
   const updateStop = useUpdateStop()
@@ -55,6 +59,17 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
       return
     }
 
+    const coordinates = checkCoordinates(latitude, longitude)
+    if (coordinates.error) {
+      setClientError(coordinates.error)
+      return
+    }
+    // Backend chưa hỗ trợ xóa tọa độ (gửi trống nghĩa là không đổi) nên chặn ngay để không gây hiểu nhầm.
+    if (!coordinates.provided && stop.latitude != null) {
+      setClientError('Chưa hỗ trợ xóa tọa độ. Hãy nhập tọa độ mới hoặc giữ nguyên tọa độ hiện tại.')
+      return
+    }
+
     setClientError(null)
     updateStop.mutate(
       {
@@ -63,6 +78,9 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
           name: trimmedName,
           address: trimmedAddress,
           isActive,
+          ...(coordinates.provided
+            ? { latitude: coordinates.latitude, longitude: coordinates.longitude }
+            : {}),
         },
       },
       {
@@ -75,6 +93,9 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
   }
 
   const errorMessage = clientError ?? (updateStop.error ? getErrorMessage(updateStop.error) : null)
+  const coordinatesChanged =
+    coordinateToInput(stop.latitude) !== latitude.trim() ||
+    coordinateToInput(stop.longitude) !== longitude.trim()
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -114,6 +135,28 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
           disabled={updateStop.isPending}
         />
       </div>
+
+      <CoordinateFields
+        idPrefix="edit-stop"
+        latitude={latitude}
+        longitude={longitude}
+        disabled={updateStop.isPending}
+        onChange={(next) => {
+          setLatitude(next.latitude)
+          setLongitude(next.longitude)
+          if (clientError) setClientError(null)
+        }}
+      />
+
+      {coordinatesChanged && !stop.isCampus && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          <span>
+            Đổi tọa độ sẽ xóa tuyến đã lưu của trạm này. Sau khi lưu, hãy bấm &ldquo;Tính lại
+            tuyến&rdquo; để có giờ đến dự kiến.
+          </span>
+        </div>
+      )}
 
       {(stop.isCampus || Number(stop.activeTripCount ?? 0) > 0) && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
