@@ -262,10 +262,12 @@
 │   ├── superpowers/
 │   │   ├── plans/
 │   │   │   ├── 2026-12-03-fbus-fleet-draft-guards-plan-3.md
-│   │   │   └── 2026-12-03-map-and-eta-plan.md
+│   │   │   ├── 2026-12-03-map-and-eta-plan.md
+│   │   │   └── 2026-12-04-journey-suggestion-plan.md
 │   │   └── specs/
 │   │       ├── 2026-11-30-tech-stack-conventions-workflow-design.md
-│   │       └── 2026-12-03-map-and-eta-design.md
+│   │       ├── 2026-12-03-map-and-eta-design.md
+│   │       └── 2026-12-04-journey-suggestion-design.md
 │   ├── 01-TOPIC.md
 │   ├── 02-BUSINESS-RULES.md
 │   ├── 03-USER-STORIES-AND-USE-CASES.md
