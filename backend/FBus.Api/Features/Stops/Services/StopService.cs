@@ -177,9 +177,17 @@ public sealed class StopService(StopRepository repository, TimeProvider timeProv
         }
 
         // Xóa tuyến cũ khi tọa độ đổi để không dùng duration lỗi thời; cùng transaction SaveChangesAsync.
+        // Trạm trường là điểm cuối của mọi tuyến nên trường đổi tọa độ thì xóa hết, trạm khác chỉ xóa tuyến của nó (BR-28).
         if (coordsChanged)
         {
-            await _repository.DeleteRouteAsync(stop.Id, ct);
+            if (stop.IsCampus)
+            {
+                await _repository.DeleteAllRoutesAsync(ct);
+            }
+            else
+            {
+                await _repository.DeleteRouteAsync(stop.Id, ct);
+            }
         }
 
         // shortcut: kiểm tra rồi ghi không khóa dòng, một chuyến mới tạo/chốt xen giữa vẫn lọt; nâng lên FOR UPDATE nếu thành vấn đề.
