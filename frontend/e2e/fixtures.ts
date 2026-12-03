@@ -49,6 +49,15 @@ export const test = base.extend({
         }),
       }),
     )
+    // Trang chuyến Admin luôn gọi gợi ý đổi xe; mặc định rỗng để test không liên quan không gặp lỗi "chưa mock".
+    // Đăng ký sau route 404 nên được ưu tiên; test cần dữ liệu riêng tự mock lại.
+    await page.route('**/api/v1/admin/vehicle-suggestions*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [], message: 'OK' }),
+      }),
+    )
     await provide(page)
   },
 })
