@@ -18,6 +18,7 @@ public class ErrorCodesTests
     [InlineData(ErrorCodes.InvalidStateTransition, 409)]
     [InlineData(ErrorCodes.BookingWindowClosed, 422)]
     [InlineData(ErrorCodes.CancellationWindowClosed, 422)]
+    [InlineData(ErrorCodes.ServiceUnavailable, 503)]
     [InlineData(ErrorCodes.InternalError, 500)]
     public void StatusFor_SpecCode_ReturnsSpecStatus(string code, int expected) =>
         Assert.Equal(expected, ErrorCodes.StatusFor(code));

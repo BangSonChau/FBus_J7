@@ -15,6 +15,7 @@ public static class ErrorCodes
     public const string InvalidStateTransition = "INVALID_STATE_TRANSITION";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";
     public const string CancellationWindowClosed = "CANCELLATION_WINDOW_CLOSED";
+    public const string ServiceUnavailable = "SERVICE_UNAVAILABLE";
     public const string InternalError = "INTERNAL_ERROR";
 
     public static int StatusFor(string code) => code switch
@@ -25,6 +26,7 @@ public static class ErrorCodes
         ResourceNotFound => StatusCodes.Status404NotFound,
         TripFull or TargetTripFull or SlotConflict or VehicleConflict or InvalidStateTransition => StatusCodes.Status409Conflict,
         BookingWindowClosed or CancellationWindowClosed => StatusCodes.Status422UnprocessableEntity,
+        ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
 
@@ -42,6 +44,7 @@ public static class ErrorCodes
         InvalidStateTransition => "Trạng thái hiện tại không cho phép thao tác này.",
         BookingWindowClosed => "Chuyến đã đóng đăng ký.",
         CancellationWindowClosed => "Đã chốt danh sách, không thể hủy vé (trước giờ chạy 12 giờ).",
+        ServiceUnavailable => "Dịch vụ tính đường tạm thời không khả dụng, vui lòng thử lại sau.",
         _ => "Đã có lỗi xảy ra, vui lòng thử lại sau.",
     };
 }
