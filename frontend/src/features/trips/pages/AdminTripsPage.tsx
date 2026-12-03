@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock, Users } from 'lucide-react'
+import { VehicleSuggestionsPanel } from '@/features/vehicles/components/VehicleSuggestionsPanel'
 import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
 import { VehicleBadge } from '@/shared/components/VehicleBadge'
 import { Badge } from '@/shared/components/ui/badge'
@@ -476,6 +477,15 @@ export function AdminTripsPage() {
               )}
             </CardContent>
           </Card>
+
+          <VehicleSuggestionsPanel
+            key={selectedDate}
+            serviceDate={selectedDate}
+            onApplied={(message) => {
+              setCreatedTrip(null)
+              setActionMessage(message)
+            }}
+          />
         </div>
       </div>
 

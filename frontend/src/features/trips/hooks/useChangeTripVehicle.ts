@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { VEHICLE_SUGGESTIONS_QUERY_KEY } from '@/features/vehicles/hooks/useVehicleSuggestions'
 import { tripService } from '../services/trip.service'
 
 export interface ChangeTripVehicleVariables {
@@ -18,6 +19,7 @@ export function useChangeTripVehicle() {
         queryClient.invalidateQueries({ queryKey: ['trips'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', 'my'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'vehicles'] }),
+        queryClient.invalidateQueries({ queryKey: VEHICLE_SUGGESTIONS_QUERY_KEY }),
       ])
     },
   })

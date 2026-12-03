@@ -296,6 +296,7 @@
 │   ├── e2e/
 │   │   ├── admin-stops.spec.ts
 │   │   ├── admin-trips.spec.ts
+│   │   ├── admin-vehicle-suggestions.spec.ts
 │   │   ├── admin-vehicles.spec.ts
 │   │   ├── admin-violations.spec.ts
 │   │   ├── auth.spec.ts
@@ -422,8 +423,10 @@
 │   │   │   │   └── types.ts
 │   │   │   ├── vehicles/
 │   │   │   │   ├── components/
-│   │   │   │   │   └── VehicleFormDialog.tsx
+│   │   │   │   │   ├── VehicleFormDialog.tsx
+│   │   │   │   │   └── VehicleSuggestionsPanel.tsx
 │   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useVehicleSuggestions.ts
 │   │   │   │   │   └── useVehicles.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   └── AdminVehiclesPage.tsx
