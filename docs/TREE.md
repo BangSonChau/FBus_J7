@@ -119,6 +119,15 @@
 │   │   │   │   └── Services/
 │   │   │   │       ├── TripService.cs
 │   │   │   │       └── TripSlotSchedule.cs
+│   │   │   ├── Vehicles/
+│   │   │   │   ├── Controllers/
+│   │   │   │   │   └── VehiclesController.cs
+│   │   │   │   ├── Dtos/
+│   │   │   │   │   └── VehicleDtos.cs
+│   │   │   │   ├── Repositories/
+│   │   │   │   │   └── VehicleRepository.cs
+│   │   │   │   └── Services/
+│   │   │   │       └── VehicleService.cs
 │   │   │   └── Violations/
 │   │   │       ├── Controllers/
 │   │   │       │   └── ViolationsController.cs
@@ -201,6 +210,9 @@
 │   │   │   │   ├── AdminTripsIntegrationTests.cs
 │   │   │   │   ├── TripsIntegrationTests.cs
 │   │   │   │   └── TripsWebApplicationFactory.cs
+│   │   │   ├── Vehicles/
+│   │   │   │   ├── AdminVehiclesIntegrationTests.cs
+│   │   │   │   └── VehiclesWebApplicationFactory.cs
 │   │   │   └── Violations/
 │   │   │       ├── ViolationsIntegrationTests.cs
 │   │   │       └── ViolationsWebApplicationFactory.cs
