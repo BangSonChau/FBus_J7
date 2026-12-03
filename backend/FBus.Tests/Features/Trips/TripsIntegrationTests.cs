@@ -9,6 +9,7 @@ using FBus.Api.Features.Trips.Dtos;
 using FBus.Api.Infrastructure.Configurations;
 using FBus.Api.Infrastructure.Entities;
 using FBus.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace FBus.Tests.Features.Trips;
 
@@ -422,6 +423,154 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
         Assert.Null(historyItem.MyBooking);
     }
 
+    [Fact]
+    public async Task SearchTrips_StopWithRoute_ReturnsEstimatedArrival()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var targetDate = new DateOnly(2031, 4, 1);
+        const int durationSeconds = 1230;
+        var customStop = await SeedCustomStopAsync(latitude: 10.84, longitude: 106.80);
+
+        try
+        {
+            await SeedStopRouteAsync(customStop.Id, durationSeconds);
+            var toCampus = await SeedTripAsync(
+                admin.Id,
+                targetDate,
+                "SLOT_1_MORNING",
+                TripDirection.TO_CAMPUS,
+                customStop.Id,
+                StopConfiguration.FptuHcmId,
+                new TimeOnly(6, 0));
+            var fromCampus = await SeedTripAsync(
+                admin.Id,
+                targetDate,
+                "SLOT_5_AFTERNOON",
+                TripDirection.FROM_CAMPUS,
+                StopConfiguration.FptuHcmId,
+                customStop.Id,
+                new TimeOnly(17, 0));
+
+            await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+            using var client = factory.CreateClient();
+            var token = await DevLoginTokenAsync(client, student.Email);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+            Assert.NotNull(body);
+            Assert.Equal(2, body.Data.Count);
+
+            var toItem = body.Data.Single(t => t.Id == toCampus.Id);
+            Assert.Equal(toCampus.DepartureTime.AddSeconds(durationSeconds), toItem.EstimatedArrivalTime);
+
+            var fromItem = body.Data.Single(t => t.Id == fromCampus.Id);
+            Assert.Equal(fromCampus.DepartureTime.AddSeconds(durationSeconds), fromItem.EstimatedArrivalTime);
+        }
+        finally
+        {
+            await CleanupStopAndTripsAsync(customStop.Id);
+        }
+    }
+
+    [Fact]
+    public async Task SearchTrips_StopWithoutRoute_ReturnsNullEstimatedArrival()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var targetDate = new DateOnly(2031, 4, 2);
+        var customStop = await SeedCustomStopAsync();
+
+        try
+        {
+            var trip = await SeedTripAsync(
+                admin.Id,
+                targetDate,
+                "SLOT_1_MORNING",
+                TripDirection.TO_CAMPUS,
+                customStop.Id,
+                StopConfiguration.FptuHcmId,
+                new TimeOnly(6, 15));
+
+            await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+            using var client = factory.CreateClient();
+            var token = await DevLoginTokenAsync(client, student.Email);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+            Assert.NotNull(body);
+            var item = body.Data.Single(t => t.Id == trip.Id);
+            Assert.Null(item.EstimatedArrivalTime);
+        }
+        finally
+        {
+            await CleanupStopAndTripsAsync(customStop.Id);
+        }
+    }
+
+    [Fact]
+    public async Task SearchTrips_AfterCoordinatesChange_ArrivalDisappears()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var targetDate = new DateOnly(2031, 4, 3);
+        const int durationSeconds = 900;
+        var customStop = await SeedCustomStopAsync(latitude: 10.84, longitude: 106.80);
+
+        try
+        {
+            await SeedStopRouteAsync(customStop.Id, durationSeconds);
+            var trip = await SeedTripAsync(
+                admin.Id,
+                targetDate,
+                "SLOT_1_MORNING",
+                TripDirection.TO_CAMPUS,
+                customStop.Id,
+                StopConfiguration.FptuHcmId,
+                new TimeOnly(6, 30));
+
+            await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+            using var client = factory.CreateClient();
+            var token = await DevLoginTokenAsync(client, student.Email);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var beforeRes = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}");
+            Assert.Equal(HttpStatusCode.OK, beforeRes.StatusCode);
+            var beforeBody = await beforeRes.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+            Assert.NotNull(beforeBody);
+            Assert.Equal(
+                trip.DepartureTime.AddSeconds(durationSeconds),
+                beforeBody.Data.Single(t => t.Id == trip.Id).EstimatedArrivalTime);
+
+            // Mô phỏng đổi tọa độ làm tuyến cũ bị xóa khỏi stop_routes.
+            await using (var db = _postgres.CreateDbContext())
+            {
+                await db.Stops
+                    .Where(s => s.Id == customStop.Id)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Latitude, 10.85)
+                        .SetProperty(x => x.Longitude, 106.81));
+                await db.StopRoutes.Where(r => r.StopId == customStop.Id).ExecuteDeleteAsync();
+            }
+
+            var afterRes = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}");
+            Assert.Equal(HttpStatusCode.OK, afterRes.StatusCode);
+            var afterBody = await afterRes.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+            Assert.NotNull(afterBody);
+            Assert.Null(afterBody.Data.Single(t => t.Id == trip.Id).EstimatedArrivalTime);
+        }
+        finally
+        {
+            await CleanupStopAndTripsAsync(customStop.Id);
+        }
+    }
+
     private async Task<User> SeedUserAsync(UserRole role)
     {
         var user = new User
@@ -477,6 +626,55 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
         db.Trips.Add(trip);
         await db.SaveChangesAsync();
         return trip;
+    }
+
+    private async Task<Stop> SeedCustomStopAsync(double? latitude = null, double? longitude = null)
+    {
+        var stop = new Stop
+        {
+            Id = Guid.NewGuid(),
+            Code = $"TRPST_{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
+            Name = "Trạm test ETA",
+            Address = "Thủ Đức",
+            IsCampus = false,
+            IsActive = true,
+            Latitude = latitude,
+            Longitude = longitude,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Stops.Add(stop);
+        await db.SaveChangesAsync();
+        return stop;
+    }
+
+    private async Task SeedStopRouteAsync(Guid stopId, int durationSeconds)
+    {
+        await using var db = _postgres.CreateDbContext();
+        db.StopRoutes.Add(new StopRoute
+        {
+            StopId = stopId,
+            DistanceMeters = 4500,
+            DurationSeconds = durationSeconds,
+            Geometry = "[[106.80,10.84],[106.81,10.8412]]",
+            Source = "MANUAL",
+            ComputedAt = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task CleanupStopAndTripsAsync(Guid stopId)
+    {
+        await using var db = _postgres.CreateDbContext();
+        await db.Trips
+            .Where(t => t.OriginStopId == stopId || t.DestinationStopId == stopId)
+            .ExecuteDeleteAsync();
+        await db.StopRoutes
+            .Where(r => r.StopId == stopId)
+            .ExecuteDeleteAsync();
+        await db.Stops
+            .Where(s => s.Id == stopId)
+            .ExecuteDeleteAsync();
     }
 
     private static async Task<string> DevLoginTokenAsync(HttpClient client, string email)
