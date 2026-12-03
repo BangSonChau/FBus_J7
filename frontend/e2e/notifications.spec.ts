@@ -8,6 +8,8 @@ interface MockNotification {
     | 'PICKUP_REMINDER'
     | 'TRIP_RESCHEDULED'
     | 'TRIP_CANCELLED'
+    | 'TRIP_VEHICLE_CHANGED'
+    | 'STOP_INFO_UPDATED'
     | 'WAITLIST_PROMOTED'
     | 'WAITLIST_EXPIRED'
     | 'NO_SHOW_WARNING'
@@ -214,4 +216,67 @@ test('lỗi 401 ⇒ về trang đăng nhập; lỗi 500 ⇒ hiện thông báo t
   await mockApi(page, '/notifications/my', { code: 'UNAUTHORIZED', message: 'expired' }, 401)
   await page.reload()
   await expect(page).toHaveURL(/\/login/)
+})
+
+// Khớp enum NotificationType của backend (Notification.cs); thêm loại mới ở backend mà quên nhãn thì test này đỏ.
+const ALL_NOTIFICATION_TYPES: Array<[MockNotification['type'], string]> = [
+  ['PICKUP_REMINDER', 'Nhắc giờ đón'],
+  ['TRIP_RESCHEDULED', 'Đổi giờ chạy'],
+  ['TRIP_CANCELLED', 'Hủy chuyến'],
+  ['TRIP_VEHICLE_CHANGED', 'Đổi xe'],
+  ['STOP_INFO_UPDATED', 'Đổi thông tin điểm đón'],
+  ['WAITLIST_PROMOTED', 'Có chỗ chính thức'],
+  ['WAITLIST_EXPIRED', 'Hết hạn chờ'],
+  ['NO_SHOW_WARNING', 'Cảnh báo vắng mặt'],
+  ['BOOKING_RESTRICTED', 'Tạm khóa đặt chỗ'],
+]
+
+test('trang /notifications: mọi loại thông báo có nhãn tiếng Việt, không lộ mã tiếng Anh thô', async ({
+  page,
+}) => {
+  await loginAs(page, 'STUDENT')
+  await setupNotificationsMock(
+    page,
+    ALL_NOTIFICATION_TYPES.map(([type], index) => makeNotification(`t${index}`, { type })),
+  )
+
+  await page.goto('/notifications')
+
+  for (const [type, label] of ALL_NOTIFICATION_TYPES) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(type, { exact: true })).toHaveCount(0)
+  }
+})
+
+test('thông báo đổi xe và đổi thông tin điểm đón dẫn tới đúng trang theo vai trò', async ({
+  page,
+}) => {
+  await loginAs(page, 'STUDENT')
+  await mockApi(page, '/bookings/my', [])
+  await mockApi(page, '/stops', [])
+  await mockApi(page, '/trips', [])
+  await setupNotificationsMock(page, [
+    makeNotification('v1', {
+      type: 'TRIP_VEHICLE_CHANGED',
+      title: 'Chuyến của bạn đổi xe',
+      relatedBookingId: 'b1',
+    }),
+    makeNotification('s1', {
+      type: 'STOP_INFO_UPDATED',
+      title: 'Điểm đón đã đổi thông tin',
+      relatedBookingId: null,
+      relatedTripId: 'trip-9',
+    }),
+  ])
+
+  await page.goto('/notifications')
+
+  // Có mã vé ⇒ Vé của tôi
+  await page.getByRole('button', { name: 'Xem chi tiết' }).first().click()
+  await expect(page).toHaveURL(/\/my-tickets$/)
+
+  // Chỉ có mã chuyến ⇒ tra cứu chuyến
+  await page.goto('/notifications')
+  await page.getByRole('button', { name: 'Xem chi tiết' }).last().click()
+  await expect(page).toHaveURL(/\/trips$/)
 })

@@ -5,6 +5,8 @@ export type NotificationType =
   | 'PICKUP_REMINDER'
   | 'TRIP_RESCHEDULED'
   | 'TRIP_CANCELLED'
+  | 'TRIP_VEHICLE_CHANGED'
+  | 'STOP_INFO_UPDATED'
   | 'WAITLIST_PROMOTED'
   | 'WAITLIST_EXPIRED'
   | 'NO_SHOW_WARNING'
@@ -28,6 +30,11 @@ export const NOTIFICATION_TYPE_LABELS: Record<
   PICKUP_REMINDER: { label: 'Nhắc giờ đón', badgeClassName: 'bg-sky-100 text-sky-800' },
   TRIP_RESCHEDULED: { label: 'Đổi giờ chạy', badgeClassName: 'bg-amber-100 text-amber-800' },
   TRIP_CANCELLED: { label: 'Hủy chuyến', badgeClassName: 'bg-destructive/10 text-destructive' },
+  TRIP_VEHICLE_CHANGED: { label: 'Đổi xe', badgeClassName: 'bg-amber-100 text-amber-800' },
+  STOP_INFO_UPDATED: {
+    label: 'Đổi thông tin điểm đón',
+    badgeClassName: 'bg-amber-100 text-amber-800',
+  },
   WAITLIST_PROMOTED: {
     label: 'Có chỗ chính thức',
     badgeClassName: 'bg-emerald-100 text-emerald-800',
