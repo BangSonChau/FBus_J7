@@ -17,7 +17,6 @@ import {
   formatLocalDateInput,
   formatTimeVN,
   type CreateBookingResult,
-  type StopWithCoordinates,
   type TripDirection,
   type TripSummary,
 } from '../types'
@@ -42,13 +41,16 @@ export function StudentTripsPage() {
   const { data: stopRoutes = [] } = useStopRoutes()
 
   const mapStopById = new Map<string, MapStop>()
-  for (const stop of stops as StopWithCoordinates[]) {
-    if (typeof stop.latitude === 'number' && typeof stop.longitude === 'number') {
+  for (const stop of stops) {
+    const lat = stop.latitude === null || stop.latitude === undefined ? NaN : Number(stop.latitude)
+    const lng =
+      stop.longitude === null || stop.longitude === undefined ? NaN : Number(stop.longitude)
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
       mapStopById.set(stop.id, {
         id: stop.id,
         name: stop.name,
-        latitude: stop.latitude,
-        longitude: stop.longitude,
+        latitude: lat,
+        longitude: lng,
         isCampus: stop.isCampus,
       })
     }

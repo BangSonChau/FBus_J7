@@ -92,7 +92,7 @@ export const tripService = {
   },
 
   async getStopRoutes(): Promise<StopRoute[]> {
-    const result = await api.GET('/api/v1/stops/routes' as never)
+    const result = await api.GET('/api/v1/stops/routes')
     return unwrapApiResponse<StopRoute[]>(result)
   },
 
