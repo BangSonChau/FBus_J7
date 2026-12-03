@@ -24,6 +24,19 @@ import { useCreateVehicle, useUpdateVehicle } from '../hooks/useVehicles'
 import type { Vehicle } from '../types'
 
 const BACKUP_VALUE = '__BACKUP__'
+const MAX_FUEL_CONSUMPTION = 100
+const MAX_AVERAGE_SPEED = 150
+
+/** Ô trống = chưa khai báo (null); ngược lại phải là số trong (0, max], nếu không trả NaN để báo lỗi. */
+function parseOptionalNumber(input: string, max: number): number | null {
+  const trimmed = input.trim()
+  if (trimmed === '') return null
+  const value = Number(trimmed)
+  return Number.isFinite(value) && value > 0 && value <= max ? value : Number.NaN
+}
+
+const toInput = (value: number | string | null | undefined) =>
+  value === null || value === undefined ? '' : String(value)
 
 interface VehicleFormDialogProps {
   open: boolean
@@ -49,6 +62,8 @@ function VehicleFormInner({ vehicle, stops, onClose, onSaved }: VehicleFormInner
   const [assignedStopValue, setAssignedStopValue] = useState(
     vehicle ? (vehicle.assignedStop?.id ?? BACKUP_VALUE) : BACKUP_VALUE,
   )
+  const [fuelInput, setFuelInput] = useState(toInput(vehicle?.fuelConsumptionLitersPer100Km))
+  const [speedInput, setSpeedInput] = useState(toInput(vehicle?.averageSpeedKmh))
   const [clientError, setClientError] = useState<string | null>(null)
 
   const createVehicle = useCreateVehicle()
@@ -83,6 +98,20 @@ function VehicleFormInner({ vehicle, stops, onClose, onSaved }: VehicleFormInner
       setClientError('Sức chứa phải là số nguyên lớn hơn hoặc bằng 1.')
       return
     }
+    const fuelConsumptionLitersPer100Km = parseOptionalNumber(fuelInput, MAX_FUEL_CONSUMPTION)
+    if (Number.isNaN(fuelConsumptionLitersPer100Km)) {
+      setClientError(
+        `Mức tiêu hao phải lớn hơn 0 và không vượt quá ${MAX_FUEL_CONSUMPTION} lít/100 km (hoặc để trống).`,
+      )
+      return
+    }
+    const averageSpeedKmh = parseOptionalNumber(speedInput, MAX_AVERAGE_SPEED)
+    if (Number.isNaN(averageSpeedKmh)) {
+      setClientError(
+        `Vận tốc trung bình phải lớn hơn 0 và không vượt quá ${MAX_AVERAGE_SPEED} km/h (hoặc để trống).`,
+      )
+      return
+    }
 
     const isBackup = assignedStopValue === BACKUP_VALUE
     const assignedStopId = isBackup ? null : assignedStopValue
@@ -99,6 +128,8 @@ function VehicleFormInner({ vehicle, stops, onClose, onSaved }: VehicleFormInner
             capacity: parsedCapacity,
             assignedStopId,
             isBackup,
+            fuelConsumptionLitersPer100Km,
+            averageSpeedKmh,
           },
         },
         {
@@ -118,6 +149,8 @@ function VehicleFormInner({ vehicle, stops, onClose, onSaved }: VehicleFormInner
         color: trimmedColor,
         capacity: parsedCapacity,
         assignedStopId,
+        fuelConsumptionLitersPer100Km,
+        averageSpeedKmh,
       },
       {
         onSuccess: (created) => {
@@ -207,6 +240,49 @@ function VehicleFormInner({ vehicle, stops, onClose, onSaved }: VehicleFormInner
             required
           />
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="vehicle-fuel">Mức tiêu hao (lít/100 km)</Label>
+            <Input
+              id="vehicle-fuel"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              placeholder="VD: 22.5"
+              value={fuelInput}
+              onChange={(e) => {
+                setFuelInput(e.target.value)
+                if (clientError) setClientError(null)
+              }}
+              disabled={isPending}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="vehicle-speed">Vận tốc trung bình (km/h)</Label>
+            <Input
+              id="vehicle-speed"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              placeholder="VD: 30"
+              value={speedInput}
+              onChange={(e) => {
+                setSpeedInput(e.target.value)
+                if (clientError) setClientError(null)
+              }}
+              disabled={isPending}
+            />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Để trống nếu chưa biết. Xe thiếu một trong hai thông số sẽ không tham gia gợi ý đổi xe.
+        </p>
       </div>
 
       <div className="space-y-1.5">

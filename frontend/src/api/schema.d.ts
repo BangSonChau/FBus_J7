@@ -413,6 +413,78 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/admin/vehicle-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    serviceDate?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfIReadOnlyListOfVehicleSuggestionResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfVehicleSuggestionResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfIReadOnlyListOfVehicleSuggestionResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips": {
         parameters: {
             query?: never;
@@ -2751,6 +2823,11 @@ export interface components {
             data: null | components["schemas"]["VehicleResponse"][];
             message: string;
         };
+        ApiResponseOfIReadOnlyListOfVehicleSuggestionResponse: {
+            success: boolean;
+            data: null | components["schemas"]["VehicleSuggestionResponse"][];
+            message: string;
+        };
         ApiResponseOfNotificationListResponse: {
             success: boolean;
             data: null | components["schemas"]["NotificationListResponse"];
@@ -2929,6 +3006,10 @@ export interface components {
             capacity?: null | number | string;
             /** Format: uuid */
             assignedStopId?: null | string;
+            /** Format: double */
+            fuelConsumptionLitersPer100Km?: null | number | string;
+            /** Format: double */
+            averageSpeedKmh?: null | number | string;
         };
         DevLoginRequest: {
             email: string;
@@ -3123,6 +3204,14 @@ export interface components {
             bookingBannedUntil: null | string;
             violations: components["schemas"]["NoShowViolationItemDto"][];
         };
+        SuggestedVehicleDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            licensePlate: string;
+            /** Format: int32 */
+            capacity: number | string;
+        };
         SwitchTripNewBookingDto: {
             /** Format: uuid */
             bookingId: string;
@@ -3210,6 +3299,10 @@ export interface components {
             assignedStopId?: null | string;
             isBackup?: null | boolean;
             isActive?: null | boolean;
+            /** Format: double */
+            fuelConsumptionLitersPer100Km?: null | number | string;
+            /** Format: double */
+            averageSpeedKmh?: null | number | string;
         };
         UserRole: number;
         VehicleResponse: {
@@ -3223,6 +3316,10 @@ export interface components {
             assignedStop: null | components["schemas"]["VehicleStopDto"];
             isBackup: boolean;
             isActive: boolean;
+            /** Format: double */
+            fuelConsumptionLitersPer100Km: null | number | string;
+            /** Format: double */
+            averageSpeedKmh: null | number | string;
             /** Format: int32 */
             activeTripCount: number | string;
             /** Format: date-time */
@@ -3235,6 +3332,18 @@ export interface components {
             id: string;
             code: string;
             name: string;
+        };
+        VehicleSuggestionKind: number;
+        VehicleSuggestionResponse: {
+            /** Format: uuid */
+            tripId: string;
+            tripCode: string;
+            kind: components["schemas"]["VehicleSuggestionKind"];
+            currentVehicle: null | components["schemas"]["SuggestedVehicleDto"];
+            suggestedVehicle: components["schemas"]["SuggestedVehicleDto"];
+            reason: string;
+            /** Format: int64 */
+            estimatedSavingVnd: null | number | string;
         };
     };
     responses: never;
