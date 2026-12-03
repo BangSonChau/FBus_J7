@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FBus.Api.Common;
 using FBus.Api.Infrastructure.Entities;
 
 namespace FBus.Api.Features.Coordinator.Dtos;
@@ -14,7 +15,8 @@ public sealed record RosterTripDto(
     int ConfirmedCount,
     int BoardedCount,
     int NoShowCount,
-    int WaitlistCount);
+    int WaitlistCount,
+    TripVehicleDto? Vehicle = null);
 
 public sealed record RosterTicketDto(
     Guid BookingId,

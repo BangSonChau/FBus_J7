@@ -1,3 +1,4 @@
+using FBus.Api.Common;
 using FBus.Api.Features.Bookings.Dtos;
 using FBus.Api.Infrastructure;
 using FBus.Api.Infrastructure.Entities;
@@ -271,6 +272,15 @@ public sealed class BookingRepository(AppDbContext db)
                     new MyBookingStopDto(b.Trip.DestinationStop.Id, b.Trip.DestinationStop.Code, b.Trip.DestinationStop.Name),
                     b.Trip.DepartureTime,
                     b.Trip.VehicleLabel,
+                    b.Trip.Vehicle != null
+                        ? new TripVehicleDto(
+                            b.Trip.Vehicle.Id,
+                            b.Trip.Vehicle.Name,
+                            b.Trip.Vehicle.LicensePlate,
+                            b.Trip.Vehicle.Color,
+                            b.Trip.Vehicle.Capacity,
+                            b.Trip.Vehicle.IsActive)
+                        : null,
                     b.Trip.Status)))
             .ToListAsync(ct);
     }

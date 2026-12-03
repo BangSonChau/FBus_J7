@@ -1,3 +1,4 @@
+using FBus.Api.Common;
 using FBus.Api.Features.Coordinator.Dtos;
 using FBus.Api.Infrastructure;
 using FBus.Api.Infrastructure.Entities;
@@ -11,7 +12,10 @@ public sealed class CoordinatorRepository(AppDbContext db)
 
     public async Task<RosterResponse?> GetRosterAsync(Guid tripId, CancellationToken ct = default)
     {
-        var trip = await _db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId, ct);
+        var trip = await _db.Trips
+            .AsNoTracking()
+            .Include(t => t.Vehicle)
+            .FirstOrDefaultAsync(t => t.Id == tripId, ct);
         if (trip is null || trip.Status == TripStatus.DRAFT)
         {
             return null;
@@ -274,6 +278,7 @@ public sealed class CoordinatorRepository(AppDbContext db)
     private Task<Trip?> LockTripAsync(Guid tripId, CancellationToken ct) =>
         _db.Trips
             .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} AND status <> 'DRAFT' FOR UPDATE")
+            .Include(t => t.Vehicle)
             .FirstOrDefaultAsync(ct);
 
     private async Task<TripCountsDto> GetCountsAsync(Guid tripId, CancellationToken ct) =>
@@ -297,7 +302,23 @@ public sealed class CoordinatorRepository(AppDbContext db)
     }
 
     private static RosterTripDto ToRosterTrip(Trip trip, TripCountsDto c) => new(
-        trip.Id, trip.TripCode, trip.Status, trip.Capacity, c.ConfirmedCount, c.BoardedCount, c.NoShowCount, c.WaitlistCount);
+        trip.Id,
+        trip.TripCode,
+        trip.Status,
+        trip.Capacity,
+        c.ConfirmedCount,
+        c.BoardedCount,
+        c.NoShowCount,
+        c.WaitlistCount,
+        trip.Vehicle is not null
+            ? new TripVehicleDto(
+                trip.Vehicle.Id,
+                trip.Vehicle.Name,
+                trip.Vehicle.LicensePlate,
+                trip.Vehicle.Color,
+                trip.Vehicle.Capacity,
+                trip.Vehicle.IsActive)
+            : null);
 }
 
 public enum CoordinatorOutcome

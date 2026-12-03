@@ -23,18 +23,23 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
 
     private readonly PostgresFixture _postgres = postgres;
     private readonly List<Guid> _createdStopIds = [];
+    private readonly List<Guid> _createdVehicleIds = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        if (_createdStopIds.Count == 0)
+        await using var db = _postgres.CreateDbContext();
+        if (_createdVehicleIds.Count > 0)
         {
-            return;
+            await db.Trips.Where(t => t.VehicleId.HasValue && _createdVehicleIds.Contains(t.VehicleId.Value)).ExecuteDeleteAsync();
+            await db.Vehicles.Where(v => _createdVehicleIds.Contains(v.Id)).ExecuteDeleteAsync();
         }
 
-        await using var db = _postgres.CreateDbContext();
-        await db.Stops.Where(s => _createdStopIds.Contains(s.Id)).ExecuteDeleteAsync();
+        if (_createdStopIds.Count > 0)
+        {
+            await db.Stops.Where(s => _createdStopIds.Contains(s.Id)).ExecuteDeleteAsync();
+        }
     }
 
     [Fact]
@@ -72,6 +77,8 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
     public async Task CreateTrip_ValidToCampusAndFromCampus_Returns201WithOpenSeatsAndUniqueCodes()
     {
         var admin = await SeedUserAsync(UserRole.ADMIN);
+        var ktxVehicle = await SeedVehicleAsync(StopConfiguration.KtxDhqgId);
+        var vinhomesVehicle = await SeedVehicleAsync(StopConfiguration.VinhomesId);
         await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization =
@@ -89,8 +96,10 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             OriginStopId = StopConfiguration.KtxDhqgId,
             DestinationStopId = StopConfiguration.FptuHcmId,
             DepartureTime = departureTo,
+            VehicleId = ktxVehicle.Id,
             Capacity = 45,
             VehicleLabel = "F-Bus 01 (51B-123.45)",
+            PublishNow = true,
         };
 
         var fromCampusReq = new CreateTripRequest
@@ -101,8 +110,10 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             OriginStopId = StopConfiguration.FptuHcmId,
             DestinationStopId = StopConfiguration.VinhomesId,
             DepartureTime = departureFrom,
+            VehicleId = vinhomesVehicle.Id,
             Capacity = 30,
             VehicleLabel = "  ",
+            PublishNow = true,
         };
 
         var res1 = await client.PostAsJsonAsync("/api/v1/admin/trips", toCampusReq, JsonOptions);
@@ -128,7 +139,9 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         Assert.Equal(StopConfiguration.KtxDhqgId, trip1.OriginStop.Id);
         Assert.Equal(StopConfiguration.FptuHcmId, trip1.DestinationStop.Id);
         Assert.Equal("F-Bus 01 (51B-123.45)", trip1.VehicleLabel);
-        Assert.Null(body2.Data.VehicleLabel);
+        Assert.NotNull(trip1.Vehicle);
+        Assert.Equal(ktxVehicle.Id, trip1.Vehicle.Id);
+        Assert.Contains(vinhomesVehicle.LicensePlate, body2.Data.VehicleLabel);
 
         await using var db = _postgres.CreateDbContext();
         var saved = await db.Trips.SingleAsync(t => t.Id == trip1.Id);
@@ -365,7 +378,8 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
 
         foreach (var clock in new[] { from, to })
         {
-            var request = BuildValidRequest(ValidDeparture(now, clock), direction, slotKey: slotKey);
+            var vehicle = await SeedVehicleAsync();
+            var request = BuildValidRequest(ValidDeparture(now, clock), direction, slotKey: slotKey, vehicleId: vehicle.Id);
             var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
@@ -404,8 +418,9 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
 
         // 06:00 giờ VN = 23:00 UTC hôm trước: nếu so theo UTC thì sẽ bị từ chối nhầm.
+        var vehicle = await SeedVehicleAsync();
         var vn = ValidDeparture(factory.TimeProvider.GetUtcNow(), "06:00");
-        var request = BuildValidRequest(vn) with { DepartureTime = vn.ToUniversalTime() };
+        var request = BuildValidRequest(vn, vehicleId: vehicle.Id) with { DepartureTime = vn.ToUniversalTime() };
 
         var response = await client.PostAsJsonAsync("/api/v1/admin/trips", request, JsonOptions);
 
@@ -426,7 +441,9 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
         Guid? originStopId = null,
         Guid? destinationStopId = null,
         int capacity = 45,
-        string slotKey = "SLOT_1_MORNING")
+        string slotKey = "SLOT_1_MORNING",
+        Guid? vehicleId = null,
+        bool publishNow = true)
     {
         var resolvedOrigin = originStopId ?? (direction == TripDirection.TO_CAMPUS ? StopConfiguration.KtxDhqgId : StopConfiguration.FptuHcmId);
         var resolvedDest = destinationStopId ?? (direction == TripDirection.TO_CAMPUS ? StopConfiguration.FptuHcmId : StopConfiguration.KtxDhqgId);
@@ -439,9 +456,33 @@ public sealed class AdminTripsIntegrationTests(PostgresFixture postgres) : IAsyn
             OriginStopId = resolvedOrigin,
             DestinationStopId = resolvedDest,
             DepartureTime = departureTime,
+            VehicleId = vehicleId ?? Guid.NewGuid(),
             Capacity = capacity,
             VehicleLabel = "F-Bus 01",
+            PublishNow = publishNow,
         };
+    }
+
+    private async Task<Vehicle> SeedVehicleAsync(Guid? assignedStopId = null, int capacity = 45, bool isActive = true)
+    {
+        var vehicle = new Vehicle
+        {
+            Id = Guid.NewGuid(),
+            Name = $"Test Bus {Guid.NewGuid():N}"[..20],
+            LicensePlate = $"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}",
+            Color = "Cam",
+            Capacity = capacity,
+            AssignedStopId = assignedStopId,
+            IsActive = isActive,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync();
+        _createdVehicleIds.Add(vehicle.Id);
+        return vehicle;
     }
 
     private async Task<User> SeedUserAsync(UserRole role)

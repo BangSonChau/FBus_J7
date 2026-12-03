@@ -3,13 +3,16 @@ using FBus.Api.Common;
 using FBus.Api.Features.Trips.Dtos;
 using FBus.Api.Features.Trips.Repositories;
 using FBus.Api.Infrastructure.Entities;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FBus.Api.Features.Trips.Services;
 
 public sealed class TripService(TripRepository repository, TimeProvider timeProvider)
 {
+    private const int TripLockHours = 12;
     private const int MaxSlotKeyLength = 30;
-    private const int MaxVehicleLabelLength = 50;
+    private const int MaxVehicleLabelLength = 80;
     private const int MaxReasonLength = 500;
     private const int MaxNotificationTitleLength = 150;
     private const int MaxNotificationMessageLength = 500;
@@ -51,12 +54,211 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
         Guid adminUserId,
         CancellationToken ct = default)
     {
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+        var validated = await ValidateTripUpsertAsync(request, nowUtc, excludeTripId: null, ct);
+
+        if (request.PublishNow && nowUtc >= validated.DepartureTimeUtc.AddHours(-TripLockHours))
+        {
+            throw new AppException(
+                ErrorCodes.BookingWindowClosed,
+                "Không thể công bố ngay chuyến đã vào trong khoảng 12 giờ trước giờ khởi hành.");
+        }
+
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            TripCode = GenerateTripCode(validated.ServiceDate),
+            ServiceDate = validated.ServiceDate,
+            SlotKey = validated.SlotKey,
+            Direction = validated.Direction,
+            OriginStopId = validated.OriginStop.Id,
+            DestinationStopId = validated.DestinationStop.Id,
+            DepartureTime = validated.DepartureTimeUtc,
+            Capacity = validated.Capacity,
+            AvailableSeats = validated.Capacity,
+            NextQueueSeq = 1,
+            VehicleId = validated.Vehicle.Id,
+            VehicleLabel = validated.VehicleLabel,
+            Status = request.PublishNow ? TripStatus.OPEN : TripStatus.DRAFT,
+            CreatedBy = adminUserId,
+            CreatedAt = nowUtc,
+            UpdatedAt = nowUtc,
+        };
+
+        _repository.Add(trip);
+        await SaveWithVehicleConflictHandlingAsync(ct);
+
+        return ToSummaryResponse(trip, validated.OriginStop, validated.DestinationStop, validated.Vehicle, 0);
+    }
+
+    public async Task<TripSummaryResponse> UpdateDraftTripAsync(
+        Guid tripId,
+        CreateTripRequest request,
+        CancellationToken ct = default)
+    {
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status != TripStatus.DRAFT)
+        {
+            throw new AppException(ErrorCodes.InvalidStateTransition, "Chỉ có thể sửa toàn bộ thông tin khi chuyến ở trạng thái DRAFT.");
+        }
+
+        var validated = await ValidateTripUpsertAsync(request, nowUtc, excludeTripId: trip.Id, ct);
+
+        trip.ServiceDate = validated.ServiceDate;
+        trip.SlotKey = validated.SlotKey;
+        trip.Direction = validated.Direction;
+        trip.OriginStopId = validated.OriginStop.Id;
+        trip.DestinationStopId = validated.DestinationStop.Id;
+        trip.DepartureTime = validated.DepartureTimeUtc;
+        trip.Capacity = validated.Capacity;
+        trip.AvailableSeats = validated.Capacity;
+        trip.VehicleId = validated.Vehicle.Id;
+        trip.VehicleLabel = validated.VehicleLabel;
+        trip.UpdatedAt = nowUtc;
+
+        await SaveWithVehicleConflictHandlingAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return ToSummaryResponse(trip, validated.OriginStop, validated.DestinationStop, validated.Vehicle, 0);
+    }
+
+    public async Task DeleteDraftTripAsync(Guid tripId, CancellationToken ct = default)
+    {
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status != TripStatus.DRAFT)
+        {
+            throw new AppException(ErrorCodes.InvalidStateTransition, "Chỉ có thể xóa chuyến ở trạng thái DRAFT.");
+        }
+
+        _repository.Remove(trip);
+        await _repository.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task<TripSummaryResponse> PublishTripAsync(Guid tripId, CancellationToken ct = default)
+    {
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var trip = await _repository.FindByIdForUpdateWithStopsAsync(tripId, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+
+        if (trip.Status != TripStatus.DRAFT)
+        {
+            throw new AppException(ErrorCodes.InvalidStateTransition, "Chỉ có thể công bố chuyến ở trạng thái DRAFT.");
+        }
+
+        if (nowUtc >= trip.DepartureTime.AddHours(-TripLockHours))
+        {
+            throw new AppException(ErrorCodes.BookingWindowClosed, "Chuyến đã vào trong khoảng 12 giờ trước giờ khởi hành.");
+        }
+
+        if (!trip.OriginStop.IsActive || !trip.DestinationStop.IsActive)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Điểm tập kết của chuyến hiện không hoạt động.");
+        }
+
+        if (trip.Vehicle is null || !trip.Vehicle.IsActive)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Xe của chuyến hiện không hoạt động.");
+        }
+
+        trip.Status = TripStatus.OPEN;
+        trip.UpdatedAt = nowUtc;
+
+        await _repository.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return ToSummaryResponse(trip, trip.OriginStop, trip.DestinationStop, trip.Vehicle, 0);
+    }
+
+    public async Task<PublishDayResponse> PublishDayAsync(PublishDayRequest request, CancellationToken ct = default)
+    {
+        if (request.ServiceDate is null)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Thiếu ngày chạy (serviceDate).", new { field = "serviceDate" });
+        }
+
+        var serviceDate = request.ServiceDate.Value;
+        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
+
+        await using var tx = await _repository.BeginTransactionAsync(ct);
+
+        var drafts = await _repository.FindDraftTripsByDateForUpdateAsync(serviceDate, ct);
+        if (drafts.Count == 0)
+        {
+            await tx.CommitAsync(ct);
+            return new PublishDayResponse(serviceDate, 0, []);
+        }
+
+        var failures = new List<PublishFailureDto>();
+        foreach (var trip in drafts)
+        {
+            if (nowUtc >= trip.DepartureTime.AddHours(-TripLockHours))
+            {
+                failures.Add(new PublishFailureDto(trip.TripCode, "WINDOW_CLOSED"));
+            }
+
+            if (!trip.OriginStop.IsActive || !trip.DestinationStop.IsActive)
+            {
+                failures.Add(new PublishFailureDto(trip.TripCode, "STOP_INACTIVE"));
+            }
+
+            if (trip.Vehicle is null || !trip.Vehicle.IsActive)
+            {
+                failures.Add(new PublishFailureDto(trip.TripCode, "VEHICLE_INACTIVE"));
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            var hasWindowClosed = failures.Any(f => f.Reason == "WINDOW_CLOSED");
+            var code = hasWindowClosed ? ErrorCodes.BookingWindowClosed : ErrorCodes.ValidationError;
+            var message = hasWindowClosed
+                ? "Có chuyến đã quá mốc chốt danh sách 12 giờ trước giờ khởi hành."
+                : "Có chuyến có trạm hoặc xe đang tạm ngưng hoạt động.";
+            throw new AppException(code, message, new { failures });
+        }
+
+        foreach (var trip in drafts)
+        {
+            trip.Status = TripStatus.OPEN;
+            trip.UpdatedAt = nowUtc;
+        }
+
+        await _repository.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var responses = drafts
+            .Select(t => ToSummaryResponse(t, t.OriginStop, t.DestinationStop, t.Vehicle, 0))
+            .ToList();
+
+        return new PublishDayResponse(serviceDate, responses.Count, responses);
+    }
+
+    private async Task<ValidatedTripUpsert> ValidateTripUpsertAsync(
+        CreateTripRequest request,
+        DateTimeOffset nowUtc,
+        Guid? excludeTripId,
+        CancellationToken ct)
+    {
         if (request.ServiceDate is null
             || request.Direction is null
             || request.OriginStopId is null
             || request.DestinationStopId is null
             || request.DepartureTime is null
-            || request.Capacity is null)
+            || request.VehicleId is null)
         {
             throw new AppException(ErrorCodes.ValidationError);
         }
@@ -76,16 +278,12 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
                 new { field = "slotKey" });
         }
 
-        var capacity = request.Capacity.Value;
-        if (capacity < 1)
+        if (request.Capacity is < 1)
         {
-            throw new AppException(ErrorCodes.ValidationError, "Sức chứa phải lớn hơn hoặc bằng 1.");
-        }
-
-        var vehicleLabel = string.IsNullOrWhiteSpace(request.VehicleLabel) ? null : request.VehicleLabel.Trim();
-        if (vehicleLabel is not null && vehicleLabel.Length > MaxVehicleLabelLength)
-        {
-            throw new AppException(ErrorCodes.ValidationError, "Nhãn xe tối đa 50 ký tự.");
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                "Sức chứa phải lớn hơn hoặc bằng 1.",
+                new { field = "capacity" });
         }
 
         var originStopId = request.OriginStopId.Value;
@@ -95,7 +293,6 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             throw new AppException(ErrorCodes.ValidationError, "Điểm xuất phát và điểm kết thúc không được trùng nhau.");
         }
 
-        var nowUtc = _timeProvider.GetUtcNow().ToUniversalTime();
         var departureTimeUtc = request.DepartureTime.Value.ToUniversalTime();
         if (departureTimeUtc <= nowUtc)
         {
@@ -137,31 +334,89 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
                 new { field = "departureTime" });
         }
 
-        var serviceDate = request.ServiceDate.Value;
-        var trip = new Trip
+        var vehicle = await _repository.FindVehicleByIdAsync(request.VehicleId.Value, ct)
+            ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy xe.");
+
+        if (!vehicle.IsActive)
         {
-            Id = Guid.NewGuid(),
-            TripCode = GenerateTripCode(serviceDate),
-            ServiceDate = serviceDate,
-            SlotKey = slotKey,
-            Direction = direction,
-            OriginStopId = originStop.Id,
-            DestinationStopId = destinationStop.Id,
-            DepartureTime = departureTimeUtc,
-            Capacity = capacity,
-            AvailableSeats = capacity,
-            NextQueueSeq = 1,
-            VehicleLabel = vehicleLabel,
-            Status = TripStatus.OPEN,
-            CreatedBy = adminUserId,
-            CreatedAt = nowUtc,
-            UpdatedAt = nowUtc,
-        };
+            throw new AppException(ErrorCodes.ValidationError, "Xe hiện không hoạt động.", new { field = "vehicleId" });
+        }
 
-        _repository.Add(trip);
-        await _repository.SaveChangesAsync(ct);
+        var nonCampusStopId = direction == TripDirection.TO_CAMPUS ? originStop.Id : destinationStop.Id;
+        if (vehicle.AssignedStopId.HasValue && vehicle.AssignedStopId.Value != nonCampusStopId)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Xe không thuộc trạm ngoài trường của tuyến này.", new { field = "vehicleId" });
+        }
 
-        return new TripSummaryResponse(
+        var capacity = request.Capacity ?? vehicle.Capacity;
+        if (capacity < 1 || capacity > vehicle.Capacity)
+        {
+            throw new AppException(
+                ErrorCodes.ValidationError,
+                $"Sức chứa phải trong khoảng 1–{vehicle.Capacity} ghế của xe đã chọn.",
+                new { field = "capacity" });
+        }
+
+        var vehicleLabel = string.IsNullOrWhiteSpace(request.VehicleLabel)
+            ? $"{vehicle.Name} ({vehicle.LicensePlate})"
+            : request.VehicleLabel.Trim();
+        if (vehicleLabel.Length > MaxVehicleLabelLength)
+        {
+            throw new AppException(ErrorCodes.ValidationError, $"Nhãn xe tối đa {MaxVehicleLabelLength} ký tự.");
+        }
+
+        var serviceDate = request.ServiceDate.Value;
+        var hasConflict = await _repository.HasActiveVehicleConflictAsync(
+            serviceDate, slotKey, direction, vehicle.Id, excludeTripId, ct);
+        if (hasConflict)
+        {
+            throw new AppException(ErrorCodes.VehicleConflict);
+        }
+
+        return new ValidatedTripUpsert(
+            serviceDate,
+            slotKey,
+            direction,
+            originStop,
+            destinationStop,
+            departureTimeUtc,
+            vehicle,
+            capacity,
+            vehicleLabel);
+    }
+
+    private async Task SaveWithVehicleConflictHandlingAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _repository.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pgEx
+                                           && pgEx.SqlState == PostgresErrorCodes.UniqueViolation
+                                           && pgEx.ConstraintName == "ux_trips_active_slot_vehicle")
+        {
+            throw new AppException(ErrorCodes.VehicleConflict);
+        }
+    }
+
+    private sealed record ValidatedTripUpsert(
+        DateOnly ServiceDate,
+        string SlotKey,
+        TripDirection Direction,
+        Stop OriginStop,
+        Stop DestinationStop,
+        DateTimeOffset DepartureTimeUtc,
+        Vehicle Vehicle,
+        int Capacity,
+        string VehicleLabel);
+
+    private static TripSummaryResponse ToSummaryResponse(
+        Trip trip,
+        Stop originStop,
+        Stop destinationStop,
+        Vehicle? vehicle,
+        int waitlistCount) =>
+        new(
             trip.Id,
             trip.TripCode,
             trip.ServiceDate,
@@ -173,10 +428,12 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             trip.VehicleLabel,
             trip.Capacity,
             trip.AvailableSeats,
-            0,
+            waitlistCount,
             trip.Status,
-            null);
-    }
+            null,
+            vehicle is not null
+                ? new TripVehicleDto(vehicle.Id, vehicle.Name, vehicle.LicensePlate, vehicle.Color, vehicle.Capacity, vehicle.IsActive)
+                : null);
 
     public async Task<TripSummaryResponse> RescheduleTripAsync(
         Guid tripId,
@@ -276,21 +533,7 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
 
         var waitlistCount = activeBookings.Count(b => b.Status == BookingStatus.WAITLISTED);
 
-        return new TripSummaryResponse(
-            trip.Id,
-            trip.TripCode,
-            trip.ServiceDate,
-            trip.SlotKey,
-            trip.Direction,
-            new TripStopDto(trip.OriginStop.Id, trip.OriginStop.Code, trip.OriginStop.Name),
-            new TripStopDto(trip.DestinationStop.Id, trip.DestinationStop.Code, trip.DestinationStop.Name),
-            trip.DepartureTime,
-            trip.VehicleLabel,
-            trip.Capacity,
-            trip.AvailableSeats,
-            waitlistCount,
-            trip.Status,
-            null);
+        return ToSummaryResponse(trip, trip.OriginStop, trip.DestinationStop, trip.Vehicle, waitlistCount);
     }
 
     public async Task<TripSummaryResponse> CancelTripAsync(
@@ -359,21 +602,7 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
         await _repository.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return new TripSummaryResponse(
-            trip.Id,
-            trip.TripCode,
-            trip.ServiceDate,
-            trip.SlotKey,
-            trip.Direction,
-            new TripStopDto(trip.OriginStop.Id, trip.OriginStop.Code, trip.OriginStop.Name),
-            new TripStopDto(trip.DestinationStop.Id, trip.DestinationStop.Code, trip.DestinationStop.Name),
-            trip.DepartureTime,
-            trip.VehicleLabel,
-            trip.Capacity,
-            trip.AvailableSeats,
-            0,
-            trip.Status,
-            null);
+        return ToSummaryResponse(trip, trip.OriginStop, trip.DestinationStop, trip.Vehicle, 0);
     }
 
     private static string BuildNotificationMessage(string prefix, string reason)

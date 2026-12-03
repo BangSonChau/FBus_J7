@@ -11,6 +11,7 @@ public static class ErrorCodes
     public const string TripFull = "TRIP_FULL";
     public const string TargetTripFull = "TARGET_TRIP_FULL";
     public const string SlotConflict = "SLOT_CONFLICT";
+    public const string VehicleConflict = "VEHICLE_CONFLICT";
     public const string InvalidStateTransition = "INVALID_STATE_TRANSITION";
     public const string BookingWindowClosed = "BOOKING_WINDOW_CLOSED";
     public const string CancellationWindowClosed = "CANCELLATION_WINDOW_CLOSED";
@@ -22,7 +23,7 @@ public static class ErrorCodes
         Unauthorized => StatusCodes.Status401Unauthorized,
         ForbiddenRole or BookingBanned => StatusCodes.Status403Forbidden,
         ResourceNotFound => StatusCodes.Status404NotFound,
-        TripFull or TargetTripFull or SlotConflict or InvalidStateTransition => StatusCodes.Status409Conflict,
+        TripFull or TargetTripFull or SlotConflict or VehicleConflict or InvalidStateTransition => StatusCodes.Status409Conflict,
         BookingWindowClosed or CancellationWindowClosed => StatusCodes.Status422UnprocessableEntity,
         _ => StatusCodes.Status500InternalServerError,
     };
@@ -37,6 +38,7 @@ public static class ErrorCodes
         TripFull => "Chuyến xe đã hết chỗ trống.",
         TargetTripFull => "Chuyến muốn đổi sang đã hết chỗ trống.",
         SlotConflict => "Bạn đã có vé khác trong cùng khung giờ và chiều đi.",
+        VehicleConflict => "Xe đã được phân cho một chuyến chưa hủy khác trong cùng khung ca và chiều di chuyển.",
         InvalidStateTransition => "Trạng thái hiện tại không cho phép thao tác này.",
         BookingWindowClosed => "Chuyến đã đóng đăng ký.",
         CancellationWindowClosed => "Đã chốt danh sách, không thể hủy vé (trước giờ chạy 12 giờ).",

@@ -14,6 +14,7 @@ public class ErrorCodesTests
     [InlineData(ErrorCodes.TripFull, 409)]
     [InlineData(ErrorCodes.TargetTripFull, 409)]
     [InlineData(ErrorCodes.SlotConflict, 409)]
+    [InlineData(ErrorCodes.VehicleConflict, 409)]
     [InlineData(ErrorCodes.InvalidStateTransition, 409)]
     [InlineData(ErrorCodes.BookingWindowClosed, 422)]
     [InlineData(ErrorCodes.CancellationWindowClosed, 422)]
