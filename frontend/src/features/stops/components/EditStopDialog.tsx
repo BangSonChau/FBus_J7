@@ -138,6 +138,7 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
 
       <CoordinateFields
         idPrefix="edit-stop"
+        excludeStopId={stop.id}
         latitude={latitude}
         longitude={longitude}
         disabled={updateStop.isPending}
@@ -198,7 +199,7 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
 export function EditStopDialog({ stop, onOpenChange, onUpdated }: EditStopDialogProps) {
   return (
     <Dialog open={stop !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>Cập nhật điểm tập kết</DialogTitle>

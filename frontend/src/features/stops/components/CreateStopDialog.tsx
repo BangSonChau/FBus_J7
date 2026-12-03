@@ -104,7 +104,7 @@ export function CreateStopDialog({ open, onOpenChange, onCreated }: CreateStopDi
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Thêm điểm tập kết mới</DialogTitle>
           <DialogDescription>

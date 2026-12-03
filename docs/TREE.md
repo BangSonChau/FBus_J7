@@ -255,6 +255,8 @@
 ├── docs/
 │   ├── architecture/
 │   │   └── vehicles-fleet-design.md
+│   ├── guides/
+│   │   └── nhap-toa-do-tram.md
 │   ├── product/
 │   │   └── vehicles-fleet-management.md
 │   ├── superpowers/
@@ -430,6 +432,7 @@
 │   │   │   │   │   ├── label.tsx
 │   │   │   │   │   ├── select.tsx
 │   │   │   │   │   └── table.tsx
+│   │   │   │   ├── CoordinatePickerMap.tsx
 │   │   │   │   ├── CuteBusIllustration.tsx
 │   │   │   │   ├── FBusLogo.tsx
 │   │   │   │   ├── RouteMap.tsx
