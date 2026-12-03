@@ -367,7 +367,7 @@
 - **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK` (cập nhật từng phần; không tìm thấy `stopId` trả `404 RESOURCE_NOT_FOUND`).
   - **Tắt trạm** (`isActive = false`): `409 INVALID_STATE_TRANSITION` nếu `isCampus = true` hoặc còn chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` mà trạm là điểm đầu hoặc điểm cuối.
   - **Sửa `name`/`address`** (giá trị thực sự đổi): `409 INVALID_STATE_TRANSITION` nếu còn chuyến `LOCKED`/`BOARDING`. Khi chỉ có chuyến `DRAFT`/`OPEN` thì cho sửa; chuyến `OPEN` có vé active → gửi `STOP_INFO_UPDATED` (1 thông báo/vé, `BR-23`).
-  - `StopResponse` (kể cả `GET /stops`) có thêm `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` liên quan trạm) để giao diện khóa nút tắt và hiển thị cảnh báo.
+  - `StopResponse` (kể cả `GET /stops`) có thêm `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` liên quan trạm) để giao diện khóa nút tắt và hiển thị cảnh báo. Chỉ `ADMIN` nhận số này; vai trò khác nhận `null` (không lộ sự tồn tại của chuyến `DRAFT`).
 
 ### 6.1b. Quản lý danh mục Xe bus (`Vehicles` — `BR-04`)
 - **Danh sách / Lọc xe khả dụng:** `GET /admin/vehicles?stopId=&includeBackup=false&onlyActive=false&serviceDate=&slotKey=&direction=` (`ADMIN`) → `200 OK`

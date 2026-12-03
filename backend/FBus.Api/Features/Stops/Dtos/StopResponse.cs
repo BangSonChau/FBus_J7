@@ -6,4 +6,5 @@ public sealed record StopResponse(
     string Name,
     string? Address,
     bool IsCampus,
-    bool IsActive);
+    bool IsActive,
+    int? ActiveTripCount = null);
