@@ -214,6 +214,8 @@
 │   ├── product/
 │   │   └── vehicles-fleet-management.md
 │   ├── superpowers/
+│   │   ├── plans/
+│   │   │   └── 2026-12-03-fbus-fleet-draft-guards-plan-3.md
 │   │   └── specs/
 │   │       └── 2026-11-30-tech-stack-conventions-workflow-design.md
 │   ├── 01-TOPIC.md

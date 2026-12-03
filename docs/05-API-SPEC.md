@@ -40,13 +40,13 @@
 | `401` | `UNAUTHORIZED` | Chưa đăng nhập, token không hợp lệ/hết hạn hoặc Google ID Token không hợp lệ (`BR-25`). |
 | `403` | `FORBIDDEN_ROLE` | Sai vai trò hoặc không có quyền thao tác tài nguyên (vd `STUDENT`/`COORDINATOR` gọi API dành riêng cho `ADMIN` — `BR-18`, `BR-22`, `BR-27`). |
 | `403` | `BOOKING_BANNED` | Sinh viên đang bị khóa đặt chỗ do vi phạm `NO_SHOW` (`BR-05`, `BR-22`). |
-| `404` | `RESOURCE_NOT_FOUND` | Không tìm thấy chuyến, vé, trạm hoặc thông báo. |
+| `404` | `RESOURCE_NOT_FOUND` | Không tìm thấy chuyến, vé, trạm, xe hoặc thông báo. Chuyến `DRAFT` được coi như **không tồn tại** với `STUDENT`/`COORDINATOR` (đặt vé, chuyển chuyến, roster, chi tiết — `BR-04`). |
 | `409` | `TRIP_FULL` | Hết ghế trống khi `joinWaitlistIfFull = false` (`BR-07`). |
 | `409` | `TARGET_TRIP_FULL` | Chuyến đích đã hết chỗ khi thực hiện Đổi chuyến (`BR-10`). |
 | `409` | `SLOT_CONFLICT` | Đã có 1 vé active ở cùng `(serviceDate, slotKey, direction)` (`BR-09`). |
 | `409` | `VEHICLE_CONFLICT` | Xe đã được phân cho một chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)` (`BR-04`, `BR-18`). |
 | `409` | `INVALID_STATE_TRANSITION` | Trạng thái chuyến hoặc vé không hợp lệ cho thao tác (`BR-18`, `BR-19`). |
-| `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN`, đã quá mốc chốt danh sách `T - 12 giờ`, hoặc ngày chạy vượt quá giới hạn đặt trước `30 ngày` (1 tháng) (`BR-06`). |
+| `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN` (trừ `DRAFT` → `404`), đã quá mốc chốt danh sách `T - 12 giờ`, hoặc ngày chạy vượt quá giới hạn đặt trước `30 ngày` (1 tháng) (`BR-06`). |
 | `422` | `CANCELLATION_WINDOW_CLOSED` | Đã vào trong khoảng `12 giờ` trước giờ chạy (chuyến đã chốt danh sách, nút hủy bị vô hiệu hóa — `BR-12`). |
 | `500` | `INTERNAL_ERROR` | Lỗi hệ thống ngoài dự kiến; không trả chi tiết kỹ thuật cho client. |
 
@@ -59,8 +59,8 @@
 | `POST /trips/{tripId}/bookings`, `GET /bookings/my` | ❌ | ✅ | ❌ | ❌ | Đặt chỗ kiểm tra không bị ban `NO_SHOW` (`BR-05`, `BR-22`). |
 | `POST /bookings/{bookingId}/cancel`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) và trước mốc chốt `T - 12 giờ` (`BR-12`, `BR-27`). |
 | `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
-| `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và danh mục xe theo trạm (`BR-04`). |
-| `POST/PATCH /admin/trips`, `PATCH .../vehicle`, `POST .../cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` mở/đổi giờ/đổi xe/hủy chuyến (`BR-04`, `BR-18`). |
+| `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và danh mục xe (kể cả xe dự phòng) (`BR-04`). |
+| `POST/PUT/PATCH/DELETE /admin/trips...`, `PATCH .../vehicle`, `POST .../publish`, `POST /admin/trips/publish-day`, `POST .../cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tạo/sửa/xóa bản nháp, công bố, đổi giờ/đổi xe/hủy chuyến (`BR-04`, `BR-18`). |
 | `GET /admin/students?search=`, `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tìm sinh viên, xem vi phạm và gỡ khóa (`BR-22`). |
 | `GET /notifications/my`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | ❌ | ✅ | ✅ | ✅ | Chỉ áp dụng trên thông báo của chính người dùng (`BR-24`, `BR-27`). |
 
@@ -156,6 +156,7 @@
   - `originStopId` (optional: `UUID`)
   - `destinationStopId` (optional: `UUID`)
   - `slotKey` (optional: `STRING`)
+  - `includeDraft` (optional, mặc định `false`): chỉ có tác dụng với `ADMIN`; chuyến `DRAFT` **không bao giờ** xuất hiện với `STUDENT`/`COORDINATOR` (tham số bị bỏ qua nếu không phải `ADMIN`).
 - **Response `200 OK`:**
 ```json
 {
@@ -175,7 +176,8 @@
         "name": "F-Bus Vinhomes 01",
         "licensePlate": "51B-123.45",
         "color": "Cam",
-        "capacity": 45
+        "capacity": 45,
+        "isActive": true
       },
       "vehicleLabel": "F-Bus Vinhomes 01 (51B-123.45)",
       "capacity": 45,
@@ -202,6 +204,7 @@
 }
 ```
 - **Xử lý đồng thời & điều kiện thời gian (`BR-06`, `BR-07`):**
+  - Chuyến `DRAFT` coi như không tồn tại → `404 RESOURCE_NOT_FOUND` (không lộ sự tồn tại của bản nháp).
   - Kiểm tra chuyến đang `OPEN`, `now < T - 12 giờ` và `serviceDate <= today + 30 ngày` (vượt ngoài cửa sổ trả `422 BOOKING_WINDOW_CLOSED`).
   - Thực hiện trong DB transaction (row-level lock hoặc atomic `UPDATE trips SET available_seats = available_seats - 1 WHERE id = :tripId AND available_seats > 0 AND status = 'OPEN'`).
   - Nếu có 2 request đồng thời cho ghế cuối (`availableSeats = 1`): chỉ 1 request cập nhật được `availableSeats` về `0` và nhận `CONFIRMED`. Request còn lại thấy `availableSeats == 0`: nếu `joinWaitlistIfFull = true` thì tạo `WAITLISTED` với `queueSeq`; nếu `false` thì trả `409 TRIP_FULL`.
@@ -343,7 +346,7 @@
 ```
   *(Giá trị hợp lệ: `"BOARDED"` | `"NO_SHOW"` | `"CONFIRMED"` để hoàn tác nếu tick nhầm trước khi Complete)*
 - **Response `200 OK`:** Trả về thông tin vé đã cập nhật cùng bộ đếm đối chiếu mới nhất (`boardedCount`, `confirmedCount`, `capacity`).
-- **Quy tắc (`BR-19`):** `start-boarding` chỉ chuyển được từ `LOCKED` sang `BOARDING`; `attendance` chỉ dùng khi chuyến đang `BOARDING` và vé đang `CONFIRMED`/`BOARDED`/`NO_SHOW` (đổi qua lại tự do trước khi hoàn tất; đặt lại cùng trạng thái vẫn `200`). `BOARDED` ghi `boardedAt` + `checkedBy`, `NO_SHOW` ghi `checkedBy` (xóa `boardedAt`), hoàn tác về `CONFIRMED` xóa cả hai. `confirmedCount` là số vé đang chiếm ghế (`CONFIRMED` + `BOARDED` + `NO_SHOW`), nên luôn `boardedCount <= confirmedCount <= capacity`.
+- **Quy tắc (`BR-19`):** `start-boarding` chỉ chuyển được từ `LOCKED` sang `BOARDING` và bị chặn `409 INVALID_STATE_TRANSITION` nếu xe gắn chuyến đang `isActive = false` (Admin phải đổi xe hoặc hủy chuyến; bỏ qua nếu chuyến `vehicleId = null`); `attendance` chỉ dùng khi chuyến đang `BOARDING` và vé đang `CONFIRMED`/`BOARDED`/`NO_SHOW` (đổi qua lại tự do trước khi hoàn tất; đặt lại cùng trạng thái vẫn `200`). `BOARDED` ghi `boardedAt` + `checkedBy`, `NO_SHOW` ghi `checkedBy` (xóa `boardedAt`), hoàn tác về `CONFIRMED` xóa cả hai. `confirmedCount` là số vé đang chiếm ghế (`CONFIRMED` + `BOARDED` + `NO_SHOW`), nên luôn `boardedCount <= confirmedCount <= capacity`.
 - **Mã lỗi (§5.1 – §5.2):** `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE` (chỉ `COORDINATOR`), `404 RESOURCE_NOT_FOUND` (chuyến không tồn tại, hoặc vé không thuộc chuyến), `409 INVALID_STATE_TRANSITION` (chuyến/vé sai trạng thái), `400 VALIDATION_ERROR` (`status` thiếu hoặc không thuộc `BOARDED`/`NO_SHOW`/`CONFIRMED`).
 
 ### 5.3. Hoàn tất chuyến & Chốt No-Show
@@ -362,10 +365,14 @@
 ### 6.1. Tạo & Cập nhật điểm tập kết (`Stops`)
 - **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`) → `201 Created` (trả về chi tiết trạm cùng cấu trúc `StopResponse`; `code` được chuẩn hóa in hoa, trùng `code` hoặc thiếu/sai trường trả `400 VALIDATION_ERROR`).
 - **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK` (cập nhật từng phần; không tìm thấy `stopId` trả `404 RESOURCE_NOT_FOUND`).
+  - **Tắt trạm** (`isActive = false`): `409 INVALID_STATE_TRANSITION` nếu `isCampus = true` hoặc còn chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` mà trạm là điểm đầu hoặc điểm cuối.
+  - **Sửa `name`/`address`** (giá trị thực sự đổi): `409 INVALID_STATE_TRANSITION` nếu còn chuyến `LOCKED`/`BOARDING`. Khi chỉ có chuyến `DRAFT`/`OPEN` thì cho sửa; chuyến `OPEN` có vé active → gửi `STOP_INFO_UPDATED` (1 thông báo/vé, `BR-23`).
+  - `StopResponse` (kể cả `GET /stops`) có thêm `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` liên quan trạm) để giao diện khóa nút tắt và hiển thị cảnh báo.
 
 ### 6.1b. Quản lý danh mục Xe bus (`Vehicles` — `BR-04`)
-- **Danh sách / Lọc xe khả dụng:** `GET /admin/vehicles?stopId=&onlyActive=false&serviceDate=&slotKey=&direction=` (`ADMIN`) → `200 OK`
-  - Trả về danh sách xe (`id`, `name`, `licensePlate`, `color`, `capacity`, `assignedStop: { id, code, name }`, `isActive`, `createdAt`, `updatedAt`).
+- **Danh sách / Lọc xe khả dụng:** `GET /admin/vehicles?stopId=&includeBackup=false&onlyActive=false&serviceDate=&slotKey=&direction=` (`ADMIN`) → `200 OK`
+  - Trả về danh sách xe (`id`, `name`, `licensePlate`, `color`, `capacity`, `assignedStop: { id, code, name } | null`, `isBackup` (= `assignedStop == null`), `isActive`, `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING`), `createdAt`, `updatedAt`).
+  - Khi truyền `stopId`: `includeBackup = true` trả xe của trạm **và** xe dự phòng; `false` (mặc định) chỉ trả xe của trạm.
   - Khi truyền đủ `(serviceDate, slotKey, direction)`: chỉ trả về những xe **chưa gắn** với chuyến nào có `status != CANCELLED` trong tổ hợp đó (phục vụ dropdown ở `OpenTripForm` và dialog Đổi xe).
 - **Thêm xe mới:** `POST /admin/vehicles` (`ADMIN`)
 ```json
@@ -377,12 +384,15 @@
   "assignedStopId": "uuid-vinhomes"
 }
 ```
-  - **Ràng buộc:** `name` (≤ 50), `licensePlate` (≤ 20, chuẩn hóa in hoa, không trùng), `color` (≤ 30), `capacity >= 1`, `assignedStopId` phải tồn tại và có `isCampus = false` (`400 VALIDATION_ERROR` nếu vi phạm, `404 RESOURCE_NOT_FOUND` nếu không thấy trạm).
+  - **Ràng buộc:** `name` (≤ 50), `licensePlate` (≤ 20, chuẩn hóa in hoa, không trùng), `color` (≤ 30), `capacity >= 1`; `assignedStopId` **tùy chọn**: để `null`/bỏ trống = **xe dự phòng** dùng chung mọi trạm; nếu có thì phải tồn tại và có `isCampus = false` (`400 VALIDATION_ERROR` nếu vi phạm, `404 RESOURCE_NOT_FOUND` nếu không thấy trạm).
   - **Response `201 Created`:** Trả về chi tiết xe (`VehicleResponse`).
 - **Cập nhật / Bật-Tắt xe:** `PATCH /admin/vehicles/{vehicleId}` (`name`, `licensePlate`, `color`, `capacity`, `assignedStopId`, `isActive`) → `200 OK`
-  - Không cho giảm `capacity` nhỏ hơn số ghế đã giữ trên chuyến chưa `COMPLETED`/`CANCELLED` của xe đó (`400 VALIDATION_ERROR`); kiểm tra trùng `licensePlate` và `assignedStop.isCampus = false`.
+  - **Tắt xe** (`isActive = false`) luôn được phép; response có `activeTripCount` để giao diện cảnh báo; xe tắt bị chặn công bố và `start-boarding` (`BR-04`).
+  - **Đổi `assignedStopId`** (kể cả trạm ↔ dự phòng) khi xe còn chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` → `400 VALIDATION_ERROR`.
+  - **Giảm `capacity`** nhỏ hơn `bookedSeats` trên chuyến `OPEN`/`LOCKED`/`BOARDING` hoặc nhỏ hơn `trip.capacity` trên chuyến `DRAFT` → `400 VALIDATION_ERROR`.
+  - **Sửa `licensePlate`/`color`** khi xe đang gắn chuyến `LOCKED`/`BOARDING` → `409 INVALID_STATE_TRANSITION`. Kiểm tra trùng `licensePlate` và `assignedStop.isCampus = false`.
 
-### 6.2. Mở đăng ký chuyến mới
+### 6.2. Tạo chuyến mới (bản nháp hoặc công bố ngay)
 - **Endpoint:** `POST /admin/trips`
 - **Role:** `ADMIN`
 - **Request Body:**
@@ -395,11 +405,13 @@
   "destinationStopId": "uuid-fptu",
   "departureTime": "2026-12-01T06:15:00+07:00",
   "vehicleId": "uuid-vehicle-1",
-  "capacity": 45
+  "capacity": 45,
+  "publishNow": false
 }
 ```
-- **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = OPEN`, `availableSeats = capacity`, kèm object `vehicle`).
-- **Ràng buộc xe & sức chứa (`BR-04`):** `vehicleId` bắt buộc; xe phải tồn tại (`404`), đang hoạt động (`isActive = true`), `vehicle.assignedStopId` phải trùng trạm ngoài trường của tuyến (`400 VALIDATION_ERROR` nếu sai), và chưa chạy chuyến nào chưa hủy trong cùng `(serviceDate, slotKey, direction)` (`409 VEHICLE_CONFLICT`). Nếu không truyền `capacity` thì tự lấy `vehicle.capacity`; nếu truyền thì bắt buộc `1 <= capacity <= vehicle.capacity` (`400 VALIDATION_ERROR` nếu vượt sức chứa xe).
+- **`publishNow`** (mặc định `false`): `false` → tạo **`DRAFT`** (chỉ cần `departureTime > now`); `true` → tạo thẳng `OPEN`, yêu cầu thêm `now < departureTime - 12 giờ` (quá mốc → `422 BOOKING_WINDOW_CLOSED`).
+- **Response `201 Created`:** Trả về chi tiết chuyến mới (`status = DRAFT` hoặc `OPEN`, `availableSeats = capacity`, kèm object `vehicle`).
+- **Ràng buộc xe & sức chứa (`BR-04`):** `vehicleId` bắt buộc; xe phải tồn tại (`404`), đang hoạt động (`isActive = true`), `vehicle.assignedStopId` phải là `null` (xe dự phòng) hoặc trùng trạm ngoài trường của tuyến (`400 VALIDATION_ERROR` nếu sai), và chưa chạy chuyến nào chưa hủy (kể cả `DRAFT`) trong cùng `(serviceDate, slotKey, direction)` (`409 VEHICLE_CONFLICT`, bắt cả khi 2 request song song nhờ unique index). Nếu không truyền `capacity` thì tự lấy `vehicle.capacity`; nếu truyền thì bắt buộc `1 <= capacity <= vehicle.capacity` (`400 VALIDATION_ERROR` nếu vượt sức chứa xe).
 - **Ràng buộc giờ theo Slot (`BR-03`):** `slotKey` phải thuộc 4 khung ca cấu hình trong hệ thống (`SLOT_1_MORNING` `07:00–09:15`, `SLOT_2_MORNING` `09:30–11:45`, `SLOT_3_AFTERNOON` `12:30–14:45`, `SLOT_4_EVENING` `15:00–17:15`). `departureTime` (tính theo `+07:00`) phải nằm trong `[slotStart - 90p, slotStart - 30p]` với `TO_CAMPUS`, hoặc `[slotEnd + 15p, slotEnd + 60p]` với `FROM_CAMPUS` — sai trả `400 VALIDATION_ERROR`.
 
 | `slotKey` | Giờ ca | `TO_CAMPUS` | `FROM_CAMPUS` |
@@ -409,16 +421,30 @@
 | `SLOT_3_AFTERNOON` | 12:30–14:45 | 11:00–12:00 | 15:00–15:45 |
 | `SLOT_4_EVENING` | 15:00–17:15 | 13:30–14:30 | 17:30–18:15 |
 
-### 6.3. Cập nhật giờ chạy, Đổi xe hoặc Hủy chuyến
-- **Đổi giờ chạy:** `PATCH /admin/trips/{tripId}` (`ADMIN`)
+### 6.2b. Vòng đời bản nháp (`DRAFT`) — Sửa, Xóa, Công bố
+- **Sửa bản nháp:** `PUT /admin/trips/{tripId}` (`ADMIN`) — thay toàn bộ thông tin (`serviceDate`, `slotKey`, `direction`, `originStopId`, `destinationStopId`, `departureTime`, `vehicleId`, `capacity`) với cùng ràng buộc như `POST` (kiểm tra lại trùng xe, trừ chính chuyến này). Chỉ chuyến `DRAFT`; khác `DRAFT` → `409 INVALID_STATE_TRANSITION`. Trả `200 OK` (`TripSummaryResponse`).
+- **Xóa bản nháp:** `DELETE /admin/trips/{tripId}` (`ADMIN`) → `204 No Content`; xóa hẳn khỏi DB và giải phóng xe ngay. Chỉ chuyến `DRAFT` (khác → `409 INVALID_STATE_TRANSITION`).
+- **Công bố một chuyến:** `POST /admin/trips/{tripId}/publish` (`ADMIN`) → `200 OK`, chuyển `DRAFT → OPEN`. Yêu cầu `now < departureTime - 12 giờ` (quá mốc → `422 BOOKING_WINDOW_CLOSED`) và trạm + xe `isActive = true` (không → `400 VALIDATION_ERROR`); chuyến không phải `DRAFT` → `409 INVALID_STATE_TRANSITION`.
+- **Công bố tất cả bản nháp trong ngày:** `POST /admin/trips/publish-day` (`ADMIN`, body `{ "serviceDate": "YYYY-MM-DD" }`) → `200 OK`. Chạy trong **một transaction, tất cả hoặc không**: validate mọi chuyến `DRAFT` của ngày đó trước khi ghi. Có chuyến quá mốc `T - 12 giờ` → `422 BOOKING_WINDOW_CLOSED`; nếu không và có trạm/xe `isActive = false` → `400 VALIDATION_ERROR`. Lỗi luôn kèm `error.details.failures = [{ "tripCode": "...", "reason": "WINDOW_CLOSED" | "STOP_INACTIVE" | "VEHICLE_INACTIVE" }]` liệt kê **đủ** chuyến lỗi; khi lỗi, không chuyến nào đổi trạng thái.
+- **Mã lỗi chung:** `400`, `401`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`, `409 VEHICLE_CONFLICT`, `422 BOOKING_WINDOW_CLOSED`.
+
+### 6.3. Cập nhật giờ chạy / sức chứa, Đổi xe hoặc Hủy chuyến
+> Việc được phép ở từng trạng thái theo **ma trận sửa chuyến** ở `BR-18` (`DRAFT` dùng `PUT`/`DELETE` ở §6.2b).
+
+- **Đổi giờ chạy / sức chứa:** `PATCH /admin/trips/{tripId}` (`ADMIN`)
 ```json
 {
   "departureTime": "2026-12-01T06:30:00+07:00",
+  "capacity": 40,
   "reason": "Xe bảo trì nhẹ, lùi giờ xuất phát 15 phút"
 }
 ```
-  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự); `departureTime` phải ở tương lai, **cùng `serviceDate` theo giờ Việt Nam (`+07:00`)** và nằm trong khung giờ hợp lệ của `(slotKey, direction)` (`BR-03`). Chỉ đổi được chuyến chưa `COMPLETED`/`CANCELLED`; đặt lại `reminderSentAt = null` và giữ nguyên trạng thái (không tự mở lại chuyến `LOCKED`).
-  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi đổi giờ (`TripSummaryResponse`).
+  - **Trường:** `departureTime?`, `capacity?`, `reason?` — cần ít nhất 1 trường (`400 VALIDATION_ERROR` nếu rỗng). `reason` (≤ 500 ký tự) bắt buộc **khi và chỉ khi** `departureTime` khác giờ cũ; gửi đúng giờ cũ = không đổi (không thông báo, không reset nhắc).
+  - **Đổi giờ — mọi trạng thái:** cùng `serviceDate` theo giờ Việt Nam (`+07:00`), nằm trong khung giờ hợp lệ của `(slotKey, direction)` (`BR-03`); reset `reminderSentAt = null`; gửi `TRIP_RESCHEDULED`.
+  - **`OPEN`:** thêm điều kiện `now < departureTime_mới - 12 giờ` (không → `400 VALIDATION_ERROR`, vì sinh viên đang giữ vé sẽ mất quyền hủy ngoài ý muốn). Sửa `capacity` được khi `bookedSeats <= capacity <= vehicle.capacity` (`400` nếu sai); tăng ghế khi `now < T - 12 giờ` và có `WAITLISTED` → đẩy hàng chờ theo `BR-14`.
+  - **`LOCKED`:** chỉ cho dời **trễ hơn** (`departureTime_mới > departureTime_cũ`, sớm hơn → `400 VALIDATION_ERROR`); chuyến **giữ `LOCKED`** (không mở lại, nút Hủy vé vẫn khóa); thông báo nêu rõ danh sách đã chốt, không hủy vé được. Sửa `capacity` → `409 INVALID_STATE_TRANSITION`.
+  - **`BOARDING`**, **`DRAFT`**, **`COMPLETED`**, **`CANCELLED`:** `409 INVALID_STATE_TRANSITION`.
+  - **Response `200 OK`:** Trả về chi tiết chuyến sau khi cập nhật (`TripSummaryResponse`).
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
 - **Đổi xe chạy chuyến:** `PATCH /admin/trips/{tripId}/vehicle` (`ADMIN`)
 ```json
@@ -427,8 +453,8 @@
   "reason": "Xe 51B-123.45 báo bảo trì đột xuất, đổi sang xe 51B-678.90"
 }
 ```
-  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ đổi được chuyến chưa `COMPLETED`/`CANCELLED` (`409 INVALID_STATE_TRANSITION`). Xe mới phải tồn tại (`404`), đang hoạt động (`isActive = true`), đúng trạm ngoài trường của tuyến, và `newVehicle.capacity >= bookedSeats` (`trip.capacity - trip.availableSeats`, sai → `400 VALIDATION_ERROR`); nếu xe mới đã gắn chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)` → `409 VEHICLE_CONFLICT`.
-  - **Hiệu ứng:** Khóa dòng trip (`FOR UPDATE`), cập nhật `vehicleId`, `vehicleLabel`, `capacity = newVehicle.capacity`, `availableSeats = newVehicle.capacity - bookedSeats`; nếu chuyến đang `OPEN` trước `T - 12 giờ`, dư ghế mới và có `WAITLISTED` thì tự động đẩy hàng chờ theo `BR-14`; gửi `TRIP_VEHICLE_CHANGED` cho toàn bộ vé active (`CONFIRMED`/`WAITLISTED`) trong cùng transaction.
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ đổi được chuyến `OPEN`, `LOCKED` hoặc `BOARDING` (`DRAFT`/`COMPLETED`/`CANCELLED` → `409 INVALID_STATE_TRANSITION`; `DRAFT` dùng `PUT`). Xe mới phải tồn tại (`404`), đang hoạt động (`isActive = true`), là xe dự phòng hoặc thuộc trạm ngoài trường của tuyến, và `newVehicle.capacity >= bookedSeats` (`trip.capacity - trip.availableSeats`, áp dụng thống nhất mọi trạng thái; sai → `400 VALIDATION_ERROR`); nếu xe mới đã gắn chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)` → `409 VEHICLE_CONFLICT`. Chuyến cũ `vehicleId = null` vẫn đổi được.
+  - **Hiệu ứng:** Khóa dòng trip (`FOR UPDATE`), cập nhật `vehicleId`, `vehicleLabel`, `capacity = newVehicle.capacity`, `availableSeats = newVehicle.capacity - bookedSeats`; **chỉ khi** chuyến đang `OPEN` và `now < T - 12 giờ`, dư ghế mới và có `WAITLISTED` thì đẩy hàng chờ theo `BR-14`. Ở `LOCKED`/`BOARDING`, `availableSeats` tăng nhưng **không** đẩy ai và **không** mở đặt chỗ (đặt vé mới vẫn `422`). Gửi `TRIP_VEHICLE_CHANGED` cho toàn bộ vé active (`CONFIRMED`/`WAITLISTED`) trong cùng transaction.
   - **Response `200 OK`:** Trả về chi tiết chuyến sau khi đổi xe (`TripSummaryResponse`).
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`, `409 VEHICLE_CONFLICT`.
 - **Hủy chuyến:** `POST /admin/trips/{tripId}/cancel` (`ADMIN`)
@@ -437,7 +463,7 @@
   "reason": "Điều chỉnh lịch xe do mưa bão"
 }
 ```
-  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ hủy được chuyến `OPEN`, `LOCKED` hoặc `BOARDING` (`COMPLETED` / `CANCELLED` → `409 INVALID_STATE_TRANSITION`). Toàn bộ vé `CONFIRMED` và `WAITLISTED` chuyển `CANCELLED` (`cancelledAt`), không tính `NoShowViolation`; vé `BOARDED`/`NO_SHOW` giữ nguyên.
+  - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự). Chỉ hủy được chuyến `OPEN`, `LOCKED` hoặc `BOARDING` (`DRAFT` dùng Xóa; `COMPLETED` / `CANCELLED` → `409 INVALID_STATE_TRANSITION`). Toàn bộ vé `CONFIRMED` và `WAITLISTED` chuyển `CANCELLED` (`cancelledAt`), không tính `NoShowViolation`; vé `BOARDED`/`NO_SHOW` giữ nguyên.
   - **Response `200 OK`:** Trả về chi tiết chuyến sau khi hủy (`TripSummaryResponse`, `status = CANCELLED`, `waitlistCount = 0`).
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`, `409 INVALID_STATE_TRANSITION`.
 - **Hiệu ứng:** Tạo `Notification` (`TRIP_RESCHEDULED`, `TRIP_VEHICLE_CHANGED` hoặc `TRIP_CANCELLED`) cho toàn bộ sinh viên có vé active trên chuyến (`BR-18`, `BR-23`).
