@@ -191,3 +191,17 @@
   - **Giờ đến dự kiến:** `estimatedArrivalTime = departureTime + duration_seconds` của tuyến thuộc trạm ngoài trường của chuyến (điểm đầu nếu `TO_CAMPUS`, điểm cuối nếu `FROM_CAMPUS`). Đây là thời gian lúc đường thoáng nên giao diện luôn gọi là **"dự kiến"**, không phải cam kết. Trạm chưa có tuyến thì **không có giờ đến** (`null`) và giao diện ẩn dòng giờ đến cùng nút "Xem tuyến".
   - **Đổi tọa độ trạm** (giá trị thực sự đổi) → xóa tuyến đã lưu trong cùng lần lưu, để không dùng dữ liệu lỗi thời; giờ đến biến mất cho tới khi tính lại. Trạm ngoài trường đổi tọa độ chỉ xóa tuyến của chính nó; **trạm trường** (`isCampus`) đổi tọa độ thì xóa **mọi** tuyến, vì trường là điểm cuối của tất cả tuyến. Gửi lại đúng tọa độ cũ thì giữ tuyến.
   - **Dịch vụ tính đường lỗi, quá 10 giây hoặc thiếu khóa cấu hình** → `503 SERVICE_UNAVAILABLE` kèm thông báo tiếng Việt; không ảnh hưởng đặt vé, tra cứu hay các thao tác khác.
+
+## Nhóm 9: Gợi ý đổi xe tối ưu chi phí (`BR-29`)
+
+- **BR-29 (Gợi ý đổi xe cho `ADMIN`):**
+  - **Chỉ gợi ý, không tự đổi:** hệ thống tính theo yêu cầu khi `ADMIN` xem (`GET /admin/vehicle-suggestions?serviceDate=`), không lưu kết quả, không có worker. Gợi ý chỉ có hiệu lực khi `ADMIN` bấm "Áp dụng", lúc đó dùng đúng chức năng đổi xe sẵn có (`PATCH /admin/trips/{tripId}/vehicle`, `BR-04`) với `reason` tự điền "Gợi ý hệ thống: …"; mọi ràng buộc và thông báo `TRIP_VEHICLE_CHANGED` của chức năng đó giữ nguyên.
+  - **Dữ liệu đầu vào:** xe có `fuelConsumptionLitersPer100Km` và `averageSpeedKmh` (cùng nullable; xe thiếu một trong hai không tham gia gợi ý). Chuyến phải có tuyến đã lưu của trạm ngoài trường (`BR-28`); thiếu tuyến thì **không gợi ý** (không đoán).
+  - **Chi phí xăng của một chuyến** = `quãng đường tuyến (km) × fuelConsumptionLitersPer100Km ÷ 100 × Fleet:FuelPricePerLiter`. Giá xăng mặc định chỉ là giả định, `ADMIN` chỉnh trong cấu hình. Mọi con số tiền hiển thị là **ước tính**.
+  - **Hai loại gợi ý:**
+    - `WAITLIST_RESCUE`: chỉ cho chuyến `OPEN` và **trước `T − 12 giờ`** đang có vé `WAITLISTED` (sau mốc này hàng chờ đã hết hạn, `BR-12`, `BR-17`). Xe mới phải chứa được số vé đã giữ cộng số người chờ.
+    - `FUEL_SAVING`: xe hiện tại dư nhiều chỗ và có xe nhỏ hơn rẻ xăng hơn. Chuyến `OPEN` phải chừa chỗ cho người đặt thêm: số ghế xe mới ≥ vé đã giữ × (1 + `Fleet:SeatHeadroomRatio`, mặc định 0,2), tối thiểu +2; chuyến `LOCKED` không cần chừa. Chỉ gợi ý khi tiết kiệm ≥ `Fleet:MinSavingRatio` (mặc định 10%).
+  - **Xe ứng viên hợp lệ:** đang hoạt động; là xe dự phòng hoặc thuộc đúng trạm ngoài trường của chuyến (`BR-04`); chưa gắn chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)`; sức chứa ≥ số ghế đã giữ (`capacity − availableSeats`).
+  - **Tối ưu theo nhóm `(serviceDate, slotKey, direction)`:** các chuyến cùng nhóm được gán xe cùng lúc theo bài toán gán chi phí nhỏ nhất, nên một xe không được gợi ý cho hai chuyến. "Giữ xe hiện tại" luôn là lựa chọn hợp lệ nên kết quả không bao giờ tệ hơn hiện trạng; không gợi ý đổi qua đổi lại.
+  - **Không gây mất chỗ:** gợi ý không bao giờ chọn xe có sức chứa nhỏ hơn số vé đã giữ.
+  - **Giờ đến dự kiến:** khi xe của chuyến có `averageSpeedKmh`, `estimatedArrivalTime = departureTime + quãng đường ÷ vận tốc`; ngược lại dùng `duration_seconds` của tuyến như `BR-28`.

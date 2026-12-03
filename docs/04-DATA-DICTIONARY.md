@@ -129,6 +129,8 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | `capacity` | `INT` | Có | `CHECK (capacity >= 1)` | Số ghế thiết kế thật của xe. |
 | `assigned_stop_id` | `UUID` | **Không** | `FK -> stops.id`, `NULL` được phép; khi có giá trị phải là trạm `is_campus = false` | Trạm ngoài trường xe phụ trách; **`NULL` = xe dự phòng dùng chung mọi trạm**. |
 | `is_active` | `BOOLEAN` | Có | Default `true` | Xe còn khai thác hay tạm ngưng/bảo trì. |
+| `fuel_consumption_liters_per_100km` | `NUMERIC(5,2)` | **Không** | `NULL` được phép; `CHECK (fuel_consumption_liters_per_100km > 0)` khi có giá trị | Mức tiêu hao nhiên liệu (lít/100 km); dùng cho gợi ý đổi xe (`BR-29`). Xe để `NULL` không tham gia gợi ý. |
+| `average_speed_kmh` | `NUMERIC(5,2)` | **Không** | `NULL` được phép; `CHECK (average_speed_kmh > 0)` khi có giá trị | Vận tốc trung bình (km/h); tính giờ đến dự kiến (`BR-28`, `BR-29`). Xe để `NULL` dùng thời gian tuyến đã lưu và không tham gia gợi ý. |
 | `created_at` | `DATETIME` | Có | Default `now()` | Thời điểm tạo bản ghi xe. |
 | `updated_at` | `DATETIME` | Có | Default `now()` | Thời điểm cập nhật gần nhất. |
 

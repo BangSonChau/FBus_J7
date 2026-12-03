@@ -63,6 +63,7 @@
 | `GET /stops/routes` | ❌ | ✅ | ✅ | ✅ | Chỉ đọc tuyến đã lưu sẵn (`BR-28`). |
 | `POST /admin/stops/{stopId}/route/refresh` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tính lại tuyến (`BR-28`). |
 | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và danh mục xe (kể cả xe dự phòng) (`BR-04`). |
+| `GET /admin/vehicle-suggestions` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` xem gợi ý đổi xe; áp dụng gợi ý dùng `PATCH /admin/trips/{tripId}/vehicle` (`BR-29`). |
 | `POST/PUT/PATCH/DELETE /admin/trips...`, `PATCH .../vehicle`, `POST .../publish`, `POST /admin/trips/publish-day`, `POST .../cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tạo/sửa/xóa bản nháp, công bố, đổi giờ/đổi xe/hủy chuyến (`BR-04`, `BR-18`). |
 | `GET /admin/students?search=`, `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tìm sinh viên, xem vi phạm và gỡ khóa (`BR-22`). |
 | `GET /notifications/my`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | ❌ | ✅ | ✅ | ✅ | Chỉ áp dụng trên thông báo của chính người dùng (`BR-24`, `BR-27`). |
@@ -218,7 +219,7 @@
   ]
 }
 ```
-- `estimatedArrivalTime` = `departureTime` + thời gian tuyến đã lưu của trạm ngoài trường (`BR-28`); là `null` khi trạm chưa có tuyến. Chỉ `GET /trips` điền trường này; các phản hồi `ADMIN` khác (tạo, công bố, đổi giờ…) để `null`.
+- `estimatedArrivalTime` = `departureTime` + thời gian tuyến đã lưu của trạm ngoài trường (`BR-28`); là `null` khi trạm chưa có tuyến. Khi xe của chuyến có `averageSpeedKmh` thì thời gian = quãng đường tuyến ÷ vận tốc xe (`BR-29`); thông số xe không lộ cho sinh viên. Chỉ `GET /trips` điền trường này; các phản hồi `ADMIN` khác (tạo, công bố, đổi giờ…) để `null`.
 
 ---
 
@@ -404,7 +405,7 @@
 
 ### 6.1b. Quản lý danh mục Xe bus (`Vehicles` — `BR-04`)
 - **Danh sách / Lọc xe khả dụng:** `GET /admin/vehicles?stopId=&includeBackup=false&onlyActive=false&serviceDate=&slotKey=&direction=` (`ADMIN`) → `200 OK`
-  - Trả về danh sách xe (`id`, `name`, `licensePlate`, `color`, `capacity`, `assignedStop: { id, code, name } | null`, `isBackup` (= `assignedStop == null`), `isActive`, `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING`), `createdAt`, `updatedAt`).
+  - Trả về danh sách xe (`id`, `name`, `licensePlate`, `color`, `capacity`, `assignedStop: { id, code, name } | null`, `isBackup` (= `assignedStop == null`), `isActive`, `fuelConsumptionLitersPer100Km` (số thực hoặc `null`), `averageSpeedKmh` (số thực hoặc `null`), `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING`), `createdAt`, `updatedAt`).
   - Khi truyền `stopId`: `includeBackup = true` trả xe của trạm **và** xe dự phòng; `false` (mặc định) chỉ trả xe của trạm.
   - Khi truyền đủ `(serviceDate, slotKey, direction)`: chỉ trả về những xe **chưa gắn** với chuyến nào có `status != CANCELLED` trong tổ hợp đó (phục vụ dropdown ở `OpenTripForm` và dialog Đổi xe).
 - **Thêm xe mới:** `POST /admin/vehicles` (`ADMIN`)
@@ -414,12 +415,16 @@
   "licensePlate": "51B-123.45",
   "color": "Cam",
   "capacity": 45,
-  "assignedStopId": "uuid-vinhomes"
+  "assignedStopId": "uuid-vinhomes",
+  "fuelConsumptionLitersPer100Km": 22.5,
+  "averageSpeedKmh": 30
 }
 ```
   - **Ràng buộc:** `name` (≤ 50), `licensePlate` (≤ 20, chuẩn hóa in hoa, không trùng), `color` (≤ 30), `capacity >= 1`; `assignedStopId` **tùy chọn**: để `null`/bỏ trống = **xe dự phòng** dùng chung mọi trạm; nếu có thì phải tồn tại và có `isCampus = false` (`400 VALIDATION_ERROR` nếu vi phạm, `404 RESOURCE_NOT_FOUND` nếu không thấy trạm).
+  - **Thông số vận hành (tùy chọn, `BR-29`):** `fuelConsumptionLitersPer100Km` trong `(0, 100]` và `averageSpeedKmh` trong `(0, 150]`; bỏ trống hoặc `null` = chưa khai báo (xe không tham gia gợi ý đổi xe, giờ đến dự kiến dùng thời gian tuyến). Giá trị ≤ 0, vượt khoảng hoặc không phải số hữu hạn → `400 VALIDATION_ERROR`.
   - **Response `201 Created`:** Trả về chi tiết xe (`VehicleResponse`).
-- **Cập nhật / Bật-Tắt xe:** `PATCH /admin/vehicles/{vehicleId}` (`name`, `licensePlate`, `color`, `capacity`, `assignedStopId`, `isActive`) → `200 OK`
+- **Cập nhật / Bật-Tắt xe:** `PATCH /admin/vehicles/{vehicleId}` (`name`, `licensePlate`, `color`, `capacity`, `assignedStopId`, `isActive`, `fuelConsumptionLitersPer100Km`, `averageSpeedKmh`) → `200 OK`
+  - **Thông số vận hành:** không gửi trường = giữ nguyên; gửi `null` tường minh = xóa về chưa khai báo (cùng cách với `assignedStopId`); kiểm tra khoảng như khi thêm xe. Đổi hai trường này luôn được phép, kể cả khi xe đang gắn chuyến.
   - **Tắt xe** (`isActive = false`) luôn được phép; response có `activeTripCount` để giao diện cảnh báo; xe tắt bị chặn công bố và `start-boarding` (`BR-04`).
   - **Đổi `assignedStopId`** (kể cả trạm ↔ dự phòng) khi xe còn chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` → `400 VALIDATION_ERROR`.
   - **Giảm `capacity`** nhỏ hơn `bookedSeats` trên chuyến `OPEN`/`LOCKED`/`BOARDING` hoặc nhỏ hơn `trip.capacity` trên chuyến `DRAFT` → `400 VALIDATION_ERROR`.
@@ -515,6 +520,31 @@
   - **Ràng buộc:** `reason` bắt buộc (tối đa 500 ký tự), chỉ ghi vào log hệ thống kèm `adminId` và `studentId` (chưa lưu DB); gỡ khóa cho sinh viên không đang bị khóa vẫn trả `200 OK` (idempotent) và giữ nguyên các bản ghi `NoShowViolation`.
   - **Response `200 OK`:** `{ "studentId": "...", "bookingBannedUntil": null }` (`BR-22`).
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`.
+
+### 6.5. Gợi ý đổi xe (`BR-29`)
+- **Endpoint:** `GET /admin/vehicle-suggestions?serviceDate=YYYY-MM-DD` (`ADMIN`) → `200 OK`
+  - **Tham số:** `serviceDate` bắt buộc, đúng định dạng ngày; thiếu hoặc sai → `400 VALIDATION_ERROR`.
+  - **Tính theo yêu cầu, không lưu:** không đổi dữ liệu nào; gọi lại có thể ra kết quả khác khi hàng chờ hoặc đội xe thay đổi.
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "tripId": "uuid-trip",
+      "tripCode": "TRIP-20261210-0600-VH",
+      "kind": "FUEL_SAVING",
+      "currentVehicle": { "id": "uuid-v1", "name": "F-Bus 45 chỗ", "licensePlate": "51B-123.45", "capacity": 45 },
+      "suggestedVehicle": { "id": "uuid-v2", "name": "F-Bus 16 chỗ", "licensePlate": "51B-678.90", "capacity": 16 },
+      "reason": "Chuyến có 7 vé; xe 16 chỗ vẫn chừa 9 ghế cho người đặt thêm.",
+      "estimatedSavingVnd": 85000
+    }
+  ]
+}
+```
+  - **`kind`:** `WAITLIST_RESCUE` (có người chờ, xe lớn hơn cứu được; `estimatedSavingVnd = null`) hoặc `FUEL_SAVING` (xe nhỏ hơn rẻ xăng hơn; `estimatedSavingVnd` là **ước tính** tiền xăng tiết kiệm). Mỗi chuyến tối đa một gợi ý; không có gợi ý thì trả mảng rỗng.
+  - **Quy tắc tính** (xe ứng viên, ngưỡng `Fleet:SeatHeadroomRatio` / `Fleet:MinSavingRatio` / `Fleet:FuelPricePerLiter`, gán xe cho nhóm `(serviceDate, slotKey, direction)`): xem `BR-29`. Chuyến thiếu tuyến đã lưu, xe thiếu thông số vận hành bị bỏ qua.
+  - **Áp dụng gợi ý:** gọi `PATCH /admin/trips/{tripId}/vehicle` (§6.3) với `vehicleId = suggestedVehicle.id` và `reason` bắt đầu "Gợi ý hệ thống: "; mọi ràng buộc, `409 VEHICLE_CONFLICT` và thông báo `TRIP_VEHICLE_CHANGED` do endpoint đó quyết định. Không có mã lỗi mới.
+  - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`.
 
 ---
 
