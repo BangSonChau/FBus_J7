@@ -393,9 +393,13 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
                     b.Property<string>("VehicleLabel")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("vehicle_label");
 
                     b.Property<int>("Version")
@@ -428,6 +432,14 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.HasIndex("TripCode")
                         .IsUnique()
                         .HasDatabaseName("ix_trips_trip_code");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_trips_vehicle_id");
+
+                    b.HasIndex("ServiceDate", "SlotKey", "Direction", "VehicleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trips_active_slot_vehicle")
+                        .HasFilter("status <> 'CANCELLED' AND vehicle_id IS NOT NULL");
 
                     b.ToTable("trips", null, t =>
                         {
@@ -505,6 +517,73 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_users_student_code");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Vehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedStopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_stop_id");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("LicensePlate")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("license_plate");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicles");
+
+                    b.HasIndex("AssignedStopId")
+                        .HasDatabaseName("ix_vehicles_assigned_stop_id");
+
+                    b.HasIndex("LicensePlate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vehicles_license_plate");
+
+                    b.ToTable("vehicles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicles_capacity_positive", "capacity >= 1");
+                        });
                 });
 
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Booking", b =>
@@ -617,11 +696,30 @@ namespace FBus.Api.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_trips_stops_origin_stop_id");
 
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Vehicle", "Vehicle")
+                        .WithMany("Trips")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trips_vehicles_vehicle_id");
+
                     b.Navigation("Creator");
 
                     b.Navigation("DestinationStop");
 
                     b.Navigation("OriginStop");
+
+                    b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Vehicle", b =>
+                {
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Stop", "AssignedStop")
+                        .WithMany()
+                        .HasForeignKey("AssignedStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vehicles_stops_assigned_stop_id");
+
+                    b.Navigation("AssignedStop");
                 });
 
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Trip", b =>
@@ -634,6 +732,11 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.Navigation("Bookings");
 
                     b.Navigation("CreatedTrips");
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Vehicle", b =>
+                {
+                    b.Navigation("Trips");
                 });
 #pragma warning restore 612, 618
         }

@@ -449,6 +449,166 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
             Message = "Xe sẽ đón bạn sau 45 phút."
         };
 
+    [Fact]
+    public async Task Vehicles_DuplicateLicensePlate_ThrowsUniqueViolation()
+    {
+        await using var db = fixture.CreateDbContext();
+        var plate = $"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}";
+        db.Vehicles.Add(BuildVehicle(plate, StopConfiguration.VinhomesId));
+        await db.SaveChangesAsync();
+
+        db.Vehicles.Add(BuildVehicle(plate, StopConfiguration.KtxDhqgId));
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgEx.SqlState);
+        Assert.Equal("ux_vehicles_license_plate", pgEx.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Vehicles_AllowsNullAssignedStopIdForBackupPool()
+    {
+        await using var db = fixture.CreateDbContext();
+        var vehicle = BuildVehicle($"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}", assignedStopId: null);
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync();
+
+        await using var check = fixture.CreateDbContext();
+        var saved = await check.Vehicles.AsNoTracking().SingleAsync(v => v.Id == vehicle.Id);
+        Assert.Null(saved.AssignedStopId);
+        Assert.True(saved.IsActive);
+    }
+
+    [Fact]
+    public async Task Vehicles_CapacityBelowOne_ThrowsCheckViolation()
+    {
+        await using var db = fixture.CreateDbContext();
+        var vehicle = BuildVehicle($"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}", capacity: 0);
+        db.Vehicles.Add(vehicle);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+        Assert.Equal("ck_vehicles_capacity_positive", pgEx.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Trips_DraftAndOpenCollideOnSameVehicleSlotDirection_AndCancelledFreesVehicle()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var vehicle = BuildVehicle($"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}", StopConfiguration.VinhomesId);
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync();
+
+        var date = new DateOnly(2031, 3, 1);
+        var draftTrip = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        draftTrip.Status = TripStatus.DRAFT;
+        draftTrip.VehicleId = vehicle.Id;
+        db.Trips.Add(draftTrip);
+        await db.SaveChangesAsync();
+
+        var openTrip = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        openTrip.Status = TripStatus.OPEN;
+        openTrip.VehicleId = vehicle.Id;
+        db.Trips.Add(openTrip);
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, pgEx.SqlState);
+        Assert.Equal("ux_trips_active_slot_vehicle", pgEx.ConstraintName);
+
+        // Detach colliding openTrip, cancel draftTrip, then openTrip with same vehicle succeeds.
+        db.Entry(openTrip).State = EntityState.Detached;
+        draftTrip.Status = TripStatus.CANCELLED;
+        await db.SaveChangesAsync();
+
+        var replacementTrip = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        replacementTrip.Status = TripStatus.OPEN;
+        replacementTrip.VehicleId = vehicle.Id;
+        db.Trips.Add(replacementTrip);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Trips_SameVehicleDifferentDirection_Allowed()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var vehicle = BuildVehicle($"51B-{Random.Shared.Next(100, 999)}.{Random.Shared.Next(10, 99)}", StopConfiguration.VinhomesId);
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync();
+
+        var date = new DateOnly(2031, 3, 2);
+        var toCampus = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        toCampus.VehicleId = vehicle.Id;
+        var fromCampus = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.FROM_CAMPUS);
+        fromCampus.VehicleId = vehicle.Id;
+        db.Trips.AddRange(toCampus, fromCampus);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(2, await db.Trips.CountAsync(t => t.VehicleId == vehicle.Id && t.ServiceDate == date));
+    }
+
+    [Fact]
+    public async Task Trips_NullVehicleId_NeverCollides()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var date = new DateOnly(2031, 3, 3);
+
+        var t1 = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        var t2 = BuildTrip(admin.Id, serviceDate: date, slotKey: "SLOT_1_MORNING", direction: TripDirection.TO_CAMPUS);
+        db.Trips.AddRange(t1, t2);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(2, await db.Trips.CountAsync(t => t.ServiceDate == date && t.VehicleId == null));
+    }
+
+    [Fact]
+    public async Task Trip_DraftStatus_PersistsAsString()
+    {
+        await using var db = fixture.CreateDbContext();
+        var admin = await CreateUserAsync(db, UserRole.ADMIN);
+        var trip = BuildTrip(admin.Id, serviceDate: new DateOnly(2031, 3, 4));
+        trip.Status = TripStatus.DRAFT;
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync();
+
+        await using var check = fixture.CreateDbContext();
+        var rawStatus = await check.Database
+            .SqlQuery<string>($"SELECT status AS \"Value\" FROM trips WHERE id = {trip.Id}")
+            .SingleAsync();
+        Assert.Equal("DRAFT", rawStatus);
+    }
+
+    [Theory]
+    [InlineData(NotificationType.TRIP_VEHICLE_CHANGED)]
+    [InlineData(NotificationType.STOP_INFO_UPDATED)]
+    public async Task Notification_NewTypes_Persist(NotificationType type)
+    {
+        await using var db = fixture.CreateDbContext();
+        var student = await CreateUserAsync(db, UserRole.STUDENT);
+        var notif = BuildNotification(student.Id);
+        notif.Type = type;
+        db.Notifications.Add(notif);
+        await db.SaveChangesAsync();
+
+        await using var check = fixture.CreateDbContext();
+        var saved = await check.Notifications.AsNoTracking().SingleAsync(n => n.Id == notif.Id);
+        Assert.Equal(type, saved.Type);
+    }
+
+    private static Vehicle BuildVehicle(string licensePlate, Guid? assignedStopId = null, int capacity = 45) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Name = $"Xe {licensePlate}",
+            LicensePlate = licensePlate,
+            Color = "Cam",
+            Capacity = capacity,
+            AssignedStopId = assignedStopId,
+        };
+
     private static Booking BuildBooking(Trip trip, Guid studentId, BookingStatus status, int? queueSeq = null) =>
         new()
         {

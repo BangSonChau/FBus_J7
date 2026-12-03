@@ -12,7 +12,8 @@ public enum TripStatus
     LOCKED,
     BOARDING,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    DRAFT
 }
 
 public class Trip
@@ -28,6 +29,7 @@ public class Trip
     public int Capacity { get; set; }
     public int AvailableSeats { get; set; }
     public int NextQueueSeq { get; set; } = 1;
+    public Guid? VehicleId { get; set; }
     public string? VehicleLabel { get; set; }
     public TripStatus Status { get; set; } = TripStatus.OPEN;
     public DateTimeOffset? ReminderSentAt { get; set; }
@@ -38,6 +40,7 @@ public class Trip
 
     public Stop OriginStop { get; set; } = null!;
     public Stop DestinationStop { get; set; } = null!;
+    public Vehicle? Vehicle { get; set; }
     public User Creator { get; set; } = null!;
     public ICollection<Booking> Bookings { get; set; } = [];
 }
