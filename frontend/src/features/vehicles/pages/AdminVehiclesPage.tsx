@@ -37,6 +37,16 @@ import type { Vehicle } from '../types'
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE'
 
+/** Dòng mô tả thông số vận hành; thiếu một trong hai thì xe không tham gia gợi ý đổi xe. */
+function vehicleSpecText(vehicle: Vehicle): string {
+  const fuel = vehicle.fuelConsumptionLitersPer100Km
+  const speed = vehicle.averageSpeedKmh
+  if (fuel === null || fuel === undefined || speed === null || speed === undefined) {
+    return 'Chưa khai báo thông số, không tham gia gợi ý'
+  }
+  return `${Number(fuel)} lít/100 km · ${Number(speed)} km/h`
+}
+
 export function AdminVehiclesPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [stopFilter, setStopFilter] = useState<string>('ALL')
@@ -242,7 +252,12 @@ export function AdminVehiclesPage() {
                       <p className="font-medium text-foreground">{vehicle.name}</p>
                       <p className="text-xs text-muted-foreground">{vehicle.color}</p>
                     </TableCell>
-                    <TableCell className="text-xs font-medium">{vehicle.capacity} ghế</TableCell>
+                    <TableCell>
+                      <p className="text-xs font-medium">{vehicle.capacity} ghế</p>
+                      <p data-testid="vehicle-spec" className="text-xs text-muted-foreground">
+                        {vehicleSpecText(vehicle)}
+                      </p>
+                    </TableCell>
                     <TableCell>
                       {vehicle.isBackup || !vehicle.assignedStop ? (
                         <Badge variant="outline">Dự phòng</Badge>
@@ -322,6 +337,9 @@ export function AdminVehiclesPage() {
                       <h2 className="text-sm font-medium text-foreground">
                         {vehicle.name} · {vehicle.color} ({vehicle.capacity} ghế)
                       </h2>
+                      <p data-testid="vehicle-spec" className="text-xs text-muted-foreground">
+                        {vehicleSpecText(vehicle)}
+                      </p>
                     </div>
                     {vehicle.isActive ? (
                       <Badge variant="secondary">Đang hoạt động</Badge>
