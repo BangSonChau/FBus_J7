@@ -3,7 +3,7 @@ import type { components } from '@/api/schema'
 export type StopItem = components['schemas']['StopResponse']
 
 export type TripDirection = 'TO_CAMPUS' | 'FROM_CAMPUS'
-export type TripStatus = 'OPEN' | 'LOCKED' | 'BOARDING' | 'COMPLETED' | 'CANCELLED'
+export type TripStatus = 'DRAFT' | 'OPEN' | 'LOCKED' | 'BOARDING' | 'COMPLETED' | 'CANCELLED'
 export type SlotKey = string
 export type BookingStatus =
   'CONFIRMED' | 'WAITLISTED' | 'BOARDED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED'
@@ -55,6 +55,7 @@ export const DIRECTION_LABELS: Record<TripDirection, string> = {
 }
 
 export const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
+  DRAFT: 'Bản nháp',
   OPEN: 'Đang mở',
   LOCKED: 'Đã chốt',
   BOARDING: 'Đang đón khách',
@@ -99,6 +100,8 @@ export interface TripSummary {
 
 export interface TripSearchFilters {
   date: string
+  /** Chỉ Admin: lấy cả bản nháp. Sinh viên/điều phối không bao giờ gửi cờ này. */
+  includeDraft?: boolean
   direction?: TripDirection
   originStopId?: string
   destinationStopId?: string
@@ -121,7 +124,9 @@ export interface CreateTripInput {
   destinationStopId: string
   departureTime: string
   capacity: number
-  vehicleLabel: string | null
+  vehicleId: string
+  /** false = Lưu nháp (DRAFT); true = Công bố ngay (OPEN). */
+  publishNow: boolean
 }
 
 export function isTripDirection(value: unknown): value is TripDirection {
@@ -130,6 +135,7 @@ export function isTripDirection(value: unknown): value is TripDirection {
 
 export function isTripStatus(value: unknown): value is TripStatus {
   return (
+    value === 'DRAFT' ||
     value === 'OPEN' ||
     value === 'LOCKED' ||
     value === 'BOARDING' ||

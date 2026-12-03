@@ -14,12 +14,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table'
-import { getErrorMessage } from '@/shared/errorMessages'
+import { ApiError, getErrorMessage } from '@/shared/errorMessages'
 import { CancelTripDialog } from '../components/CancelTripDialog'
+import { DeleteDraftTripDialog } from '../components/DeleteDraftTripDialog'
+import { EditDraftTripDialog } from '../components/EditDraftTripDialog'
 import { OpenTripForm } from '../components/OpenTripForm'
 import { RescheduleTripDialog } from '../components/RescheduleTripDialog'
 import { SlotIcon } from '../components/SlotIcon'
 import { useActiveStops } from '../hooks/useActiveStops'
+import { usePublishDayTrips, usePublishTrip } from '../hooks/useDraftTripActions'
 import { useTripsByDate } from '../hooks/useTripsByDate'
 import {
   TRIP_STATUS_LABELS,
@@ -30,25 +33,153 @@ import {
   type TripSummary,
 } from '../types'
 
+const DRAFT_BADGE_CLASS: Partial<Record<TripSummary['status'], string>> = {
+  DRAFT: 'border-amber-300 bg-amber-50 text-amber-900',
+}
+
+const PUBLISH_FAILURE_LABELS: Record<string, string> = {
+  WINDOW_CLOSED: 'đã quá mốc chốt danh sách (12 giờ trước giờ chạy)',
+  STOP_INACTIVE: 'trạm đang tạm ngưng',
+  VEHICLE_INACTIVE: 'xe đang tạm ngưng',
+}
+
+/** Công bố cả ngày lỗi ⇒ server trả `details.failures` liệt kê đủ chuyến lỗi, không chuyến nào đổi trạng thái. */
+function getPublishFailures(error: unknown): { tripCode: string; reason: string }[] {
+  if (!(error instanceof ApiError)) return []
+  const failures = error.details?.failures
+  if (!Array.isArray(failures)) return []
+  return failures.flatMap((item) => {
+    const { tripCode, reason } = (item ?? {}) as { tripCode?: unknown; reason?: unknown }
+    return typeof tripCode === 'string' && typeof reason === 'string' ? [{ tripCode, reason }] : []
+  })
+}
+
 export function AdminTripsPage() {
   const [selectedDate, setSelectedDate] = useState(getTomorrowDateInput)
   const [createdTrip, setCreatedTrip] = useState<TripSummary | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [reschedulingTrip, setReschedulingTrip] = useState<TripSummary | null>(null)
   const [cancellingTrip, setCancellingTrip] = useState<TripSummary | null>(null)
+  const [editingDraft, setEditingDraft] = useState<TripSummary | null>(null)
+  const [deletingDraft, setDeletingDraft] = useState<TripSummary | null>(null)
+  const [publishError, setPublishError] = useState<unknown>(null)
 
   const { data: stops = [], isLoading: stopsLoading, error: stopsError } = useActiveStops()
   const {
     data: trips = [],
     isLoading: tripsLoading,
     error: tripsError,
-  } = useTripsByDate(selectedDate)
+  } = useTripsByDate(selectedDate, true)
+  const publishTrip = usePublishTrip()
+  const publishDay = usePublishDayTrips()
+  const publishBusy = publishTrip.isPending || publishDay.isPending
+  const draftCount = trips.filter((trip) => trip.status === 'DRAFT').length
 
   function handleCreated(trip: TripSummary) {
     setActionMessage(null)
+    setPublishError(null)
     setCreatedTrip(trip)
     setSelectedDate(trip.serviceDate)
   }
+
+  function startAction() {
+    setActionMessage(null)
+    setPublishError(null)
+    setCreatedTrip(null)
+  }
+
+  function handlePublish(trip: TripSummary) {
+    startAction()
+    publishTrip.mutate(trip.id, {
+      onSuccess: (published) => setActionMessage(`Đã công bố chuyến ${published.tripCode}.`),
+      onError: setPublishError,
+    })
+  }
+
+  function handlePublishDay() {
+    startAction()
+    publishDay.mutate(selectedDate, {
+      onSuccess: ({ publishedCount }) =>
+        setActionMessage(`Đã công bố ${publishedCount} bản nháp của ngày ${selectedDate}.`),
+      onError: setPublishError,
+    })
+  }
+
+  /** Thao tác theo trạng thái: bản nháp có Sửa / Xóa / Công bố; chuyến đã công bố giữ Đổi giờ / Hủy chuyến. */
+  function renderActions(trip: TripSummary) {
+    if (trip.status === 'DRAFT') {
+      return (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={publishBusy}
+            onClick={() => {
+              startAction()
+              setEditingDraft(trip)
+            }}
+          >
+            Sửa
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={publishBusy}
+            onClick={() => {
+              startAction()
+              setDeletingDraft(trip)
+            }}
+            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            Xóa
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={publishBusy}
+            onClick={() => handlePublish(trip)}
+          >
+            Công bố
+          </Button>
+        </>
+      )
+    }
+
+    const isTerminal = trip.status === 'COMPLETED' || trip.status === 'CANCELLED'
+    return (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isTerminal}
+          onClick={() => {
+            startAction()
+            setReschedulingTrip(trip)
+          }}
+        >
+          Đổi giờ
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isTerminal}
+          onClick={() => {
+            startAction()
+            setCancellingTrip(trip)
+          }}
+          className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
+        >
+          Hủy chuyến
+        </Button>
+      </>
+    )
+  }
+
+  const publishFailures = getPublishFailures(publishError)
 
   const loadError = stopsError ?? tripsError
   const [todayDate] = useState(() => formatLocalDateInput(new Date()))
@@ -70,8 +201,8 @@ export function AdminTripsPage() {
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="size-4 shrink-0 text-primary" />
             <span>
-              Đã mở chuyến thành công: {createdTrip.originStop.name} →{' '}
-              {createdTrip.destinationStop.name}
+              {createdTrip.status === 'DRAFT' ? 'Đã lưu bản nháp' : 'Đã công bố chuyến'}:{' '}
+              {createdTrip.originStop.name} → {createdTrip.destinationStop.name}
             </span>
           </div>
           <Badge variant="secondary" className="font-mono text-xs">
@@ -87,6 +218,28 @@ export function AdminTripsPage() {
         >
           <CheckCircle2 className="size-4 shrink-0 text-primary" />
           <span>{actionMessage}</span>
+        </div>
+      )}
+
+      {publishError !== null && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <div className="space-y-1">
+            <span>{getErrorMessage(publishError)}</span>
+            {publishFailures.length > 0 && (
+              <ul className="list-disc pl-4 text-xs">
+                {publishFailures.map((failure) => (
+                  <li key={`${failure.tripCode}-${failure.reason}`}>
+                    <span className="font-mono">{failure.tripCode}</span>:{' '}
+                    {PUBLISH_FAILURE_LABELS[failure.reason] ?? failure.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 
@@ -113,9 +266,16 @@ export function AdminTripsPage() {
         <div className="space-y-4 lg:col-span-7">
           <Card className="rounded-2xl border-border/80 shadow-xs">
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <CardTitle>Chuyến xe trong ngày</CardTitle>
                 <Badge variant="outline">{trips.length}</Badge>
+                {draftCount > 0 && (
+                  <Button type="button" size="sm" disabled={publishBusy} onClick={handlePublishDay}>
+                    {publishDay.isPending
+                      ? 'Đang công bố...'
+                      : `Công bố tất cả bản nháp (${draftCount})`}
+                  </Button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -187,8 +347,6 @@ export function AdminTripsPage() {
                       </TableHeader>
                       <TableBody>
                         {trips.map((trip) => {
-                          const isTerminal =
-                            trip.status === 'COMPLETED' || trip.status === 'CANCELLED'
                           return (
                             <TableRow key={trip.id} className="hover:bg-orange-50/40">
                               <TableCell className="pl-4 align-top">
@@ -216,37 +374,16 @@ export function AdminTripsPage() {
                                 {trip.availableSeats}/{trip.capacity}
                               </TableCell>
                               <TableCell>
-                                <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
+                                <Badge
+                                  variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}
+                                  className={DRAFT_BADGE_CLASS[trip.status]}
+                                >
                                   {TRIP_STATUS_LABELS[trip.status]}
                                 </Badge>
                               </TableCell>
                               <TableCell className="pr-4 text-right">
                                 <div className="inline-flex items-center gap-1.5">
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={isTerminal}
-                                    onClick={() => {
-                                      setActionMessage(null)
-                                      setReschedulingTrip(trip)
-                                    }}
-                                  >
-                                    Đổi giờ
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={isTerminal}
-                                    onClick={() => {
-                                      setActionMessage(null)
-                                      setCancellingTrip(trip)
-                                    }}
-                                    className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
-                                  >
-                                    Hủy chuyến
-                                  </Button>
+                                  {renderActions(trip)}
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -268,7 +405,10 @@ export function AdminTripsPage() {
                           <span className="font-mono text-xs font-semibold text-foreground">
                             {trip.tripCode}
                           </span>
-                          <Badge variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}>
+                          <Badge
+                            variant={trip.status === 'OPEN' ? 'secondary' : 'outline'}
+                            className={DRAFT_BADGE_CLASS[trip.status]}
+                          >
                             {TRIP_STATUS_LABELS[trip.status]}
                           </Badge>
                         </div>
@@ -295,31 +435,7 @@ export function AdminTripsPage() {
                         )}
 
                         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={trip.status === 'COMPLETED' || trip.status === 'CANCELLED'}
-                            onClick={() => {
-                              setActionMessage(null)
-                              setReschedulingTrip(trip)
-                            }}
-                          >
-                            Đổi giờ
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={trip.status === 'COMPLETED' || trip.status === 'CANCELLED'}
-                            onClick={() => {
-                              setActionMessage(null)
-                              setCancellingTrip(trip)
-                            }}
-                            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground"
-                          >
-                            Hủy chuyến
-                          </Button>
+                          {renderActions(trip)}
                         </div>
                       </div>
                     ))}
@@ -342,6 +458,24 @@ export function AdminTripsPage() {
             `Đã đổi giờ chuyến ${updated.tripCode} sang ${formatTimeVN(updated.departureTime)}.`,
           )
         }}
+      />
+
+      <EditDraftTripDialog
+        trip={editingDraft}
+        stops={stops}
+        stopsLoading={stopsLoading}
+        onOpenChange={(open) => {
+          if (!open) setEditingDraft(null)
+        }}
+        onSaved={(saved) => setActionMessage(`Đã lưu thay đổi bản nháp ${saved.tripCode}.`)}
+      />
+
+      <DeleteDraftTripDialog
+        trip={deletingDraft}
+        onOpenChange={(open) => {
+          if (!open) setDeletingDraft(null)
+        }}
+        onDeleted={(deleted) => setActionMessage(`Đã xóa bản nháp ${deleted.tripCode}.`)}
       />
 
       <CancelTripDialog

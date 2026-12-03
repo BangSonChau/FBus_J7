@@ -1,6 +1,6 @@
 import { api, unwrapApiResponse } from '@/api/client'
 import type { components } from '@/api/schema'
-import { ApiError } from '@/shared/errorMessages'
+import { ApiError, extractApiError } from '@/shared/errorMessages'
 import {
   isBookingStatus,
   isTripDirection,
@@ -96,6 +96,7 @@ export const tripService = {
       OriginStopId: filters.originStopId,
       DestinationStopId: filters.destinationStopId,
       SlotKey: filters.slotKey,
+      IncludeDraft: filters.includeDraft ? true : undefined,
     }
     const result = await api.GET('/api/v1/trips', {
       params: { query },
@@ -103,8 +104,8 @@ export const tripService = {
     return unwrapApiResponse<RawTripSummary[]>(result).map(toTripSummary)
   },
 
-  async getTripsByDate(date: string): Promise<TripSummary[]> {
-    return this.searchTrips({ date })
+  async getTripsByDate(date: string, includeDraft = false): Promise<TripSummary[]> {
+    return this.searchTrips({ date, includeDraft })
   },
 
   async createTrip(input: CreateTripInput): Promise<TripSummary> {
@@ -112,6 +113,38 @@ export const tripService = {
     const body = input as unknown as components['schemas']['CreateTripRequest']
     const result = await api.POST('/api/v1/admin/trips', { body })
     return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
+  async updateDraftTrip(tripId: string, input: CreateTripInput): Promise<TripSummary> {
+    const body = input as unknown as components['schemas']['CreateTripRequest']
+    const result = await api.PUT('/api/v1/admin/trips/{tripId}', {
+      params: { path: { tripId } },
+      body,
+    })
+    return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
+  async deleteDraftTrip(tripId: string): Promise<void> {
+    // 204 No Content: không có envelope để bóc, chỉ cần kiểm tra lỗi.
+    const result = await api.DELETE('/api/v1/admin/trips/{tripId}', {
+      params: { path: { tripId } },
+    })
+    if (result.error !== undefined || !result.response.ok) {
+      throw extractApiError(result.error, result.response.status)
+    }
+  },
+
+  async publishTrip(tripId: string): Promise<TripSummary> {
+    const result = await api.POST('/api/v1/admin/trips/{tripId}/publish', {
+      params: { path: { tripId } },
+    })
+    return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
+  async publishDay(serviceDate: string): Promise<{ publishedCount: number }> {
+    const result = await api.POST('/api/v1/admin/trips/publish-day', { body: { serviceDate } })
+    const raw = unwrapApiResponse<{ publishedCount: number | string }>(result)
+    return { publishedCount: Number(raw.publishedCount) }
   },
 
   async rescheduleTrip(
