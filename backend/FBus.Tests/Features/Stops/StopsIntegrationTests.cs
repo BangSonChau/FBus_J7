@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Dtos;
 using FBus.Api.Features.Stops.Dtos;
+using FBus.Api.Features.Trips.Dtos;
 using FBus.Api.Infrastructure.Configurations;
 using FBus.Api.Infrastructure.Entities;
 using FBus.Tests.Infrastructure;
@@ -642,6 +643,98 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task UpdateStop_CampusCoordinatesChanged_DeletesAllRoutes()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var campus = await SeedCustomStopAsync(isActive: true, latitude: 10.84, longitude: 106.80, isCampus: true);
+        var pickupA = await SeedCustomStopAsync(isActive: true, latitude: 10.85, longitude: 106.83);
+        var pickupB = await SeedCustomStopAsync(isActive: true, latitude: 10.88, longitude: 106.81);
+        await SeedStopRouteAsync(pickupA.Id);
+        await SeedStopRouteAsync(pickupB.Id);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{campus.Id}",
+            new UpdateStopRequest(Latitude: 10.86, Longitude: 106.82));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        // Điểm cuối của mọi tuyến là trạm trường nên cả hai tuyến đã lưu đều lỗi thời.
+        Assert.False(await db.StopRoutes.AnyAsync(r => r.StopId == pickupA.Id || r.StopId == pickupB.Id));
+    }
+
+    [Fact]
+    public async Task UpdateStop_NonCampusCoordinatesChanged_DeletesOnlyThatRoute()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var pickupA = await SeedCustomStopAsync(isActive: true, latitude: 10.85, longitude: 106.83);
+        var pickupB = await SeedCustomStopAsync(isActive: true, latitude: 10.88, longitude: 106.81);
+        await SeedStopRouteAsync(pickupA.Id);
+        await SeedStopRouteAsync(pickupB.Id);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{pickupA.Id}",
+            new UpdateStopRequest(Latitude: 10.86, Longitude: 106.84));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        Assert.False(await db.StopRoutes.AnyAsync(r => r.StopId == pickupA.Id));
+        Assert.True(await db.StopRoutes.AnyAsync(r => r.StopId == pickupB.Id));
+    }
+
+    [Fact]
+    public async Task UpdateStop_CampusSameCoordinates_KeepsAllRoutes()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var campus = await SeedCustomStopAsync(isActive: true, latitude: 10.84, longitude: 106.80, isCampus: true);
+        var pickup = await SeedCustomStopAsync(isActive: true, latitude: 10.85, longitude: 106.83);
+        await SeedStopRouteAsync(pickup.Id);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{campus.Id}",
+            new UpdateStopRequest(Latitude: 10.84, Longitude: 106.80));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        Assert.True(await db.StopRoutes.AnyAsync(r => r.StopId == pickup.Id));
+    }
+
+    [Fact]
+    public async Task GetTrips_AfterCampusMove_EstimatedArrivalIsNull()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var campus = await SeedCustomStopAsync(isActive: true, latitude: 10.84, longitude: 106.80, isCampus: true);
+        var pickup = await SeedCustomStopAsync(isActive: true, latitude: 10.85, longitude: 106.83);
+        await SeedStopRouteAsync(pickup.Id, durationSeconds: 900);
+        var trip = await SeedTripAsync(admin.Id, pickup.Id, StopConfiguration.FptuHcmId, TripStatus.OPEN);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var adminClient = factory.CreateClient();
+        await AuthenticateAsync(adminClient, admin.Email);
+        using var studentClient = factory.CreateClient();
+        await AuthenticateAsync(studentClient, student.Email);
+
+        var before = await GetTripsAsync(studentClient);
+        Assert.Equal(trip.DepartureTime.AddSeconds(900), before.Single(t => t.Id == trip.Id).EstimatedArrivalTime);
+
+        var move = await adminClient.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{campus.Id}",
+            new UpdateStopRequest(Latitude: 10.86, Longitude: 106.82));
+        Assert.Equal(HttpStatusCode.OK, move.StatusCode);
+
+        var after = await GetTripsAsync(studentClient);
+        Assert.Null(after.Single(t => t.Id == trip.Id).EstimatedArrivalTime);
+    }
+
+    [Fact]
     public async Task GetStops_ReturnsCoordinates()
     {
         var student = await SeedUserAsync(UserRole.STUDENT);
@@ -677,7 +770,11 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
         return user;
     }
 
-    private async Task<Stop> SeedCustomStopAsync(bool isActive, double? latitude = null, double? longitude = null)
+    private async Task<Stop> SeedCustomStopAsync(
+        bool isActive,
+        double? latitude = null,
+        double? longitude = null,
+        bool isCampus = false)
     {
         var stop = new Stop
         {
@@ -685,7 +782,7 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
             Code = $"TST_{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
             Name = "Trạm kiểm thử",
             Address = "Địa chỉ kiểm thử",
-            IsCampus = false,
+            IsCampus = isCampus,
             IsActive = isActive,
             Latitude = latitude,
             Longitude = longitude,
@@ -760,6 +857,15 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
         return booking;
+    }
+
+    private static async Task<IReadOnlyList<TripSummaryResponse>> GetTripsAsync(HttpClient client)
+    {
+        var res = await client.GetAsync("/api/v1/trips?date=2030-07-01");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+        Assert.NotNull(body);
+        return body.Data;
     }
 
     private static async Task AuthenticateAsync(HttpClient client, string email)

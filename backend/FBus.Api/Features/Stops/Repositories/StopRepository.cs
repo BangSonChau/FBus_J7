@@ -76,6 +76,13 @@ public sealed class StopRepository(AppDbContext db)
         }
     }
 
+    /// <summary>Xóa mọi tuyến đã lưu (cùng transaction với SaveChangesAsync): mọi tuyến đều kết thúc ở trạm trường nên đổi tọa độ trường làm tất cả lỗi thời.</summary>
+    public async Task DeleteAllRoutesAsync(CancellationToken ct = default)
+    {
+        var routes = await _db.StopRoutes.ToListAsync(ct);
+        _db.StopRoutes.RemoveRange(routes);
+    }
+
     public void AddNotifications(IEnumerable<Notification> notifications) => _db.Notifications.AddRange(notifications);
 
     public void Add(Stop stop) => _db.Stops.Add(stop);
