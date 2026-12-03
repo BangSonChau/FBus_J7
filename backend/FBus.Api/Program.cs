@@ -14,6 +14,8 @@ using FBus.Api.Features.Stops.Services;
 using FBus.Api.Features.Students;
 using FBus.Api.Features.Trips.Repositories;
 using FBus.Api.Features.Trips.Services;
+using FBus.Api.Features.Vehicles.Repositories;
+using FBus.Api.Features.Vehicles.Services;
 using FBus.Api.Features.Violations.Repositories;
 using FBus.Api.Features.Violations.Services;
 using FBus.Api.Infrastructure;
@@ -57,6 +59,8 @@ builder.Services.AddScoped<CoordinatorRepository>();
 builder.Services.AddScoped<CoordinatorService>();
 builder.Services.AddScoped<StudentRepository>();
 builder.Services.AddScoped<StudentService>();
+builder.Services.AddScoped<VehicleRepository>();
+builder.Services.AddScoped<VehicleService>();
 
 // Background jobs (docs/06-PLAN.md §3). Test API tắt bằng BackgroundJobs:Enabled=false để worker không đụng dữ liệu test.
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
