@@ -13,6 +13,7 @@ import { AdminStopsPage } from '@/features/stops/pages/AdminStopsPage'
 import { AdminTripsPage } from '@/features/trips/pages/AdminTripsPage'
 import { AdminVehiclesPage } from '@/features/vehicles/pages/AdminVehiclesPage'
 import { AdminViolationsPage } from '@/features/violations/pages/AdminViolationsPage'
+import { JourneyPage } from '@/features/trips/pages/JourneyPage'
 import { StudentTripsPage } from '@/features/trips/pages/StudentTripsPage'
 import { GuestRoute } from '@/shared/guards/GuestRoute'
 import { ProtectedRoute } from '@/shared/guards/ProtectedRoute'
@@ -62,6 +63,7 @@ export function AppRouter() {
       <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
         <Route element={<StudentLayout />}>
           <Route path="/trips" element={<StudentTripsPage />} />
+          <Route path="/journey" element={<JourneyPage />} />
           <Route path="/my-tickets" element={<MyTicketsPage />} />
         </Route>
       </Route>

@@ -1,4 +1,9 @@
-import type { TripSummary } from './types'
+/** Phần tối thiểu của một chuyến mà việc lọc cần (`TripSummary` thỏa mãn). Không import `types.ts` để test E2E dùng được hàm này. */
+export interface JourneyTripLike {
+  status: string
+  availableSeats: number
+  departureTime: string
+}
 
 export interface LatLng {
   latitude: number
@@ -49,12 +54,12 @@ export function toVnDate(date: string, time: string): Date {
  * Chuyến sớm nhất mà sinh viên còn đặt được: OPEN, còn ghế, chưa tới mốc khóa `T - 12 giờ`
  * và khởi hành từ `notBefore` trở đi. Máy chủ vẫn là nơi quyết định cuối khi đặt chỗ.
  */
-export function pickJourneyTrip(
-  trips: readonly TripSummary[],
+export function pickJourneyTrip<T extends JourneyTripLike>(
+  trips: readonly T[],
   now: Date,
   notBefore: Date,
-): TripSummary | null {
-  let best: TripSummary | null = null
+): T | null {
+  let best: T | null = null
   let bestTime = Infinity
   for (const trip of trips) {
     const departure = new Date(trip.departureTime).getTime()

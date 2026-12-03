@@ -10,7 +10,6 @@ import {
   pickJourneyTrip,
   toVnDate,
 } from '../src/features/trips/journey'
-import type { TripSummary } from '../src/features/trips/types'
 
 const CAMPUS = { latitude: 10.8411, longitude: 106.8098 }
 const VINHOMES = { latitude: 10.8425, longitude: 106.8321 }
@@ -19,22 +18,15 @@ const KTX = { latitude: 10.878, longitude: 106.806 }
 
 const NOW = new Date('2026-12-05T00:00:00Z')
 
-function trip(overrides: Partial<TripSummary> & { id: string; departureTime: string }): TripSummary {
-  return {
-    tripCode: overrides.id,
-    serviceDate: overrides.departureTime.slice(0, 10),
-    slotKey: 'SLOT_1_MORNING',
-    direction: 'FROM_CAMPUS',
-    originStop: { id: 's-campus', code: 'FPTU_HCM', name: 'FPT' },
-    destinationStop: { id: 's-vin', code: 'VINHOMES', name: 'Vinhomes' },
-    vehicleLabel: null,
-    capacity: 45,
-    availableSeats: 10,
-    waitlistCount: 0,
-    status: 'OPEN',
-    myBooking: null,
-    ...overrides,
-  }
+interface TestTrip {
+  id: string
+  departureTime: string
+  availableSeats: number
+  status: string
+}
+
+function trip(overrides: Partial<TestTrip> & { id: string; departureTime: string }): TestTrip {
+  return { availableSeats: 10, status: 'OPEN', ...overrides }
 }
 
 test('constants match the spec', () => {
