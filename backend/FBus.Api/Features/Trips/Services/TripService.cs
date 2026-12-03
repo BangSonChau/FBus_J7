@@ -21,6 +21,7 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
     public Task<IReadOnlyList<TripSummaryResponse>> SearchTripsAsync(
         TripSearchQuery query,
         Guid currentUserId,
+        bool includeDraft,
         CancellationToken ct = default)
     {
         var rawDate = query.Date?.Trim();
@@ -41,6 +42,7 @@ public sealed class TripService(TripRepository repository, TimeProvider timeProv
             query.DestinationStopId,
             slotKey,
             currentUserId,
+            includeDraft,
             ct);
     }
 

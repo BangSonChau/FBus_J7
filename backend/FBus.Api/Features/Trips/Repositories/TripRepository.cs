@@ -17,11 +17,18 @@ public sealed class TripRepository(AppDbContext db)
         Guid? destinationStopId,
         string? slotKey,
         Guid currentUserId,
+        bool includeDraft,
         CancellationToken ct = default)
     {
         var query = _db.Trips
             .AsNoTracking()
             .Where(t => t.ServiceDate == serviceDate);
+
+        // Bản nháp chỉ ADMIN (includeDraft) mới thấy; mọi vai trò khác coi như không tồn tại.
+        if (!includeDraft)
+        {
+            query = query.Where(t => t.Status != TripStatus.DRAFT);
+        }
 
         if (direction.HasValue)
         {

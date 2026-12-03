@@ -161,7 +161,8 @@ public sealed class BookingRepository(AppDbContext db)
         var target = trips.SingleOrDefault(t => t.Id == targetTripId);
         var booking = await _db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
 
-        if (source is null || target is null || booking is null)
+        if (source is null || target is null || booking is null
+            || source.Status == TripStatus.DRAFT || target.Status == TripStatus.DRAFT)
         {
             return SwitchTripAttemptResult.Of(SwitchTripOutcome.NotFound);
         }

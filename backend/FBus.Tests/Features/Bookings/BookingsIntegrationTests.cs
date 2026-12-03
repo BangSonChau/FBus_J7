@@ -105,6 +105,31 @@ public sealed class BookingsIntegrationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task CreateBooking_OnDraftTrip_Returns404ResourceNotFound_AndCreatesNothing()
+    {
+        var now = new DateTimeOffset(2027, 3, 1, 10, 0, 0, VietnamOffset);
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var draftTrip = await SeedTripAsync(
+            admin.Id,
+            new DateOnly(2027, 3, 10),
+            departureTime: new DateTimeOffset(2027, 3, 10, 6, 30, 0, VietnamOffset),
+            status: TripStatus.DRAFT);
+
+        await using var factory = new BookingsWebApplicationFactory(_postgres.ConnectionString, new FakeTimeProvider(now));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, student.Email));
+
+        var resp = await client.PostAsJsonAsync($"/api/v1/trips/{draftTrip.Id}/bookings", new CreateBookingRequest(true));
+
+        Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
+        await AssertErrorEnvelopeAsync(resp, ErrorCodes.ResourceNotFound);
+        await using var db = _postgres.CreateDbContext();
+        Assert.False(await db.Bookings.AnyAsync(b => b.TripId == draftTrip.Id));
+    }
+
+    [Fact]
     public async Task CreateBooking_WindowClosed_RejectsNonOpenAndAfterTMinus12HoursAndOver30Days()
     {
         var now = new DateTimeOffset(2027, 3, 1, 10, 0, 0, VietnamOffset);

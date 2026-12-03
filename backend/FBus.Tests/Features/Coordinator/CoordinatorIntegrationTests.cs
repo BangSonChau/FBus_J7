@@ -129,6 +129,19 @@ public sealed class CoordinatorIntegrationTests(PostgresFixture postgres)
         await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
     }
 
+    [Fact]
+    public async Task Roster_DraftTrip_Returns404()
+    {
+        var trip = await SeedTripAsync(TripStatus.DRAFT);
+        await using var factory = new BookingsWebApplicationFactory(_postgres.ConnectionString, new FakeTimeProvider(Now));
+        using var client = await LoginCoordinatorAsync(factory);
+
+        var response = await client.GetAsync($"/api/v1/coordinator/trips/{trip.Id}/roster");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
+    }
+
     // ---------- start-boarding ----------
 
     [Fact]
@@ -166,6 +179,21 @@ public sealed class CoordinatorIntegrationTests(PostgresFixture postgres)
         await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
         await using var db = _postgres.CreateDbContext();
         Assert.Equal(status, (await db.Trips.SingleAsync(t => t.Id == trip.Id)).Status);
+    }
+
+    [Fact]
+    public async Task StartBoarding_DraftTrip_Returns404_AndStaysDraft()
+    {
+        var trip = await SeedTripAsync(TripStatus.DRAFT);
+        await using var factory = new BookingsWebApplicationFactory(_postgres.ConnectionString, new FakeTimeProvider(Now));
+        using var client = await LoginCoordinatorAsync(factory);
+
+        var response = await client.PostAsync($"/api/v1/coordinator/trips/{trip.Id}/start-boarding", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
+        await using var db = _postgres.CreateDbContext();
+        Assert.Equal(TripStatus.DRAFT, (await db.Trips.SingleAsync(t => t.Id == trip.Id)).Status);
     }
 
     [Fact]

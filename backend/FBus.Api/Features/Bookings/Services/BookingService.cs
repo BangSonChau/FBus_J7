@@ -65,6 +65,12 @@ public sealed class BookingService(BookingRepository repository, TimeProvider ti
         var trip = await _repository.FindTripByIdAsync(tripId, ct)
             ?? throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
 
+        // Bản nháp chưa công bố: coi như không tồn tại để không lộ cho sinh viên.
+        if (trip.Status == TripStatus.DRAFT)
+        {
+            throw new AppException(ErrorCodes.ResourceNotFound, "Không tìm thấy chuyến xe.");
+        }
+
         // BR-06: Chuyến phải OPEN, trước mốc chốt danh sách T - 12h và trong phạm vi tối đa 30 ngày.
         var vnToday = DateOnly.FromDateTime(now.ToOffset(VietnamOffset).DateTime);
         if (trip.Status != TripStatus.OPEN

@@ -123,9 +123,10 @@ public sealed class AdminTripCancelIntegrationTests(PostgresFixture postgres)
     }
 
     [Theory]
+    [InlineData(TripStatus.DRAFT)]
     [InlineData(TripStatus.COMPLETED)]
     [InlineData(TripStatus.CANCELLED)]
-    public async Task CancelTrip_CompletedOrCancelled_Returns409InvalidStateTransition(TripStatus status)
+    public async Task CancelTrip_DraftCompletedOrCancelled_Returns409InvalidStateTransition(TripStatus status)
     {
         var admin = await SeedUserAsync(UserRole.ADMIN);
         var trip = await SeedTripAsync(admin.Id, new DateOnly(2027, 6, 2), status);
