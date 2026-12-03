@@ -135,14 +135,16 @@
 │   │   │   │   ├── NotificationConfiguration.cs
 │   │   │   │   ├── StopConfiguration.cs
 │   │   │   │   ├── TripConfiguration.cs
-│   │   │   │   └── UserConfiguration.cs
+│   │   │   │   ├── UserConfiguration.cs
+│   │   │   │   └── VehicleConfiguration.cs
 │   │   │   ├── Entities/
 │   │   │   │   ├── Booking.cs
 │   │   │   │   ├── NoShowViolation.cs
 │   │   │   │   ├── Notification.cs
 │   │   │   │   ├── Stop.cs
 │   │   │   │   ├── Trip.cs
-│   │   │   │   └── User.cs
+│   │   │   │   ├── User.cs
+│   │   │   │   └── Vehicle.cs
 │   │   │   ├── Migrations/
 │   │   │   │   ├── 20261201165725_20261201_InitialSchema.Designer.cs
 │   │   │   │   ├── 20261201165725_20261201_InitialSchema.cs
@@ -152,6 +154,8 @@
 │   │   │   │   ├── 20261202121014_AddNotifications.cs
 │   │   │   │   ├── 20261202151120_AddNoShowViolations.Designer.cs
 │   │   │   │   ├── 20261202151120_AddNoShowViolations.cs
+│   │   │   │   ├── 20261203081943_AddVehiclesAndTripDraft.Designer.cs
+│   │   │   │   ├── 20261203081943_AddVehiclesAndTripDraft.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs

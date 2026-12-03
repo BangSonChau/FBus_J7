@@ -24,6 +24,9 @@ public static class DatabaseSeeder
         await SeedSampleStudentAsync(db, now, ct);
         await db.SaveChangesAsync(ct);
 
+        await SeedVehiclesAsync(db, now, ct);
+        await db.SaveChangesAsync(ct);
+
         await SeedSampleTripsAsync(db, now, ct);
         await db.SaveChangesAsync(ct);
     }
@@ -96,6 +99,98 @@ public static class DatabaseSeeder
         });
     }
 
+    private static async Task SeedVehiclesAsync(AppDbContext db, DateTimeOffset now, CancellationToken ct)
+    {
+        var defaults = new[]
+        {
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus Vinhomes 01",
+                LicensePlate = "51B-101.01",
+                Color = "Cam",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.VinhomesId,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            },
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus Vinhomes 02",
+                LicensePlate = "51B-101.02",
+                Color = "Trắng",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.VinhomesId,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            },
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus KTX 01",
+                LicensePlate = "51B-102.01",
+                Color = "Cam",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.KtxDhqgId,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            },
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus KTX 02",
+                LicensePlate = "51B-102.02",
+                Color = "Xanh dương",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.KtxDhqgId,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            },
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus GTVT 01",
+                LicensePlate = "51B-103.03",
+                Color = "Cam",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.DhGtvtId,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            },
+            new Vehicle
+            {
+                Id = Guid.NewGuid(),
+                Name = "F-Bus Dự phòng 01",
+                LicensePlate = "51B-999.01",
+                Color = "Bạc",
+                Capacity = 45,
+                AssignedStopId = null,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            }
+        };
+
+        var plates = defaults.Select(v => v.LicensePlate).ToList();
+        var existingPlates = (await db.Vehicles
+                .Where(v => plates.Contains(v.LicensePlate))
+                .Select(v => v.LicensePlate)
+                .ToListAsync(ct))
+            .ToHashSet();
+
+        foreach (var vehicle in defaults)
+        {
+            if (!existingPlates.Contains(vehicle.LicensePlate))
+                db.Vehicles.Add(vehicle);
+        }
+    }
+
     private static async Task SeedSampleTripsAsync(AppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var admin = await db.Users
@@ -111,6 +206,10 @@ public static class DatabaseSeeder
 
         if (await db.Trips.AnyAsync(t => t.ServiceDate == serviceDate, ct))
             return;
+
+        var vehiclesByPlate = await db.Vehicles
+            .Where(v => v.LicensePlate == "51B-101.01" || v.LicensePlate == "51B-102.02" || v.LicensePlate == "51B-103.03")
+            .ToDictionaryAsync(v => v.LicensePlate, ct);
 
         var dateTag = serviceDate.ToString("yyyyMMdd");
         var morningDeparture = new DateTimeOffset(serviceDate.ToDateTime(new TimeOnly(6, 30)), VietnamOffset).ToUniversalTime();
@@ -129,6 +228,7 @@ public static class DatabaseSeeder
                 DepartureTime = morningDeparture,
                 Capacity = 45,
                 AvailableSeats = 45,
+                VehicleId = vehiclesByPlate.GetValueOrDefault("51B-101.01")?.Id,
                 VehicleLabel = "51B-101.01",
                 Status = TripStatus.OPEN,
                 CreatedBy = admin.Id,
@@ -147,6 +247,7 @@ public static class DatabaseSeeder
                 DepartureTime = morningDeparture,
                 Capacity = 45,
                 AvailableSeats = 45,
+                VehicleId = vehiclesByPlate.GetValueOrDefault("51B-102.02")?.Id,
                 VehicleLabel = "51B-102.02",
                 Status = TripStatus.OPEN,
                 CreatedBy = admin.Id,
@@ -165,6 +266,7 @@ public static class DatabaseSeeder
                 DepartureTime = afternoonDeparture,
                 Capacity = 45,
                 AvailableSeats = 45,
+                VehicleId = vehiclesByPlate.GetValueOrDefault("51B-103.03")?.Id,
                 VehicleLabel = "51B-103.03",
                 Status = TripStatus.OPEN,
                 CreatedBy = admin.Id,

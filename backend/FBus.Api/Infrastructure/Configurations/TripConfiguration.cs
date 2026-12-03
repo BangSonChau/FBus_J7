@@ -40,7 +40,7 @@ public sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
             .HasDefaultValue(1);
 
         builder.Property(t => t.VehicleLabel)
-            .HasMaxLength(50);
+            .HasMaxLength(80);
 
         builder.Property(t => t.Status)
             .IsRequired()
@@ -66,6 +66,10 @@ public sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
         builder.HasIndex(t => t.ServiceDate);
         builder.HasIndex(t => t.SlotKey);
         builder.HasIndex(t => t.DepartureTime);
+        builder.HasIndex(t => new { t.ServiceDate, t.SlotKey, t.Direction, t.VehicleId })
+            .IsUnique()
+            .HasFilter("status <> 'CANCELLED' AND vehicle_id IS NOT NULL")
+            .HasDatabaseName("ux_trips_active_slot_vehicle");
 
         builder.HasOne(t => t.OriginStop)
             .WithMany()
@@ -75,6 +79,11 @@ public sealed class TripConfiguration : IEntityTypeConfiguration<Trip>
         builder.HasOne(t => t.DestinationStop)
             .WithMany()
             .HasForeignKey(t => t.DestinationStopId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(t => t.Vehicle)
+            .WithMany(v => v.Trips)
+            .HasForeignKey(t => t.VehicleId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(t => t.Creator)
