@@ -116,23 +116,44 @@ public sealed class TripRepository(AppDbContext db)
                 x => new MyTripBookingDto(x.Id, x.Status, x.WaitlistPosition),
                 ct);
 
+        var externalStopIds = trips
+            .Select(t => t.Direction == TripDirection.TO_CAMPUS ? t.OriginStop.Id : t.DestinationStop.Id)
+            .Distinct()
+            .ToList();
+
+        var durations = await _db.StopRoutes
+            .AsNoTracking()
+            .Where(r => externalStopIds.Contains(r.StopId))
+            .ToDictionaryAsync(r => r.StopId, r => r.DurationSeconds, ct);
+
         return trips
-            .Select(t => new TripSummaryResponse(
-                t.Id,
-                t.TripCode,
-                t.ServiceDate,
-                t.SlotKey,
-                t.Direction,
-                t.OriginStop,
-                t.DestinationStop,
-                t.DepartureTime,
-                t.VehicleLabel,
-                t.Capacity,
-                t.AvailableSeats,
-                waitlistCounts.GetValueOrDefault(t.Id),
-                t.Status,
-                myBookings.GetValueOrDefault(t.Id),
-                t.Vehicle))
+            .Select(t =>
+            {
+                var externalStopId = t.Direction == TripDirection.TO_CAMPUS
+                    ? t.OriginStop.Id
+                    : t.DestinationStop.Id;
+                DateTimeOffset? estimatedArrival = durations.TryGetValue(externalStopId, out var durationSeconds)
+                    ? t.DepartureTime.AddSeconds(durationSeconds)
+                    : null;
+
+                return new TripSummaryResponse(
+                    t.Id,
+                    t.TripCode,
+                    t.ServiceDate,
+                    t.SlotKey,
+                    t.Direction,
+                    t.OriginStop,
+                    t.DestinationStop,
+                    t.DepartureTime,
+                    t.VehicleLabel,
+                    t.Capacity,
+                    t.AvailableSeats,
+                    waitlistCounts.GetValueOrDefault(t.Id),
+                    t.Status,
+                    myBookings.GetValueOrDefault(t.Id),
+                    t.Vehicle,
+                    estimatedArrival);
+            })
             .ToList();
     }
 

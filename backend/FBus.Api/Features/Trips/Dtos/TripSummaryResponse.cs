@@ -18,7 +18,8 @@ public sealed record TripSummaryResponse(
     int WaitlistCount,
     TripStatus Status,
     MyTripBookingDto? MyBooking,
-    TripVehicleDto? Vehicle = null);
+    TripVehicleDto? Vehicle = null,
+    DateTimeOffset? EstimatedArrivalTime = null);
 
 public sealed record TripStopDto(
     Guid Id,
