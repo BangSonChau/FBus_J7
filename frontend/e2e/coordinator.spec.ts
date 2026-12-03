@@ -96,6 +96,14 @@ test('COORDINATOR mở chuyến ⇒ xem roster tách 2 danh sách Có chỗ & Ch
       id: 'trip-c1',
       tripCode: 'FB-COORD-01',
       status: 'LOCKED',
+      vehicle: {
+        id: 'veh-1',
+        name: 'F-Bus Vinhomes 01',
+        licensePlate: '51B-123.45',
+        color: 'Cam',
+        capacity: 45,
+        isActive: true,
+      },
       capacity: 45,
       confirmedCount: 45,
       boardedCount: 10,
@@ -147,6 +155,12 @@ test('COORDINATOR mở chuyến ⇒ xem roster tách 2 danh sách Có chỗ & Ch
 
   await expect(page).toHaveURL(/\/coordinator\/trips\/trip-c1$/)
   await expect(page.getByRole('heading', { name: 'FB-COORD-01' })).toBeVisible()
+
+  // Điều phối nhận đúng xe tại bến: biển số + màu + tên xe
+  const vehicleBadge = page.getByTestId('vehicle-badge')
+  await expect(vehicleBadge).toContainText('51B-123.45')
+  await expect(vehicleBadge).toContainText('Cam')
+  await expect(vehicleBadge).toContainText('F-Bus Vinhomes 01')
 
   await expect(page.getByText('Danh sách có chỗ')).toBeVisible()
   await expect(page.getByText('Nguyễn Văn A')).toBeVisible()

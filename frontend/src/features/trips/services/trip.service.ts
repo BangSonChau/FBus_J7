@@ -11,6 +11,7 @@ import {
   type StopItem,
   type TripSearchFilters,
   type TripSummary,
+  type TripVehicle,
 } from '../types'
 
 interface RawMyTripBooking {
@@ -29,6 +30,7 @@ interface RawTripSummary {
   destinationStop: { id: string; code: string; name: string }
   departureTime: string
   vehicleLabel: string | null
+  vehicle?: TripVehicle | null
   capacity: number | string
   availableSeats: number | string
   waitlistCount: number | string
@@ -71,6 +73,7 @@ function toTripSummary(raw: RawTripSummary): TripSummary {
     destinationStop: raw.destinationStop,
     departureTime: raw.departureTime,
     vehicleLabel: raw.vehicleLabel,
+    vehicle: raw.vehicle ?? null,
     capacity: Number(raw.capacity),
     availableSeats: Number(raw.availableSeats),
     waitlistCount: Number(raw.waitlistCount),

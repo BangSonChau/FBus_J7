@@ -2,6 +2,7 @@ import { Bus, Clock, Ticket, Users } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
+import { VehicleBadge } from '@/shared/components/VehicleBadge'
 import { cn } from '@/shared/lib/utils'
 import {
   BOOKING_STATUS_LABELS,
@@ -87,12 +88,7 @@ export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
                 />
               </span>
             </div>
-            {trip.vehicleLabel && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Bus className="size-3.5 shrink-0 text-primary/70" />
-                <span>{trip.vehicleLabel}</span>
-              </div>
-            )}
+            <VehicleBadge vehicle={trip.vehicle} fallbackLabel={trip.vehicleLabel} />
           </div>
 
           <div className="space-y-2 rounded-xl bg-muted/45 px-3 py-2.5 text-xs">

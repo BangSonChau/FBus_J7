@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Users } from 'lucide-react'
 import { BOOKING_STATUS_LABELS, TRIP_STATUS_LABELS } from '@/features/trips/types'
+import { VehicleBadge } from '@/shared/components/VehicleBadge'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -85,6 +86,7 @@ export function CoordinatorRosterPage() {
                 </h1>
                 <Badge variant="secondary">{TRIP_STATUS_LABELS[data.trip.status]}</Badge>
               </div>
+              <VehicleBadge vehicle={data.trip.vehicle} />
               <p className="text-sm text-muted-foreground">
                 {data.trip.status === 'BOARDING'
                   ? 'Đang đón khách: bấm Lên xe hoặc Vắng cho từng sinh viên.'

@@ -225,12 +225,13 @@ export function AdminStopsPage() {
                           size="sm"
                           disabled={
                             updateStop.isPending ||
-                            (stop.isActive && (stop.isCampus || (stop.activeTripCount ?? 0) > 0))
+                            (stop.isActive &&
+                              (stop.isCampus || Number(stop.activeTripCount ?? 0) > 0))
                           }
                           title={
                             stop.isActive && stop.isCampus
                               ? 'Không thể tắt trạm cơ sở ĐH FPT'
-                              : stop.isActive && (stop.activeTripCount ?? 0) > 0
+                              : stop.isActive && Number(stop.activeTripCount ?? 0) > 0
                                 ? `Đang có ${stop.activeTripCount} chuyến chưa kết thúc`
                                 : undefined
                           }
@@ -303,7 +304,7 @@ export function AdminStopsPage() {
                       className="flex-1"
                       disabled={
                         updateStop.isPending ||
-                        (stop.isActive && (stop.isCampus || (stop.activeTripCount ?? 0) > 0))
+                        (stop.isActive && (stop.isCampus || Number(stop.activeTripCount ?? 0) > 0))
                       }
                       onClick={() => handleToggleActive(stop)}
                     >

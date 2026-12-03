@@ -2,6 +2,7 @@ import { Bus, CalendarDays, Clock, Info } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
+import { VehicleBadge } from '@/shared/components/VehicleBadge'
 import { cn } from '@/shared/lib/utils'
 import type { BookingStatus, MyBooking } from '../types'
 
@@ -75,6 +76,8 @@ export function BookingCard({ booking, onRequestCancel, onRequestSwitch }: Booki
               : ''}
           </Badge>
         </div>
+
+        <VehicleBadge vehicle={trip.vehicle} fallbackLabel={trip.vehicleLabel} />
 
         <dl className="grid grid-cols-1 gap-1.5 rounded-xl bg-muted/45 px-3 py-2 text-sm text-muted-foreground sm:grid-cols-2">
           <div className="flex items-center gap-1.5">
