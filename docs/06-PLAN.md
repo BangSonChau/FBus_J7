@@ -70,6 +70,7 @@
 | Xem danh sách & Điểm danh (`COORDINATOR`) | `US-08`, `US-09` | `BR-18`, `BR-19` | `GET /coordinator/trips/{id}/roster`, `POST .../start-boarding`, `PATCH .../attendance` |
 | Hoàn tất & Chốt No-Show (`COORDINATOR`) | `US-10` | `BR-20` – `BR-22` | `POST /coordinator/trips/{id}/complete` |
 | Quản lý trạm, đội xe (kể cả xe dự phòng) & Tạo/Công bố bản nháp/Đổi giờ/Đổi xe/Hủy chuyến (`ADMIN`) | `US-11`, `US-12` | `BR-04`, `BR-14`, `BR-18`, `BR-23` | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles`, `POST/PUT/PATCH/DELETE /admin/trips`, `POST .../publish`, `POST /admin/trips/publish-day`, `PATCH .../vehicle`, `POST .../cancel` |
+| Bản đồ tuyến & Giờ đến dự kiến (tọa độ trạm, tuyến lưu sẵn) | `US-01`, `US-11` | `BR-28` | `GET /stops`, `GET /stops/routes`, `GET /trips` (`estimatedArrivalTime`), `POST/PATCH /admin/stops`, `POST /admin/stops/{stopId}/route/refresh` |
 | Xem vi phạm & Gỡ khóa (`ADMIN`) | `US-13` | `BR-22` | `GET /admin/students/{id}/violations`, `POST .../unban` |
 | Thông báo trong ứng dụng | `US-07` | `BR-23`, `BR-24` | `GET /notifications/my`, `PATCH .../read`, `POST .../read-all` |
 

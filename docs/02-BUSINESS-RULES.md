@@ -180,3 +180,14 @@
     - **`COORDINATOR`**: tra cứu trạm/chuyến; xem danh sách có chỗ/hàng chờ (`roster`), bắt đầu đón khách (`BOARDING`), điểm danh (`BOARDED`/`NO_SHOW`), hoàn tất chuyến (`COMPLETED`); xem và đánh dấu đã đọc thông báo của chính mình. Không có quyền đặt vé, không được mở/sửa/hủy chuyến hay gỡ khóa vi phạm.
     - **`ADMIN`**: tra cứu trạm/chuyến; quản lý điểm tập kết (`Stop`) và danh mục xe (`Vehicle`); mở/đổi giờ/đổi xe/hủy chuyến; xem nhật ký vi phạm `NO_SHOW` và gỡ khóa đặt chỗ cho sinh viên; xem và đánh dấu đã đọc thông báo của chính mình. Không thực hiện điểm danh thay `COORDINATOR` và không đặt vé như `STUDENT`.
   - **Quyền sở hữu tài nguyên cá nhân (Ownership):** Các thao tác trên vé (`cancel`, `switch-trip`) chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) mới được phép thực hiện; các thao tác trên thông báo (`read`) chỉ chủ sở hữu thông báo (`notification.user_id == currentUser.id`) mới được phép thực hiện.
+
+---
+
+## Nhóm 8: Bản đồ tuyến & Giờ đến dự kiến (`BR-28`)
+
+- **BR-28 (Tọa độ trạm, tuyến lưu sẵn & giờ đến dự kiến):**
+  - **Tọa độ trạm:** mỗi trạm (`Stop`) có thể có `latitude`/`longitude` do `ADMIN` nhập. Hai giá trị **cùng có hoặc cùng trống**; `latitude` thuộc `[-90, 90]`, `longitude` thuộc `[-180, 180]` (sai → `400 VALIDATION_ERROR`). TP.HCM xấp xỉ vĩ độ 10, kinh độ 106 — giao diện nhắc để tránh đảo hai ô.
+  - **Tuyến lưu sẵn (`stop_routes`):** với mỗi trạm ngoài trường (`isCampus = false`) có tọa độ, `ADMIN` bấm "Tính lại tuyến" để hệ thống gọi dịch vụ tính đường **một lần** (OpenRouteService, hồ sơ `driving-car`) từ trạm tới trạm trường đang hoạt động có tọa độ, rồi lưu khoảng cách (mét), thời gian (giây) và hình học (GeoJSON `LineString`, thứ tự `[kinh độ, vĩ độ]`). Chiều ngược lại dùng chung tuyến (đảo hình học). Mọi request của sinh viên/điều phối **chỉ đọc dữ liệu đã lưu**, không gọi dịch vụ ngoài.
+  - **Giờ đến dự kiến:** `estimatedArrivalTime = departureTime + duration_seconds` của tuyến thuộc trạm ngoài trường của chuyến (điểm đầu nếu `TO_CAMPUS`, điểm cuối nếu `FROM_CAMPUS`). Đây là thời gian lúc đường thoáng nên giao diện luôn gọi là **"dự kiến"**, không phải cam kết. Trạm chưa có tuyến thì **không có giờ đến** (`null`) và giao diện ẩn dòng giờ đến cùng nút "Xem tuyến".
+  - **Đổi tọa độ trạm** (giá trị thực sự đổi) → xóa tuyến đã lưu của trạm trong cùng lần lưu, để không dùng dữ liệu lỗi thời; giờ đến biến mất cho tới khi tính lại. Gửi lại đúng tọa độ cũ thì giữ tuyến.
+  - **Dịch vụ tính đường lỗi, quá 10 giây hoặc thiếu khóa cấu hình** → `503 SERVICE_UNAVAILABLE` kèm thông báo tiếng Việt; không ảnh hưởng đặt vé, tra cứu hay các thao tác khác.

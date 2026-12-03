@@ -49,6 +49,7 @@
 | `422` | `BOOKING_WINDOW_CLOSED` | Chuyến không ở trạng thái `OPEN` (trừ `DRAFT` → `404`), đã quá mốc chốt danh sách `T - 12 giờ`, hoặc ngày chạy vượt quá giới hạn đặt trước `30 ngày` (1 tháng) (`BR-06`). |
 | `422` | `CANCELLATION_WINDOW_CLOSED` | Đã vào trong khoảng `12 giờ` trước giờ chạy (chuyến đã chốt danh sách, nút hủy bị vô hiệu hóa — `BR-12`). |
 | `500` | `INTERNAL_ERROR` | Lỗi hệ thống ngoài dự kiến; không trả chi tiết kỹ thuật cho client. |
+| `503` | `SERVICE_UNAVAILABLE` | Dịch vụ ngoài (tính đường OpenRouteService) lỗi, quá 10 giây hoặc thiếu khóa cấu hình khi `ADMIN` tính lại tuyến (`BR-28`). Không phát sinh ở các request của sinh viên/điều phối. |
 
 ### 1.3. Ma trận phân quyền theo Endpoint (RBAC)
 | Nhóm API / Endpoint | Public | `STUDENT` | `COORDINATOR` | `ADMIN` | Ràng buộc bổ sung |
@@ -59,6 +60,8 @@
 | `POST /trips/{tripId}/bookings`, `GET /bookings/my` | ❌ | ✅ | ❌ | ❌ | Đặt chỗ kiểm tra không bị ban `NO_SHOW` (`BR-05`, `BR-22`). |
 | `POST /bookings/{bookingId}/cancel`, `/switch-trip` | ❌ | ✅ | ❌ | ❌ | Chỉ chủ sở hữu vé (`booking.student_id == currentUser.id`) và trước mốc chốt `T - 12 giờ` (`BR-12`, `BR-27`). |
 | `GET /coordinator/trips/{tripId}/roster`, `POST .../start-boarding`, `PATCH .../attendance`, `POST .../complete` | ❌ | ❌ | ✅ | ❌ | Chỉ `COORDINATOR` thao tác điểm danh tại bến (`BR-18` – `BR-20`). |
+| `GET /stops/routes` | ❌ | ✅ | ✅ | ✅ | Chỉ đọc tuyến đã lưu sẵn (`BR-28`). |
+| `POST /admin/stops/{stopId}/route/refresh` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tính lại tuyến (`BR-28`). |
 | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` quản lý trạm và danh mục xe (kể cả xe dự phòng) (`BR-04`). |
 | `POST/PUT/PATCH/DELETE /admin/trips...`, `PATCH .../vehicle`, `POST .../publish`, `POST /admin/trips/publish-day`, `POST .../cancel` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tạo/sửa/xóa bản nháp, công bố, đổi giờ/đổi xe/hủy chuyến (`BR-04`, `BR-18`). |
 | `GET /admin/students?search=`, `GET /admin/students/{studentId}/violations`, `POST /admin/students/{studentId}/unban` | ❌ | ❌ | ❌ | ✅ | Chỉ `ADMIN` tìm sinh viên, xem vi phạm và gỡ khóa (`BR-22`). |
@@ -133,7 +136,9 @@
       "name": "Đại học FPT TP.HCM",
       "address": "Lô E2a-7, Đường D1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM",
       "isCampus": true,
-      "isActive": true
+      "isActive": true,
+      "latitude": null,
+      "longitude": null
     },
     {
       "id": "uuid-vh",
@@ -141,11 +146,34 @@
       "name": "Vinhomes Grand Park",
       "address": "Cổng Vinhomes Grand Park, Nguyễn Xiển, TP. Thủ Đức, TP.HCM",
       "isCampus": false,
-      "isActive": true
+      "isActive": true,
+      "latitude": null,
+      "longitude": null
     }
   ]
 }
 ```
+- `latitude`/`longitude` là `null` khi `ADMIN` chưa nhập tọa độ (`BR-28`).
+
+### 3.1b. Lấy tuyến đường lưu sẵn của các trạm (`Stop routes` — `BR-28`)
+- **Endpoint:** `GET /stops/routes`
+- **Role:** `STUDENT`, `COORDINATOR`, `ADMIN`
+- **Response `200 OK`:** danh sách tuyến đã lưu (trạm chưa tính tuyến thì không có phần tử), **không gọi dịch vụ ngoài**:
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "stopId": "uuid-vh",
+      "distanceMeters": 8300,
+      "durationSeconds": 834,
+      "geometry": [[106.80, 10.84], [106.79, 10.86], [106.78, 10.88]],
+      "computedAt": "2026-12-04T09:00:00+07:00"
+    }
+  ]
+}
+```
+- `geometry` là danh sách `[kinh độ, vĩ độ]` theo chiều **trạm ngoài trường → trường**; chiều ngược lại giao diện tự đảo.
 
 ### 3.2. Tra cứu chuyến theo ngày, chiều & điểm đón
 - **Endpoint:** `GET /trips`
@@ -171,6 +199,7 @@
       "originStop": { "id": "uuid-ktx", "code": "KTX_DHQG", "name": "Trạm xe bus KTX ĐHQG TP.HCM" },
       "destinationStop": { "id": "uuid-fptu", "code": "FPTU_HCM", "name": "Đại học FPT TP.HCM" },
       "departureTime": "2026-12-01T06:15:00+07:00",
+      "estimatedArrivalTime": "2026-12-01T06:29:00+07:00",
       "vehicle": {
         "id": "uuid-vehicle-1",
         "name": "F-Bus Vinhomes 01",
@@ -189,6 +218,7 @@
   ]
 }
 ```
+- `estimatedArrivalTime` = `departureTime` + thời gian tuyến đã lưu của trạm ngoài trường (`BR-28`); là `null` khi trạm chưa có tuyến. Chỉ `GET /trips` điền trường này; các phản hồi `ADMIN` khác (tạo, công bố, đổi giờ…) để `null`.
 
 ---
 
@@ -363,11 +393,14 @@
 ## 6. Nhóm API Quản trị viên / Điều hành (`ADMIN`)
 
 ### 6.1. Tạo & Cập nhật điểm tập kết (`Stops`)
-- **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`) → `201 Created` (trả về chi tiết trạm cùng cấu trúc `StopResponse`; `code` được chuẩn hóa in hoa, trùng `code` hoặc thiếu/sai trường trả `400 VALIDATION_ERROR`).
-- **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`) → `200 OK` (cập nhật từng phần; không tìm thấy `stopId` trả `404 RESOURCE_NOT_FOUND`).
+- **Tạo trạm mới:** `POST /admin/stops` (`code`, `name`, `address`, `isCampus`, `latitude?`, `longitude?`) → `201 Created` (trả về chi tiết trạm cùng cấu trúc `StopResponse`; `code` được chuẩn hóa in hoa, trùng `code` hoặc thiếu/sai trường trả `400 VALIDATION_ERROR`).
+- **Cập nhật / Tắt trạm:** `PATCH /admin/stops/{stopId}` (`name`, `address`, `isActive`, `latitude?`, `longitude?`) → `200 OK` (cập nhật từng phần; không tìm thấy `stopId` trả `404 RESOURCE_NOT_FOUND`).
+  - **Tọa độ** (`BR-28`): chỉ gửi một trong hai → `400 VALIDATION_ERROR`; ngoài khoảng hợp lệ → `400`. Tọa độ **thực sự đổi** thì xóa tuyến đã lưu của trạm trong cùng lần lưu; gửi lại đúng tọa độ cũ giữ nguyên tuyến; gửi `null` cả hai nghĩa là không đổi.
   - **Tắt trạm** (`isActive = false`): `409 INVALID_STATE_TRANSITION` nếu `isCampus = true` hoặc còn chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` mà trạm là điểm đầu hoặc điểm cuối.
   - **Sửa `name`/`address`** (giá trị thực sự đổi): `409 INVALID_STATE_TRANSITION` nếu còn chuyến `LOCKED`/`BOARDING`. Khi chỉ có chuyến `DRAFT`/`OPEN` thì cho sửa; chuyến `OPEN` có vé active → gửi `STOP_INFO_UPDATED` (1 thông báo/vé, `BR-23`).
   - `StopResponse` (kể cả `GET /stops`) có thêm `activeTripCount` (chuyến `DRAFT`/`OPEN`/`LOCKED`/`BOARDING` liên quan trạm) để giao diện khóa nút tắt và hiển thị cảnh báo. Chỉ `ADMIN` nhận số này; vai trò khác nhận `null` (không lộ sự tồn tại của chuyến `DRAFT`).
+
+- **Tính lại tuyến:** `POST /admin/stops/{stopId}/route/refresh` (`ADMIN`, không có body) → `200 OK` trả `StopRouteResponse` (như phần tử của §3.1b). Gọi dịch vụ tính đường **một lần**, lưu thay bản cũ. Trạm là trạm trường hoặc thiếu tọa độ, hoặc chưa có trạm trường đang hoạt động có tọa độ → `400 VALIDATION_ERROR`; không thấy `stopId` → `404 RESOURCE_NOT_FOUND`; dịch vụ tính đường lỗi/quá 10 giây/thiếu khóa → `503 SERVICE_UNAVAILABLE`. **Mã lỗi:** `400`, `401`, `403 FORBIDDEN_ROLE`, `404`, `503` (`BR-28`).
 
 ### 6.1b. Quản lý danh mục Xe bus (`Vehicles` — `BR-04`)
 - **Danh sách / Lọc xe khả dụng:** `GET /admin/vehicles?stopId=&includeBackup=false&onlyActive=false&serviceDate=&slotKey=&direction=` (`ADMIN`) → `200 OK`

@@ -43,6 +43,8 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | `address` | `STRING(255)` | Không | — | Mô tả vị trí đón cụ thể tại cổng/bãi tập kết. |
 | `is_campus` | `BOOLEAN` | Có | Default `false` | `true` nếu là cơ sở Đại học FPT; `false` nếu là điểm tập kết ngoài. |
 | `is_active` | `BOOLEAN` | Có | Default `true` | Trạm có đang khai thác hay không. |
+| `latitude` | `DOUBLE` | Không | `NULL` được phép; `CHECK (latitude BETWEEN -90 AND 90)`; cùng `NULL`/cùng có giá trị với `longitude` | Vĩ độ trạm (`BR-28`). |
+| `longitude` | `DOUBLE` | Không | `NULL` được phép; `CHECK (longitude BETWEEN -180 AND 180)` | Kinh độ trạm (`BR-28`). |
 
 ---
 
@@ -129,6 +131,16 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | `is_active` | `BOOLEAN` | Có | Default `true` | Xe còn khai thác hay tạm ngưng/bảo trì. |
 | `created_at` | `DATETIME` | Có | Default `now()` | Thời điểm tạo bản ghi xe. |
 | `updated_at` | `DATETIME` | Có | Default `now()` | Thời điểm cập nhật gần nhất. |
+
+### 2.8. `stop_routes` — Tuyến đường lưu sẵn từ trạm ngoài trường tới trường (`BR-28`)
+| Tên cột | Kiểu dữ liệu | Bắt buộc | Ràng buộc / Mặc định | Mô tả |
+| :--- | :--- | :---: | :--- | :--- |
+| `stop_id` | `UUID` | Có | `PK`, `FK -> stops.id` (`ON DELETE RESTRICT`) | Trạm ngoài trường; **một dòng cho mỗi trạm**. |
+| `distance_meters` | `INT` | Có | `>= 0` | Quãng đường của tuyến (mét). |
+| `duration_seconds` | `INT` | Có | `>= 0` | Thời gian di chuyển dự kiến lúc đường thoáng (giây). |
+| `geometry` | `TEXT` | Có | GeoJSON `LineString`, thứ tự `[kinh độ, vĩ độ]` | Đường vẽ trên bản đồ (chiều trạm → trường; chiều ngược lại đảo thứ tự). |
+| `source` | `STRING(30)` | Có | Vd `openrouteservice` | Nguồn tính đường. |
+| `computed_at` | `DATETIME` | Có | — | Thời điểm tính tuyến gần nhất. |
 
 ---
 
