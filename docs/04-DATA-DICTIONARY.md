@@ -62,7 +62,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | `next_queue_seq` | `INT` | Có | Default `1` | Bộ đếm tăng dần cấp số thứ tự hàng chờ FIFO cho chuyến này. |
 | `vehicle_id` | `UUID` | Có *(chuyến mới)* | `FK -> vehicles.id`, Partial Unique Index `(service_date, slot_key, direction, vehicle_id) WHERE status <> 'CANCELLED' AND vehicle_id IS NOT NULL` | Xe bus được phân công chạy chuyến (`BR-04`). |
 | `vehicle_label` | `STRING(80)` | Không | Đồng bộ từ `Vehicle` (`name` + `license_plate`) | Nhãn/biển số xe snapshot hiển thị nhanh tại điểm đón. |
-| `status` | `ENUM` | Có | Default `OPEN` | Trạng thái chuyến (xem mục 3.1). |
+| `status` | `ENUM` (lưu dạng chuỗi) | Có | Default `OPEN` ở mức DB; API tạo chuyến đặt tường minh `DRAFT` (mặc định) hoặc `OPEN` (`publishNow = true`) | Trạng thái chuyến (xem mục 3.1). |
 | `reminder_sent_at` | `DATETIME` | Không | `NULL` | Thời điểm đã gửi thông báo nhắc giờ đón (`PICKUP_REMINDER`), tránh gửi trùng. |
 | `created_by` | `UUID` | Có | `FK -> users.id` | Quản trị viên (`ADMIN`) mở chuyến. |
 | `version` | `INT` | Có | Default `0` | Phiên bản phục vụ Optimistic Locking (nếu dùng) khi xử lý concurrency. |
@@ -117,7 +117,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 
 ---
 
-### 2.7. `vehicles` — Danh mục xe bus theo trạm phụ trách (`BR-04`)
+### 2.7. `vehicles` — Danh mục xe bus theo trạm hoặc xe dự phòng (`BR-04`)
 | Tên cột | Kiểu dữ liệu | Bắt buộc | Ràng buộc / Mặc định | Mô tả |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `UUID` | Có | `PK` | Mã định danh duy nhất của xe. |
@@ -125,7 +125,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | `license_plate` | `STRING(20)` | Có | `UNIQUE` (chuẩn hóa `Trim().ToUpperInvariant()`) | Biển số xe duy nhất toàn hệ thống (vd: `51B-123.45`). |
 | `color` | `STRING(30)` | Có | — | Màu nhận diện thân xe (vd: `Cam`, `Trắng`, `Xanh dương`). |
 | `capacity` | `INT` | Có | `CHECK (capacity >= 1)` | Số ghế thiết kế thật của xe. |
-| `assigned_stop_id` | `UUID` | Có | `FK -> stops.id`, Index (`is_campus = false`) | Trạm ngoài trường mà xe phụ trách cố định. |
+| `assigned_stop_id` | `UUID` | **Không** | `FK -> stops.id`, `NULL` được phép; khi có giá trị phải là trạm `is_campus = false` | Trạm ngoài trường xe phụ trách; **`NULL` = xe dự phòng dùng chung mọi trạm**. |
 | `is_active` | `BOOLEAN` | Có | Default `true` | Xe còn khai thác hay tạm ngưng/bảo trì. |
 | `created_at` | `DATETIME` | Có | Default `now()` | Thời điểm tạo bản ghi xe. |
 | `updated_at` | `DATETIME` | Có | Default `now()` | Thời điểm cập nhật gần nhất. |
@@ -137,6 +137,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 ### 3.1. `TripStatus`
 | Giá trị | Ý nghĩa | Chuyển đổi hợp lệ |
 | :--- | :--- | :--- |
+| `DRAFT` | **Bản nháp** do Admin tạo để kiểm tra trước khi công bố. Chỉ `ADMIN` thấy; sinh viên/điều phối không thấy, không đặt vé được; worker bỏ qua. Vẫn giữ xe trong `(service_date, slot_key, direction)`. | → `OPEN` (công bố, cần `now < T - 12 giờ` và trạm + xe `is_active`), → *(xóa hẳn khỏi DB)* |
 | `OPEN` | Đang mở cho sinh viên tra cứu, đăng ký (trong vòng 30 ngày / 1 tháng tới) và hủy/đổi chuyến. | → `LOCKED` (tại mốc `T - 12 giờ`), → `CANCELLED` |
 | `LOCKED` | Đã chốt danh sách hành khách & khóa hủy vé (trong vòng `12 giờ` trước giờ chạy). | → `BOARDING`, → `CANCELLED` |
 | `BOARDING` | Điều phối viên đang đón khách và điểm danh tại trạm. | → `COMPLETED`, → `CANCELLED` |
@@ -171,6 +172,7 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 - `TRIP_RESCHEDULED` — Quản trị viên đổi giờ khởi hành chuyến.
 - `TRIP_VEHICLE_CHANGED` — Quản trị viên đổi xe chạy chuyến (kèm biển số và màu xe mới).
 - `TRIP_CANCELLED` — Quản trị viên hủy chuyến.
+- `STOP_INFO_UPDATED` — Quản trị viên sửa tên/địa chỉ trạm khi trạm có chuyến `OPEN` kèm vé active (cập nhật điểm đón).
 - `WAITLIST_PROMOTED` — Tự động được đẩy từ hàng chờ lên `CONFIRMED` (kèm lời nhắc hủy trước mốc chốt danh sách `T - 12 giờ` nếu không còn nhu cầu đi để đẩy người đứng sau lên).
 - `WAITLIST_EXPIRED` — Chuyến đã chốt danh sách tại `T - 12 giờ` mà vé chờ chưa được đẩy lên (hoặc bị bỏ qua do đang bị khóa đặt chỗ).
 - `NO_SHOW_WARNING` — Cảnh báo vắng mặt (lần 1, lần 2).
@@ -181,4 +183,4 @@ User (1) ──────< (N) Booking (N) >────── (1) Trip (N) >�
 | :--- | :--- | :--- | :--- |
 | `STUDENT` | Sinh viên | Tự động tạo khi đăng nhập Google lần đầu bằng email mới (hoặc seed mẫu). | Tra cứu trạm/chuyến, đặt chỗ/vào hàng chờ, quản lý vé cá nhân, xem thông báo cá nhân. |
 | `COORDINATOR` | Điều phối viên trực bến | Chỉ cấp qua seed / cấu hình hệ thống (không tự nâng quyền). | Tra cứu trạm/chuyến, xem roster tách biệt, bắt đầu đón, điểm danh, hoàn tất chuyến, xem thông báo cá nhân. |
-| `ADMIN` | Quản trị viên / Điều hành | Chỉ cấp qua seed / cấu hình hệ thống (không tự nâng quyền). | Tra cứu trạm/chuyến, quản lý trạm, mở/đổi giờ/hủy chuyến, xem vi phạm & gỡ khóa `NO_SHOW`, xem thông báo cá nhân. |
+| `ADMIN` | Quản trị viên / Điều hành | Chỉ cấp qua seed / cấu hình hệ thống (không tự nâng quyền). | Tra cứu trạm/chuyến (kể cả bản nháp), quản lý trạm và đội xe, tạo/sửa/xóa/công bố bản nháp, đổi giờ/đổi xe/hủy chuyến, xem vi phạm & gỡ khóa `NO_SHOW`, xem thông báo cá nhân. |

@@ -40,9 +40,9 @@ flowchart LR
 ```
 
 ### Luồng dữ liệu & Xử lý đồng thời
-1. **Khai báo xe (`POST /admin/vehicles`, `PATCH /admin/vehicles/{id}`):** Chuẩn hóa `licensePlate = raw.Trim().ToUpperInvariant()`; kiểm tra trạm `assignedStopId` tồn tại và `IsCampus == false`; khi giảm `capacity`, truy vấn số ghế đã giữ lớn nhất trên các chuyến có `Status NOT IN (COMPLETED, CANCELLED)` của xe đó và từ chối nếu `newCapacity < maxBookedSeats`.
-2. **Mở chuyến (`POST /admin/trips`):** Validate `vehicleId` bắt buộc, `vehicle.IsActive == true`, `vehicle.AssignedStopId == nonCampusStop.Id`, `capacity` mặc định lấy `vehicle.Capacity` và kiểm tra `1 <= capacity <= vehicle.Capacity`. Bắt lỗi vi phạm `ux_trips_active_slot_vehicle` (SQLSTATE `23505`) và chuyển thành `409 VEHICLE_CONFLICT` để an toàn khi 2 Admin mở chuyến cùng xe song song.
-3. **Đổi xe trên chuyến (`PATCH /admin/trips/{id}/vehicle`):** Mở transaction, khóa dòng trip bằng `SELECT ... FOR UPDATE`, kiểm tra trạng thái chưa `COMPLETED`/`CANCELLED`, kiểm tra xe mới `IsActive`, đúng trạm, chưa bận ở chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)`, và `newVehicle.Capacity >= bookedSeats` (`trip.Capacity - trip.AvailableSeats`). Cập nhật `vehicle_id`, `vehicle_label`, `capacity`, `available_seats = newVehicle.Capacity - bookedSeats`. Nếu chuyến còn `OPEN`, `now < departureTime - 12h`, và `available_seats > 0`, gọi helper đẩy hàng chờ (`BR-14`) theo `queue_seq` (tối đa bằng `available_seats`, bỏ qua sinh viên đang bị ban theo `BR-16`). Tạo thông báo `TRIP_VEHICLE_CHANGED` cho mọi vé active trong cùng transaction.
+1. **Khai báo xe (`POST /admin/vehicles`, `PATCH /admin/vehicles/{id}`):** Chuẩn hóa `licensePlate = raw.Trim().ToUpperInvariant()`; kiểm tra trạm `assignedStopId` (nếu có) tồn tại và `IsCampus == false` (`null` = xe dự phòng); khi giảm `capacity`, truy vấn số ghế đã giữ lớn nhất trên các chuyến có `Status NOT IN (COMPLETED, CANCELLED)` của xe đó và từ chối nếu `newCapacity < maxBookedSeats`.
+2. **Mở chuyến (`POST /admin/trips`):** Validate `vehicleId` bắt buộc, `vehicle.IsActive == true`, `vehicle.AssignedStopId == null || == nonCampusStop.Id`, `capacity` mặc định lấy `vehicle.Capacity` và kiểm tra `1 <= capacity <= vehicle.Capacity`. Bắt lỗi vi phạm `ux_trips_active_slot_vehicle` (SQLSTATE `23505`) và chuyển thành `409 VEHICLE_CONFLICT` để an toàn khi 2 Admin mở chuyến cùng xe song song.
+3. **Đổi xe trên chuyến (`PATCH /admin/trips/{id}/vehicle`):** Mở transaction, khóa dòng trip bằng `SELECT ... FOR UPDATE`, kiểm tra trạng thái thuộc `OPEN`/`LOCKED`/`BOARDING`, kiểm tra xe mới `IsActive`, là xe dự phòng hoặc đúng trạm, chưa bận ở chuyến chưa hủy khác trong cùng `(serviceDate, slotKey, direction)`, và `newVehicle.Capacity >= bookedSeats` (`trip.Capacity - trip.AvailableSeats`). Cập nhật `vehicle_id`, `vehicle_label`, `capacity`, `available_seats = newVehicle.Capacity - bookedSeats`. Nếu chuyến còn `OPEN`, `now < departureTime - 12h`, và `available_seats > 0`, gọi helper đẩy hàng chờ (`BR-14`) theo `queue_seq` (tối đa bằng `available_seats`, bỏ qua sinh viên đang bị ban theo `BR-16`). Tạo thông báo `TRIP_VEHICLE_CHANGED` cho mọi vé active trong cùng transaction.
 
 ## Language choices
 | Component | Language | Why this one | Type gate in CI |
@@ -53,15 +53,23 @@ flowchart LR
 
 ## Contracts
 - **Database Schema (`AppDbContext` + Migration `AddVehicles`):**
-  - Bảng `vehicles`: `id` (`uuid PK`), `name` (`varchar(50)`), `license_plate` (`varchar(20)` unique index `ux_vehicles_license_plate`), `color` (`varchar(30)`), `capacity` (`int CHECK capacity >= 1`), `assigned_stop_id` (`uuid FK -> stops.id`), `is_active` (`bool default true`), `created_at`, `updated_at`.
+  - Bảng `vehicles`: `id` (`uuid PK`), `name` (`varchar(50)`), `license_plate` (`varchar(20)` unique index `ux_vehicles_license_plate`), `color` (`varchar(30)`), `capacity` (`int CHECK capacity >= 1`), `assigned_stop_id` (`uuid NULL FK -> stops.id`; NULL = xe dự phòng), `is_active` (`bool default true`), `created_at`, `updated_at`.
   - Bảng `trips`: thêm `vehicle_id` (`uuid NULL FK -> vehicles.id`, `OnDelete Restrict`), `vehicle_label` mở rộng lên `varchar(80)`, partial unique index `ux_trips_active_slot_vehicle` trên `(service_date, slot_key, direction, vehicle_id) WHERE status <> 'CANCELLED' AND vehicle_id IS NOT NULL`.
   - Enum `NotificationType`: thêm `TRIP_VEHICLE_CHANGED` (lưu `varchar(30)`, không thay đổi cấu trúc cột).
 - **HTTP/OpenAPI Contract (`05-API-SPEC.md`):**
   - `GET/POST/PATCH /api/v1/admin/vehicles`
-  - `POST /api/v1/admin/trips` (bắt buộc `vehicleId`, `capacity` tùy chọn `<= vehicle.capacity`)
+  - `POST /api/v1/admin/trips` (bắt buộc `vehicleId`, `capacity` tùy chọn `<= vehicle.capacity`, `publishNow` mặc định `false` → `DRAFT`)
   - `PATCH /api/v1/admin/trips/{tripId}/vehicle`
   - DTO `VehicleSummaryDto(Guid Id, string Name, string LicensePlate, string Color, int Capacity)` nhúng vào `TripSummaryResponse`, `MyBookingTripDto` (của `GET /bookings/my`), và `CoordinatorTripDto`.
   - Client TS sinh tự động bằng `npm run gen:api` → `frontend/src/api/schema.d.ts`.
+
+## Bổ sung thiết kế (2026-12-03): `DRAFT`, xe dự phòng & guard
+- **`TripStatus.DRAFT`** (lưu chuỗi): giữ xe trong unique index `ux_trips_active_slot_vehicle`; **ẩn** khỏi search/chi tiết/đặt vé/chuyển chuyến/roster của `STUDENT`/`COORDINATOR` (đặt vé trên `DRAFT` → `404`), `TripLockWorker`/`PickupReminderWorker` chỉ chọn `OPEN`. Endpoint: `PUT`/`DELETE /admin/trips/{id}`, `POST .../publish`, `POST /admin/trips/publish-day` (một transaction, validate hết rồi mới ghi; lỗi → `422` nếu có chuyến quá `T - 12 giờ`, ngược lại `400`, `details.failures[]` đủ chuyến lỗi).
+- **Xe dự phòng:** `vehicles.assigned_stop_id` nullable; `GET /admin/vehicles?includeBackup=` trả xe trạm (+ xe dự phòng); chống trùng xe vẫn theo `(serviceDate, slotKey, direction)`.
+- **Ma trận sửa chuyến** (`BR-18`): `PATCH /admin/trips/{id}` nhận `departureTime?`/`capacity?`/`reason?`; `OPEN` cần `now < newT - 12 giờ`; `LOCKED` chỉ dời trễ hơn, vẫn `LOCKED`; `BOARDING` không đổi giờ/sức chứa. Đổi xe: `newVehicle.capacity >= bookedSeats` mọi trạng thái; chỉ `OPEN` trước `T - 12 giờ` mới đẩy hàng chờ (`BR-14`).
+- **Guard Trạm/Xe** (`BR-04`): tắt trạm/xe, đổi trạm của xe, giảm `capacity`, sửa biển số/màu, sửa tên/địa chỉ trạm đều có điều kiện chặn theo trạng thái chuyến; sửa trạm khi chuyến `OPEN` gửi `STOP_INFO_UPDATED`. Xe `isActive = false` chặn công bố và `start-boarding`.
+- **Dữ liệu cũ:** `trips.vehicle_id` có thể `NULL` — chỉ bắt buộc xe khi tạo mới; mọi thao tác khác chịu được `NULL`.
+- **Phân việc triển khai:** thay 5 slice ở dưới bằng các issue GitHub của Phase 3 (schema → ẩn DRAFT → guard Trạm / CRUD Xe → tạo chuyến + DRAFT → ma trận sửa chuyến → các màn hình FE).
 
 ## Test strategy
 - **Backend Integration & Concurrency (`Testcontainers` Postgres 18 + `FakeTimeProvider`):**
