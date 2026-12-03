@@ -24,6 +24,14 @@ function booking(id: string, status: string, extra: Record<string, unknown> = {}
       destinationStop: FPTU,
       departureTime: '2026-12-05T06:30:00+07:00',
       vehicleLabel: '51B-101.01',
+      vehicle: {
+        id: 'veh-1',
+        name: 'F-Bus 01',
+        licensePlate: '51B-101.01',
+        color: 'Trắng',
+        capacity: 45,
+        isActive: true,
+      },
       status: 'OPEN',
     },
     ...extra,
@@ -75,6 +83,41 @@ test('tab Đang hoạt động: tuyến, ngày giờ, ca, nhãn trạng thái v�
   await expect(cancelButtons).toHaveCount(2)
   await expect(cancelButtons.nth(0)).toBeEnabled()
   await expect(cancelButtons.nth(1)).toBeDisabled()
+})
+
+test('vé hiện biển số + màu + tên xe nổi bật; vé cũ chưa có xe rơi về nhãn vehicleLabel', async ({
+  page,
+}) => {
+  await mockMyBookings(page, {
+    ACTIVE: [
+      booking('01', 'CONFIRMED'),
+      booking('03', 'CONFIRMED', {
+        trip: {
+          id: 'trip-03',
+          tripCode: 'FB-20261205-M1-03',
+          serviceDate: '2026-12-05',
+          slotKey: 'SLOT_1_MORNING',
+          direction: 'TO_CAMPUS',
+          originStop: KTX,
+          destinationStop: FPTU,
+          departureTime: '2026-12-05T06:30:00+07:00',
+          vehicleLabel: 'XE-CU-01',
+          vehicle: null,
+          status: 'OPEN',
+        },
+      }),
+    ],
+  })
+
+  await page.goto('/my-tickets')
+
+  const badge = page.getByTestId('vehicle-badge')
+  await expect(badge).toHaveCount(1)
+  await expect(badge).toContainText('51B-101.01')
+  await expect(badge).toContainText('Trắng')
+  await expect(badge).toContainText('F-Bus 01')
+  await expect(badge.getByText('51B-101.01')).toHaveClass(/font-mono/)
+  await expect(page.getByText('XE-CU-01')).toBeVisible()
 })
 
 test('chuyển sang tab Lịch sử ⇒ gọi statusGroup=HISTORY và hiện vé đã đi / vắng / hủy / hết hạn', async ({

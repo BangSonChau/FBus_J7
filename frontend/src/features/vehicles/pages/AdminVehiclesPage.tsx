@@ -85,10 +85,10 @@ export function AdminVehiclesPage() {
         onSuccess: (updated) => {
           if (!updated.isActive) {
             setFeedback(`Đã tạm ngưng xe "${updated.name}" (${updated.licensePlate}).`)
-            if (updated.activeTripCount > 0) {
+            if (Number(updated.activeTripCount) > 0) {
               setDeactivatedWarning({
                 licensePlate: updated.licensePlate,
-                activeTripCount: updated.activeTripCount,
+                activeTripCount: Number(updated.activeTripCount),
               })
             }
           } else {
@@ -257,7 +257,7 @@ export function AdminVehiclesPage() {
                         ) : (
                           <Badge variant="destructive">Ngừng hoạt động</Badge>
                         )}
-                        {vehicle.activeTripCount > 0 && (
+                        {Number(vehicle.activeTripCount) > 0 && (
                           <Badge variant="outline" className="text-[11px]">
                             {vehicle.activeTripCount} chuyến
                           </Badge>

@@ -77,6 +77,8 @@ export interface MyTripBooking {
   waitlistPosition: number | null
 }
 
+export type TripVehicle = components['schemas']['TripVehicleDto']
+
 export interface TripSummary {
   id: string
   tripCode: string
@@ -87,6 +89,7 @@ export interface TripSummary {
   destinationStop: { id: string; code: string; name: string }
   departureTime: string
   vehicleLabel: string | null
+  vehicle?: TripVehicle | null
   capacity: number
   availableSeats: number
   waitlistCount: number

@@ -115,7 +115,7 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
         />
       </div>
 
-      {(stop.isCampus || (stop.activeTripCount ?? 0) > 0) && (
+      {(stop.isCampus || Number(stop.activeTripCount ?? 0) > 0) && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
           <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
           <span>
@@ -133,7 +133,7 @@ function EditStopForm({ stop, onClose, onUpdated }: EditStopFormProps) {
           onChange={(event) => setIsActive(event.target.checked)}
           disabled={
             updateStop.isPending ||
-            (stop.isActive && (stop.isCampus || (stop.activeTripCount ?? 0) > 0))
+            (stop.isActive && (stop.isCampus || Number(stop.activeTripCount ?? 0) > 0))
           }
           className="size-4 accent-primary"
         />

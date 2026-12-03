@@ -38,6 +38,14 @@ interface MockTrip {
   destinationStop: { id: string; code: string; name: string }
   departureTime: string
   vehicleLabel: string | null
+  vehicle?: {
+    id: string
+    name: string
+    licensePlate: string
+    color: string
+    capacity: number
+    isActive: boolean
+  } | null
   capacity: number
   availableSeats: number
   waitlistCount: number
@@ -70,6 +78,14 @@ test('STUDENT tra cứu chuyến theo bộ lọc, xem đủ thông tin và đặ
       destinationStop: { id: 'stop-campus', code: 'FPTU_HCM', name: 'Đại học FPT TP.HCM' },
       departureTime: `${serviceDate}T06:30:00+07:00`,
       vehicleLabel: 'F-Bus 01 (51B-123.45)',
+      vehicle: {
+        id: 'veh-1',
+        name: 'F-Bus Vinhomes 01',
+        licensePlate: '51B-123.45',
+        color: 'Cam',
+        capacity: 45,
+        isActive: true,
+      },
       capacity: 45,
       availableSeats: 12,
       waitlistCount: 0,
@@ -195,6 +211,16 @@ test('STUDENT tra cứu chuyến theo bộ lọc, xem đủ thông tin và đặ
   await expect(page.getByText('0/30 ghế')).toBeVisible()
   await expect(page.getByText('Hàng chờ: 4')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Không thể đặt (Đã chốt)' })).toBeDisabled()
+
+  // Biển số + màu + tên xe nổi bật; chuyến cũ chưa có xe thì rơi về nhãn vehicleLabel
+  const vehicleBadge = page.getByTestId('vehicle-badge')
+  await expect(vehicleBadge).toHaveCount(1)
+  await expect(vehicleBadge).toContainText('51B-123.45')
+  await expect(vehicleBadge).toContainText('Cam')
+  await expect(vehicleBadge).toContainText('F-Bus Vinhomes 01')
+  await expect(vehicleBadge.getByText('51B-123.45')).toHaveClass(/font-mono/)
+  await expect(vehicleBadge.getByText('51B-123.45')).toHaveClass(/font-semibold/)
+  await expect(page.getByText('F-Bus 02')).toBeVisible()
 
   // Đặt chỗ chuyến còn ghế
   const initialCalls = getTripsCalls

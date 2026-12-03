@@ -395,7 +395,8 @@
 │   │   │   │   │   ├── select.tsx
 │   │   │   │   │   └── table.tsx
 │   │   │   │   ├── CuteBusIllustration.tsx
-│   │   │   │   └── FBusLogo.tsx
+│   │   │   │   ├── FBusLogo.tsx
+│   │   │   │   └── VehicleBadge.tsx
 │   │   │   ├── guards/
 │   │   │   │   ├── GuestRoute.tsx
 │   │   │   │   └── ProtectedRoute.tsx
