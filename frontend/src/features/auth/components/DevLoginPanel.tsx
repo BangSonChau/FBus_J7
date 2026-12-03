@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -18,9 +17,12 @@ interface DevPreset {
 }
 
 const DEV_PRESETS: DevPreset[] = [
-  { role: 'STUDENT', email: 'student.demo@fpt.edu.vn' },
-  { role: 'ADMIN', email: 'admin@fbus.local' },
-  { role: 'COORDINATOR', email: 'coordinator@fbus.local' },
+  { role: 'STUDENT', email: import.meta.env.VITE_DEV_STUDENT_EMAIL || 'student.demo@fpt.edu.vn' },
+  { role: 'ADMIN', email: import.meta.env.VITE_DEV_ADMIN_EMAIL || 'admin@fbus.local' },
+  {
+    role: 'COORDINATOR',
+    email: import.meta.env.VITE_DEV_COORDINATOR_EMAIL || 'coordinator@fbus.local',
+  },
 ]
 
 export function DevLoginPanel({ isPending, onSubmit }: DevLoginPanelProps) {
@@ -42,12 +44,7 @@ export function DevLoginPanel({ isPending, onSubmit }: DevLoginPanelProps) {
         className="flex w-full items-center justify-between gap-2 text-left"
         aria-expanded={open}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-foreground">Đăng nhập nhanh</span>
-          <Badge variant="outline" className="text-[11px]">
-            Dev
-          </Badge>
-        </div>
+        <span className="text-xs font-medium text-foreground">Đăng nhập nhanh</span>
         {open ? (
           <ChevronUp className="size-4 text-muted-foreground" />
         ) : (
