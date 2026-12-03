@@ -37,4 +37,4 @@ Thầy muốn hệ thống **hiển thị chuyến trên bản đồ** và, xa h
 
 ## Để người xây quyết
 
-Địa chỉ gốc hiện hành của OpenRouteService và chính sách ô bản đồ OpenStreetMap cần đọc lại từ tài liệu chính thức lúc làm (nguồn tôi dùng có bản sao bên thứ ba).
+Địa chỉ gọi OpenRouteService là `https://api.heigit.org/openrouteservice` (địa chỉ cũ `api.openrouteservice.org` đã bị thông báo ngừng dùng; thấy trên trang quản lý khóa ngày 2026-12-03). Chính sách ô bản đồ OpenStreetMap cần đọc lại từ tài liệu chính thức lúc làm (nguồn tôi dùng có bản sao bên thứ ba).
