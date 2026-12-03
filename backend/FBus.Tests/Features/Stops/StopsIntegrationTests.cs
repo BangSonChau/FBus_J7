@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using FBus.Api.Common;
 using FBus.Api.Features.Auth.Dtos;
 using FBus.Api.Features.Stops.Dtos;
+using FBus.Api.Infrastructure.Configurations;
 using FBus.Api.Infrastructure.Entities;
 using FBus.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
 
     private readonly PostgresFixture _postgres = postgres;
     private readonly List<Guid> _createdStopIds = [];
+    private readonly List<Guid> _createdTripIds = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -33,6 +35,10 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
         }
 
         await using var db = _postgres.CreateDbContext();
+        // FK Restrict: gỡ thông báo → vé → chuyến trước khi xóa trạm.
+        await db.Notifications.Where(n => n.RelatedTripId != null && _createdTripIds.Contains(n.RelatedTripId.Value)).ExecuteDeleteAsync();
+        await db.Bookings.Where(b => _createdTripIds.Contains(b.TripId)).ExecuteDeleteAsync();
+        await db.Trips.Where(t => _createdTripIds.Contains(t.Id)).ExecuteDeleteAsync();
         await db.Stops.Where(s => _createdStopIds.Contains(s.Id)).ExecuteDeleteAsync();
     }
 
@@ -330,6 +336,207 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
         await AssertErrorEnvelopeAsync(response, ErrorCodes.ForbiddenRole);
     }
 
+    // ---------- BR-04 / BR-18: guard tắt & sửa trạm ----------
+
+    [Fact]
+    public async Task UpdateStop_DisableCampusStop_Returns409()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{StopConfiguration.FptuHcmId}", new UpdateStopRequest(IsActive: false));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
+        await using var db = _postgres.CreateDbContext();
+        Assert.True((await db.Stops.SingleAsync(s => s.Id == StopConfiguration.FptuHcmId)).IsActive);
+    }
+
+    [Theory]
+    [InlineData(TripStatus.DRAFT)]
+    [InlineData(TripStatus.OPEN)]
+    [InlineData(TripStatus.LOCKED)]
+    [InlineData(TripStatus.BOARDING)]
+    public async Task UpdateStop_DisableStopWithUnfinishedTrip_Returns409(TripStatus status)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        await SeedTripAsync(admin.Id, origin: stop.Id, destination: StopConfiguration.FptuHcmId, status);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync($"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(IsActive: false));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
+        await using var db = _postgres.CreateDbContext();
+        Assert.True((await db.Stops.SingleAsync(s => s.Id == stop.Id)).IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateStop_DisableStop_AsDestinationOnly_Returns409()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        await SeedTripAsync(admin.Id, origin: StopConfiguration.FptuHcmId, destination: stop.Id, TripStatus.OPEN);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync($"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(IsActive: false));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
+    }
+
+    [Fact]
+    public async Task UpdateStop_DisableStopWithOnlyCompletedOrCancelledTrips_Succeeds()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.COMPLETED);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.CANCELLED);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync($"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(IsActive: false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<StopResponse>>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.False(body.Data.IsActive);
+    }
+
+    [Theory]
+    [InlineData(TripStatus.LOCKED, true)]
+    [InlineData(TripStatus.BOARDING, true)]
+    [InlineData(TripStatus.LOCKED, false)]
+    [InlineData(TripStatus.BOARDING, false)]
+    public async Task UpdateStop_RenameOrReaddressWithLockedOrBoardingTrip_Returns409(TripStatus status, bool rename)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, status);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+        var request = rename ? new UpdateStopRequest(Name: "Tên mới khác") : new UpdateStopRequest(Address: "Địa chỉ mới khác");
+
+        var response = await client.PatchAsJsonAsync($"/api/v1/admin/stops/{stop.Id}", request);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.InvalidStateTransition);
+        await using var db = _postgres.CreateDbContext();
+        var unchanged = await db.Stops.SingleAsync(s => s.Id == stop.Id);
+        Assert.Equal("Trạm kiểm thử", unchanged.Name);
+        Assert.Equal("Địa chỉ kiểm thử", unchanged.Address);
+    }
+
+    [Fact]
+    public async Task UpdateStop_RenameWithOpenTrip_SucceedsAndSendsOneStopInfoUpdatedPerActiveBooking()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        var openTrip = await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.OPEN);
+        var confirmed = await SeedUserAsync(UserRole.STUDENT);
+        var waitlisted = await SeedUserAsync(UserRole.STUDENT);
+        var cancelled = await SeedUserAsync(UserRole.STUDENT);
+        var confirmedBooking = await SeedBookingAsync(openTrip, confirmed.Id, BookingStatus.CONFIRMED);
+        var waitlistedBooking = await SeedBookingAsync(openTrip, waitlisted.Id, BookingStatus.WAITLISTED);
+        await SeedBookingAsync(openTrip, cancelled.Id, BookingStatus.CANCELLED);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(Name: "Cổng mới", Address: "Số 9 Đường Mới"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        var notifications = await db.Notifications.Where(n => n.RelatedTripId == openTrip.Id).ToListAsync();
+        Assert.Equal(2, notifications.Count);
+        Assert.All(notifications, n => Assert.Equal(NotificationType.STOP_INFO_UPDATED, n.Type));
+        Assert.Equal(
+            new[] { confirmedBooking.Id, waitlistedBooking.Id }.Order(),
+            notifications.Select(n => n.RelatedBookingId!.Value).Order());
+        Assert.Equal(
+            new[] { confirmed.Id, waitlisted.Id }.Order(),
+            notifications.Select(n => n.UserId).Order());
+        Assert.All(notifications, n => Assert.Contains("Cổng mới", n.Message));
+    }
+
+    [Fact]
+    public async Task UpdateStop_RenameWithDraftTripOnly_SucceedsWithoutNotification()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        var draft = await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.DRAFT);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync($"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(Name: "Tên mới cho nháp"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        Assert.Empty(await db.Notifications.Where(n => n.RelatedTripId == draft.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateStop_SameValuesSent_NoNotification_EvenWithLockedTrip()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        var openTrip = await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.OPEN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        await SeedBookingAsync(openTrip, student.Id, BookingStatus.CONFIRMED);
+        // Trong Postgres có thêm chuyến LOCKED: gửi lại đúng giá trị cũ không bị coi là "sửa".
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.LOCKED);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        await AuthenticateAsync(client, admin.Email);
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/stops/{stop.Id}", new UpdateStopRequest(Name: "  Trạm kiểm thử ", Address: "Địa chỉ kiểm thử"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = _postgres.CreateDbContext();
+        Assert.Empty(await db.Notifications.Where(n => n.RelatedTripId == openTrip.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task GetStops_AdminSeesActiveTripCount_OthersDoNot()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var stop = await SeedCustomStopAsync(isActive: true);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.DRAFT);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.OPEN);
+        await SeedTripAsync(admin.Id, StopConfiguration.FptuHcmId, stop.Id, TripStatus.BOARDING);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.COMPLETED);
+        await SeedTripAsync(admin.Id, stop.Id, StopConfiguration.FptuHcmId, TripStatus.CANCELLED);
+        await using var factory = new StopsWebApplicationFactory(_postgres.ConnectionString);
+
+        using var adminClient = factory.CreateClient();
+        await AuthenticateAsync(adminClient, admin.Email);
+        var adminBody = await (await adminClient.GetAsync("/api/v1/stops"))
+            .Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(JsonOptions);
+        Assert.NotNull(adminBody);
+        Assert.Equal(3, adminBody.Data.Single(s => s.Id == stop.Id).ActiveTripCount);
+
+        using var studentClient = factory.CreateClient();
+        await AuthenticateAsync(studentClient, student.Email);
+        var studentBody = await (await studentClient.GetAsync("/api/v1/stops"))
+            .Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<StopResponse>>>(JsonOptions);
+        Assert.NotNull(studentBody);
+        Assert.All(studentBody.Data, s => Assert.Null(s.ActiveTripCount)); // không lộ số chuyến (kể cả DRAFT) cho người ngoài Admin
+    }
+
     private async Task<User> SeedUserAsync(UserRole role)
     {
         var user = new User
@@ -364,6 +571,55 @@ public sealed class StopsIntegrationTests(PostgresFixture postgres) : IAsyncLife
         await db.SaveChangesAsync();
         _createdStopIds.Add(stop.Id);
         return stop;
+    }
+
+    private async Task<Trip> SeedTripAsync(Guid createdBy, Guid origin, Guid destination, TripStatus status)
+    {
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            TripCode = $"FB-{Guid.NewGuid():N}"[..20],
+            ServiceDate = new DateOnly(2030, 7, 1),
+            SlotKey = "SLOT_1_MORNING",
+            Direction = origin == StopConfiguration.FptuHcmId ? TripDirection.FROM_CAMPUS : TripDirection.TO_CAMPUS,
+            OriginStopId = origin,
+            DestinationStopId = destination,
+            DepartureTime = new DateTimeOffset(2030, 7, 1, 6, 0, 0, TimeSpan.FromHours(7)).ToUniversalTime(),
+            Capacity = 45,
+            AvailableSeats = 45,
+            Status = status,
+            CreatedBy = createdBy,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync();
+        _createdTripIds.Add(trip.Id);
+        return trip;
+    }
+
+    private async Task<Booking> SeedBookingAsync(Trip trip, Guid studentId, BookingStatus status)
+    {
+        var booking = new Booking
+        {
+            Id = Guid.NewGuid(),
+            TripId = trip.Id,
+            StudentId = studentId,
+            ServiceDate = trip.ServiceDate,
+            SlotKey = trip.SlotKey,
+            Direction = trip.Direction,
+            Status = status,
+            QueueSeq = status == BookingStatus.WAITLISTED ? 1 : null,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await using var db = _postgres.CreateDbContext();
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        return booking;
     }
 
     private static async Task AuthenticateAsync(HttpClient client, string email)

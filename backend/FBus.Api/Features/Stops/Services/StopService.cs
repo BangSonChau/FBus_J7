@@ -7,13 +7,23 @@ using Npgsql;
 
 namespace FBus.Api.Features.Stops.Services;
 
-public sealed class StopService(StopRepository repository)
+public sealed class StopService(StopRepository repository, TimeProvider timeProvider)
 {
+    private const int MaxNotificationTitleLength = 150;
+    private const int MaxNotificationMessageLength = 500;
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+    // Chuyến chưa kết thúc: chặn tắt trạm. LOCKED/BOARDING: chặn sửa tên/địa chỉ (sát giờ đón).
+    private static readonly TripStatus[] UnfinishedStatuses =
+        [TripStatus.DRAFT, TripStatus.OPEN, TripStatus.LOCKED, TripStatus.BOARDING];
+    private static readonly TripStatus[] NearDepartureStatuses = [TripStatus.LOCKED, TripStatus.BOARDING];
+
     private const int MaxCodeLength = 30;
     private const int MaxNameLength = 150;
     private const int MaxAddressLength = 255;
 
     private readonly StopRepository _repository = repository;
+    private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<IReadOnlyList<StopResponse>> GetStopsAsync(
         bool includeInactive,
@@ -22,7 +32,15 @@ public sealed class StopService(StopRepository repository)
     {
         var effectiveIncludeInactive = includeInactive && callerRole == UserRole.ADMIN;
         var stops = await _repository.GetStopsAsync(effectiveIncludeInactive, ct);
-        return stops.Select(ToResponse).ToList();
+
+        // Số chuyến (kể cả DRAFT) chỉ Admin được thấy để không lộ bản nháp.
+        if (callerRole != UserRole.ADMIN)
+        {
+            return stops.Select(s => ToResponse(s, null)).ToList();
+        }
+
+        var counts = await _repository.CountTripsPerStopAsync(UnfinishedStatuses, ct);
+        return stops.Select(s => ToResponse(s, counts.GetValueOrDefault(s.Id))).ToList();
     }
 
     public async Task<StopResponse> CreateStopAsync(CreateStopRequest request, CancellationToken ct = default)
@@ -68,7 +86,7 @@ public sealed class StopService(StopRepository repository)
             throw new AppException(ErrorCodes.ValidationError, "Mã trạm đã tồn tại.");
         }
 
-        return ToResponse(stop);
+        return ToResponse(stop, 0);
     }
 
     public async Task<StopResponse> UpdateStopAsync(
@@ -79,17 +97,17 @@ public sealed class StopService(StopRepository repository)
         var stop = await _repository.FindByIdAsync(stopId, ct)
             ?? throw new AppException(ErrorCodes.ResourceNotFound);
 
+        string? newName = null;
         if (request.Name is not null)
         {
-            var trimmedName = request.Name.Trim();
-            if (trimmedName.Length == 0 || trimmedName.Length > MaxNameLength)
+            newName = request.Name.Trim();
+            if (newName.Length == 0 || newName.Length > MaxNameLength)
             {
                 throw new AppException(ErrorCodes.ValidationError);
             }
-
-            stop.Name = trimmedName;
         }
 
+        string? newAddress = null;
         if (request.Address is not null)
         {
             var trimmedAddress = request.Address.Trim();
@@ -98,7 +116,45 @@ public sealed class StopService(StopRepository repository)
                 throw new AppException(ErrorCodes.ValidationError);
             }
 
-            stop.Address = trimmedAddress.Length == 0 ? null : trimmedAddress;
+            newAddress = trimmedAddress.Length == 0 ? null : trimmedAddress;
+        }
+
+        var infoChanged = (newName is not null && newName != stop.Name)
+                          || (request.Address is not null && newAddress != stop.Address);
+        var disabling = request.IsActive == false && stop.IsActive;
+
+        // BR-04: không tắt trạm campus hoặc trạm còn chuyến chưa kết thúc.
+        if (disabling)
+        {
+            if (stop.IsCampus)
+            {
+                throw new AppException(ErrorCodes.InvalidStateTransition, "Không thể tắt trạm cơ sở ĐH FPT.");
+            }
+
+            if (await _repository.CountTripsByStopAsync(stop.Id, UnfinishedStatuses, ct) > 0)
+            {
+                throw new AppException(
+                    ErrorCodes.InvalidStateTransition,
+                    "Trạm còn chuyến chưa kết thúc (bản nháp, đang mở, đã chốt hoặc đang đón), không thể tắt.");
+            }
+        }
+
+        // BR-18: chuyến LOCKED/BOARDING đã khóa hủy vé, đổi điểm đón lúc này gây NO_SHOW oan.
+        if (infoChanged && await _repository.CountTripsByStopAsync(stop.Id, NearDepartureStatuses, ct) > 0)
+        {
+            throw new AppException(
+                ErrorCodes.InvalidStateTransition,
+                "Trạm đang có chuyến sắp chạy (đã chốt hoặc đang đón), không thể sửa thông tin điểm đón.");
+        }
+
+        if (newName is not null)
+        {
+            stop.Name = newName;
+        }
+
+        if (request.Address is not null)
+        {
+            stop.Address = newAddress;
         }
 
         if (request.IsActive.HasValue)
@@ -106,9 +162,48 @@ public sealed class StopService(StopRepository repository)
             stop.IsActive = request.IsActive.Value;
         }
 
+        // shortcut: kiểm tra rồi ghi không khóa dòng, một chuyến mới tạo/chốt xen giữa vẫn lọt; nâng lên FOR UPDATE nếu thành vấn đề.
+        if (infoChanged)
+        {
+            await NotifyStopInfoUpdatedAsync(stop, ct);
+        }
+
         await _repository.SaveChangesAsync(ct);
-        return ToResponse(stop);
+        var unfinished = await _repository.CountTripsByStopAsync(stop.Id, UnfinishedStatuses, ct);
+        return ToResponse(stop, unfinished);
     }
+
+    private async Task NotifyStopInfoUpdatedAsync(Stop stop, CancellationToken ct)
+    {
+        var bookings = await _repository.FindActiveBookingsOnOpenTripsAsync(stop.Id, ct);
+        if (bookings.Count == 0)
+        {
+            return;
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var place = string.IsNullOrEmpty(stop.Address) ? stop.Name : $"{stop.Name} ({stop.Address})";
+        _repository.AddNotifications(bookings.Select(b =>
+        {
+            var departure = b.Trip.DepartureTime.ToOffset(VietnamOffset);
+            var message = $"Thông tin điểm đón của chuyến {b.Trip.TripCode} (khởi hành {departure:HH:mm dd/MM/yyyy}) đã cập nhật: {place}.";
+            return new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = b.StudentId,
+                Type = NotificationType.STOP_INFO_UPDATED,
+                Title = Truncate($"Điểm đón chuyến {b.Trip.TripCode} đã cập nhật", MaxNotificationTitleLength),
+                Message = Truncate(message, MaxNotificationMessageLength),
+                RelatedTripId = b.TripId,
+                RelatedBookingId = b.Id,
+                IsRead = false,
+                CreatedAt = now,
+            };
+        }));
+    }
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 
     private static string? NormalizeAddress(string? rawAddress)
     {
@@ -120,6 +215,6 @@ public sealed class StopService(StopRepository repository)
         return rawAddress.Trim();
     }
 
-    private static StopResponse ToResponse(Stop stop) =>
-        new(stop.Id, stop.Code, stop.Name, stop.Address, stop.IsCampus, stop.IsActive);
+    private static StopResponse ToResponse(Stop stop, int? activeTripCount) =>
+        new(stop.Id, stop.Code, stop.Name, stop.Address, stop.IsCampus, stop.IsActive, activeTripCount);
 }
