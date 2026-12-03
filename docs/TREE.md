@@ -343,6 +343,8 @@
 │   │   │   ├── trips/
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── CancelTripDialog.tsx
+│   │   │   │   │   ├── DeleteDraftTripDialog.tsx
+│   │   │   │   │   ├── EditDraftTripDialog.tsx
 │   │   │   │   │   ├── OpenTripForm.tsx
 │   │   │   │   │   ├── RescheduleTripDialog.tsx
 │   │   │   │   │   ├── SlotIcon.tsx
@@ -353,6 +355,7 @@
 │   │   │   │   │   ├── useBookTrip.ts
 │   │   │   │   │   ├── useCancelTrip.ts
 │   │   │   │   │   ├── useCreateTrip.ts
+│   │   │   │   │   ├── useDraftTripActions.ts
 │   │   │   │   │   ├── useRescheduleTrip.ts
 │   │   │   │   │   ├── useSearchTrips.ts
 │   │   │   │   │   └── useTripsByDate.ts

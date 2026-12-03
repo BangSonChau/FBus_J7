@@ -222,6 +222,9 @@ test('STUDENT tra cứu chuyến theo bộ lọc, xem đủ thông tin và đặ
   await expect(vehicleBadge.getByText('51B-123.45')).toHaveClass(/font-semibold/)
   await expect(page.getByText('F-Bus 02')).toBeVisible()
 
+  // Sinh viên không bao giờ yêu cầu bản nháp
+  expect(capturedQueries.every((query) => !query.has('IncludeDraft'))).toBe(true)
+
   // Đặt chỗ chuyến còn ghế
   const initialCalls = getTripsCalls
   await page.getByRole('button', { name: 'Đặt chỗ' }).click()

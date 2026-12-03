@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { vehiclesService } from '../services/vehicles.service'
 import type { CreateVehicleInput, UpdateVehicleInput, VehicleQueryFilters } from '../types'
 
-export function useVehicles(filters: VehicleQueryFilters = {}) {
+export function useVehicles(filters: VehicleQueryFilters = {}, enabled = true) {
   return useQuery({
     queryKey: ['admin', 'vehicles', filters],
     queryFn: () => vehiclesService.getVehicles(filters),
+    enabled,
   })
 }
 
