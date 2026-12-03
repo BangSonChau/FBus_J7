@@ -598,6 +598,168 @@ public class SchemaConstraintsTests(PostgresFixture fixture)
         Assert.Equal(type, saved.Type);
     }
 
+    [Fact]
+    public async Task Stops_LatitudeWithoutLongitude_ThrowsCheckViolation()
+    {
+        await using var db = fixture.CreateDbContext();
+        db.Stops.Add(new Stop
+        {
+            Id = Guid.NewGuid(),
+            Code = $"S-{Guid.NewGuid():N}"[..16],
+            Name = "Stop Missing Lng",
+            Latitude = 10.8411,
+            Longitude = null
+        });
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Theory]
+    [InlineData(-90.1, 106.8)]
+    [InlineData(90.1, 106.8)]
+    [InlineData(10.8, -180.1)]
+    [InlineData(10.8, 180.1)]
+    public async Task Stops_CoordinatesOutOfRange_ThrowsCheckViolation(double latitude, double longitude)
+    {
+        await using var db = fixture.CreateDbContext();
+        db.Stops.Add(new Stop
+        {
+            Id = Guid.NewGuid(),
+            Code = $"S-{Guid.NewGuid():N}"[..16],
+            Name = "Stop Out Of Range",
+            Latitude = latitude,
+            Longitude = longitude
+        });
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, pgEx.SqlState);
+    }
+
+    [Fact]
+    public async Task Stops_NullCoordinates_Allowed()
+    {
+        var stopId = Guid.NewGuid();
+        try
+        {
+            await using var db = fixture.CreateDbContext();
+            var stop = new Stop
+            {
+                Id = stopId,
+                Code = $"S-{Guid.NewGuid():N}"[..16],
+                Name = "Stop Null Coords",
+                Latitude = null,
+                Longitude = null
+            };
+            db.Stops.Add(stop);
+            await db.SaveChangesAsync();
+
+            await using var check = fixture.CreateDbContext();
+            var saved = await check.Stops.AsNoTracking().SingleAsync(s => s.Id == stopId);
+            Assert.Null(saved.Latitude);
+            Assert.Null(saved.Longitude);
+        }
+        finally
+        {
+            await using var cleanup = fixture.CreateDbContext();
+            await cleanup.Stops.Where(s => s.Id == stopId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task StopRoutes_OnePerStop_DuplicateThrowsUniqueViolation()
+    {
+        var stopId = Guid.NewGuid();
+        try
+        {
+            await using (var db1 = fixture.CreateDbContext())
+            {
+                db1.Stops.Add(new Stop
+                {
+                    Id = stopId,
+                    Code = $"S-{Guid.NewGuid():N}"[..16],
+                    Name = "Stop With Route",
+                    Latitude = 10.84,
+                    Longitude = 106.81
+                });
+                db1.StopRoutes.Add(new StopRoute
+                {
+                    StopId = stopId,
+                    DistanceMeters = 5200,
+                    DurationSeconds = 720,
+                    Geometry = "{\"type\":\"LineString\",\"coordinates\":[[106.81,10.84],[106.82,10.85]]}",
+                    Source = "openrouteservice"
+                });
+                await db1.SaveChangesAsync();
+            }
+
+            await using var db2 = fixture.CreateDbContext();
+            db2.StopRoutes.Add(new StopRoute
+            {
+                StopId = stopId,
+                DistanceMeters = 5300,
+                DurationSeconds = 730,
+                Geometry = "{\"type\":\"LineString\",\"coordinates\":[[106.81,10.84],[106.82,10.85]]}",
+                Source = "openrouteservice"
+            });
+
+            var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+            var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+            Assert.Equal(PostgresErrorCodes.UniqueViolation, pgEx.SqlState);
+        }
+        finally
+        {
+            await using var cleanup = fixture.CreateDbContext();
+            await cleanup.StopRoutes.Where(sr => sr.StopId == stopId).ExecuteDeleteAsync();
+            await cleanup.Stops.Where(s => s.Id == stopId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task StopRoutes_DeleteStop_Restricted()
+    {
+        var stopId = Guid.NewGuid();
+        try
+        {
+            await using (var db1 = fixture.CreateDbContext())
+            {
+                db1.Stops.Add(new Stop
+                {
+                    Id = stopId,
+                    Code = $"S-{Guid.NewGuid():N}"[..16],
+                    Name = "Stop Restricted Delete",
+                    Latitude = 10.84,
+                    Longitude = 106.81
+                });
+                db1.StopRoutes.Add(new StopRoute
+                {
+                    StopId = stopId,
+                    DistanceMeters = 4800,
+                    DurationSeconds = 650,
+                    Geometry = "{\"type\":\"LineString\",\"coordinates\":[[106.81,10.84],[106.82,10.85]]}",
+                    Source = "openrouteservice"
+                });
+                await db1.SaveChangesAsync();
+            }
+
+            await using var db2 = fixture.CreateDbContext();
+            var stop = await db2.Stops.SingleAsync(s => s.Id == stopId);
+            db2.Stops.Remove(stop);
+
+            var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+            var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+            Assert.Equal(PostgresErrorCodes.RestrictViolation, pgEx.SqlState);
+        }
+        finally
+        {
+            await using var cleanup = fixture.CreateDbContext();
+            await cleanup.StopRoutes.Where(sr => sr.StopId == stopId).ExecuteDeleteAsync();
+            await cleanup.Stops.Where(s => s.Id == stopId).ExecuteDeleteAsync();
+        }
+    }
+
     private static Vehicle BuildVehicle(string licensePlate, Guid? assignedStopId = null, int capacity = 45) =>
         new()
         {

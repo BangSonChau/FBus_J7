@@ -147,6 +147,7 @@
 │   │   │   │   ├── NoShowViolationConfiguration.cs
 │   │   │   │   ├── NotificationConfiguration.cs
 │   │   │   │   ├── StopConfiguration.cs
+│   │   │   │   ├── StopRouteConfiguration.cs
 │   │   │   │   ├── TripConfiguration.cs
 │   │   │   │   ├── UserConfiguration.cs
 │   │   │   │   └── VehicleConfiguration.cs
@@ -155,6 +156,7 @@
 │   │   │   │   ├── NoShowViolation.cs
 │   │   │   │   ├── Notification.cs
 │   │   │   │   ├── Stop.cs
+│   │   │   │   ├── StopRoute.cs
 │   │   │   │   ├── Trip.cs
 │   │   │   │   ├── User.cs
 │   │   │   │   └── Vehicle.cs
@@ -169,6 +171,8 @@
 │   │   │   │   ├── 20261202151120_AddNoShowViolations.cs
 │   │   │   │   ├── 20261203081943_AddVehiclesAndTripDraft.Designer.cs
 │   │   │   │   ├── 20261203081943_AddVehiclesAndTripDraft.cs
+│   │   │   │   ├── 20261203171951_AddStopCoordinatesAndRoutes.Designer.cs
+│   │   │   │   ├── 20261203171951_AddStopCoordinatesAndRoutes.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
 │   │   │   └── DatabaseSeeder.cs

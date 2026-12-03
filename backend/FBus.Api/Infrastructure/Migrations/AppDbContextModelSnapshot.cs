@@ -256,6 +256,14 @@ namespace FBus.Api.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_campus");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -269,7 +277,14 @@ namespace FBus.Api.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_stops_code");
 
-                    b.ToTable("stops", (string)null);
+                    b.ToTable("stops", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stops_coordinates_pair", "(latitude IS NULL) = (longitude IS NULL)");
+
+                            t.HasCheckConstraint("ck_stops_latitude_range", "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)");
+
+                            t.HasCheckConstraint("ck_stops_longitude_range", "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)");
+                        });
 
                     b.HasData(
                         new
@@ -308,6 +323,43 @@ namespace FBus.Api.Infrastructure.Migrations
                             IsCampus = false,
                             Name = "ĐH Giao thông Vận tải (Phân hiệu TP.HCM)"
                         });
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.StopRoute", b =>
+                {
+                    b.Property<Guid>("StopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stop_id");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("computed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("DistanceMeters")
+                        .HasColumnType("integer")
+                        .HasColumnName("distance_meters");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<string>("Geometry")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("geometry");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source");
+
+                    b.HasKey("StopId")
+                        .HasName("pk_stop_routes");
+
+                    b.ToTable("stop_routes", (string)null);
                 });
 
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Trip", b =>
@@ -671,6 +723,18 @@ namespace FBus.Api.Infrastructure.Migrations
                     b.Navigation("RelatedTrip");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FBus.Api.Infrastructure.Entities.StopRoute", b =>
+                {
+                    b.HasOne("FBus.Api.Infrastructure.Entities.Stop", "Stop")
+                        .WithOne()
+                        .HasForeignKey("FBus.Api.Infrastructure.Entities.StopRoute", "StopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stop_routes_stops_stop_id");
+
+                    b.Navigation("Stop");
                 });
 
             modelBuilder.Entity("FBus.Api.Infrastructure.Entities.Trip", b =>

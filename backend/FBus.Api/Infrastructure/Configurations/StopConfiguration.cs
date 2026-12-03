@@ -13,7 +13,12 @@ public sealed class StopConfiguration : IEntityTypeConfiguration<Stop>
 
     public void Configure(EntityTypeBuilder<Stop> builder)
     {
-        builder.ToTable("stops");
+        builder.ToTable("stops", t =>
+        {
+            t.HasCheckConstraint("ck_stops_coordinates_pair", "(latitude IS NULL) = (longitude IS NULL)");
+            t.HasCheckConstraint("ck_stops_latitude_range", "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)");
+            t.HasCheckConstraint("ck_stops_longitude_range", "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)");
+        });
 
         builder.HasKey(s => s.Id);
 
