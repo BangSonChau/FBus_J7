@@ -1,18 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { tripService } from '../services/trip.service'
 
-interface RescheduleTripVariables {
+export interface RescheduleOrUpdateTripVariables {
   tripId: string
-  departureTime: string
-  reason: string
+  departureTime?: string
+  capacity?: number
+  reason?: string
 }
 
 export function useRescheduleTrip() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ tripId, departureTime, reason }: RescheduleTripVariables) =>
-      tripService.rescheduleTrip(tripId, departureTime, reason),
+    mutationFn: ({ tripId, departureTime, capacity, reason }: RescheduleOrUpdateTripVariables) =>
+      tripService.rescheduleTrip(tripId, { departureTime, capacity, reason }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['trips'] }),
@@ -21,3 +22,5 @@ export function useRescheduleTrip() {
     },
   })
 }
+
+export const useRescheduleOrUpdateTrip = useRescheduleTrip

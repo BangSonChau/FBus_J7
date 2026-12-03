@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, Clock, Users } from 'lucide-react'
 import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
+import { VehicleBadge } from '@/shared/components/VehicleBadge'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -16,6 +17,7 @@ import {
 } from '@/shared/components/ui/table'
 import { ApiError, getErrorMessage } from '@/shared/errorMessages'
 import { CancelTripDialog } from '../components/CancelTripDialog'
+import { ChangeVehicleDialog } from '../components/ChangeVehicleDialog'
 import { DeleteDraftTripDialog } from '../components/DeleteDraftTripDialog'
 import { EditDraftTripDialog } from '../components/EditDraftTripDialog'
 import { OpenTripForm } from '../components/OpenTripForm'
@@ -59,6 +61,7 @@ export function AdminTripsPage() {
   const [createdTrip, setCreatedTrip] = useState<TripSummary | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [reschedulingTrip, setReschedulingTrip] = useState<TripSummary | null>(null)
+  const [changingVehicleTrip, setChangingVehicleTrip] = useState<TripSummary | null>(null)
   const [cancellingTrip, setCancellingTrip] = useState<TripSummary | null>(null)
   const [editingDraft, setEditingDraft] = useState<TripSummary | null>(null)
   const [deletingDraft, setDeletingDraft] = useState<TripSummary | null>(null)
@@ -148,20 +151,38 @@ export function AdminTripsPage() {
     }
 
     const isTerminal = trip.status === 'COMPLETED' || trip.status === 'CANCELLED'
+    const isBoarding = trip.status === 'BOARDING'
+    const scheduleLabel = trip.status === 'OPEN' ? 'Đổi giờ/sửa ghế' : 'Đổi giờ'
+
     return (
       <>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isTerminal}
-          onClick={() => {
-            startAction()
-            setReschedulingTrip(trip)
-          }}
-        >
-          Đổi giờ
-        </Button>
+        {!isBoarding && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isTerminal}
+            onClick={() => {
+              startAction()
+              setReschedulingTrip(trip)
+            }}
+          >
+            {scheduleLabel}
+          </Button>
+        )}
+        {!isTerminal && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              startAction()
+              setChangingVehicleTrip(trip)
+            }}
+          >
+            Đổi xe
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -367,8 +388,16 @@ export function AdminTripsPage() {
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
                                   {formatTimeVN(trip.departureTime)}
-                                  {trip.vehicleLabel ? ` · ${trip.vehicleLabel}` : ''}
                                 </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                  <VehicleBadge
+                                    vehicle={trip.vehicle}
+                                    fallbackLabel={trip.vehicleLabel}
+                                  />
+                                  {trip.vehicle && !trip.vehicle.isActive && (
+                                    <Badge variant="destructive">Xe tạm ngưng — Cần đổi xe</Badge>
+                                  )}
+                                </div>
                               </TableCell>
                               <TableCell className="text-xs font-medium">
                                 {trip.availableSeats}/{trip.capacity}
@@ -430,9 +459,12 @@ export function AdminTripsPage() {
                           </span>
                         </div>
 
-                        {trip.vehicleLabel && (
-                          <p className="text-xs text-muted-foreground">Xe: {trip.vehicleLabel}</p>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <VehicleBadge vehicle={trip.vehicle} fallbackLabel={trip.vehicleLabel} />
+                          {trip.vehicle && !trip.vehicle.isActive && (
+                            <Badge variant="destructive">Xe tạm ngưng — Cần đổi xe</Badge>
+                          )}
+                        </div>
 
                         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                           {renderActions(trip)}
@@ -455,7 +487,21 @@ export function AdminTripsPage() {
         onRescheduled={(updated) => {
           setCreatedTrip(null)
           setActionMessage(
-            `Đã đổi giờ chuyến ${updated.tripCode} sang ${formatTimeVN(updated.departureTime)}.`,
+            `Đã cập nhật chuyến ${updated.tripCode} (${formatTimeVN(updated.departureTime)} · ${updated.capacity} ghế).`,
+          )
+        }}
+      />
+
+      <ChangeVehicleDialog
+        trip={changingVehicleTrip}
+        stops={stops}
+        onOpenChange={(open) => {
+          if (!open) setChangingVehicleTrip(null)
+        }}
+        onChanged={(updated) => {
+          setCreatedTrip(null)
+          setActionMessage(
+            `Đã đổi xe cho chuyến ${updated.tripCode}${updated.vehicle ? ` sang ${updated.vehicle.licensePlate}` : ''}.`,
           )
         }}
       />

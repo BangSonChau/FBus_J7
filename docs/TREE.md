@@ -343,6 +343,7 @@
 │   │   │   ├── trips/
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── CancelTripDialog.tsx
+│   │   │   │   │   ├── ChangeVehicleDialog.tsx
 │   │   │   │   │   ├── DeleteDraftTripDialog.tsx
 │   │   │   │   │   ├── EditDraftTripDialog.tsx
 │   │   │   │   │   ├── OpenTripForm.tsx
@@ -354,6 +355,7 @@
 │   │   │   │   │   ├── useActiveStops.ts
 │   │   │   │   │   ├── useBookTrip.ts
 │   │   │   │   │   ├── useCancelTrip.ts
+│   │   │   │   │   ├── useChangeTripVehicle.ts
 │   │   │   │   │   ├── useCreateTrip.ts
 │   │   │   │   │   ├── useDraftTripActions.ts
 │   │   │   │   │   ├── useRescheduleTrip.ts
