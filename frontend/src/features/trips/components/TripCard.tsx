@@ -1,4 +1,4 @@
-import { Bus, Clock, Ticket, Users } from 'lucide-react'
+import { Bus, Clock, MapPin, Ticket, Users } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -16,7 +16,9 @@ import {
 interface TripCardProps {
   trip: TripSummary
   isBooking: boolean
+  canViewRoute?: boolean
   onBook: (trip: TripSummary, joinWaitlistIfFull: boolean) => void
+  onViewRoute?: (trip: TripSummary) => void
 }
 
 function formatMyBookingBadge(booking: MyTripBooking): string {
@@ -26,10 +28,17 @@ function formatMyBookingBadge(booking: MyTripBooking): string {
   return BOOKING_STATUS_LABELS[booking.status]
 }
 
-export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
+export function TripCard({
+  trip,
+  isBooking,
+  canViewRoute = false,
+  onBook,
+  onViewRoute,
+}: TripCardProps) {
   const isOpen = trip.status === 'OPEN'
   const hasMyBooking = trip.myBooking !== null
   const isFull = trip.availableSeats <= 0
+  const showEstimatedRoute = Boolean(trip.estimatedArrivalTime && canViewRoute && onViewRoute)
   const bookedRatio =
     trip.capacity > 0
       ? Math.min(100, Math.round(((trip.capacity - trip.availableSeats) / trip.capacity) * 100))
@@ -48,6 +57,23 @@ export function TripCard({ trip, isBooking, onBook }: TripCardProps) {
                   {formatTimeVN(trip.departureTime)}
                 </span>
               </div>
+              {showEstimatedRoute && trip.estimatedArrivalTime && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Dự kiến đến {formatTimeVN(trip.estimatedArrivalTime)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto px-2 py-0.5 text-xs text-primary"
+                    onClick={() => onViewRoute?.(trip)}
+                  >
+                    <MapPin className="mr-1 size-3.5" aria-hidden="true" />
+                    Xem tuyến
+                  </Button>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="outline" className="font-mono text-xs">
                   {trip.tripCode}

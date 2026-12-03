@@ -80,6 +80,19 @@ export interface MyTripBooking {
 
 export type TripVehicle = components['schemas']['TripVehicleDto']
 
+export interface StopRoute {
+  stopId: string
+  distanceMeters: number
+  durationSeconds: number
+  geometry: [number, number][]
+  computedAt: string
+}
+
+export interface StopWithCoordinates extends StopItem {
+  latitude?: number | null
+  longitude?: number | null
+}
+
 export interface TripSummary {
   id: string
   tripCode: string
@@ -89,6 +102,7 @@ export interface TripSummary {
   originStop: { id: string; code: string; name: string }
   destinationStop: { id: string; code: string; name: string }
   departureTime: string
+  estimatedArrivalTime?: string | null
   vehicleLabel: string | null
   vehicle?: TripVehicle | null
   capacity: number

@@ -379,6 +379,7 @@
 │   │   │   │   │   ├── RescheduleTripDialog.tsx
 │   │   │   │   │   ├── SlotIcon.tsx
 │   │   │   │   │   ├── TripCard.tsx
+│   │   │   │   │   ├── TripRouteDialog.tsx
 │   │   │   │   │   └── TripSearchFiltersBar.tsx
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── useActiveStops.ts
@@ -389,6 +390,7 @@
 │   │   │   │   │   ├── useDraftTripActions.ts
 │   │   │   │   │   ├── useRescheduleTrip.ts
 │   │   │   │   │   ├── useSearchTrips.ts
+│   │   │   │   │   ├── useStopRoutes.ts
 │   │   │   │   │   └── useTripsByDate.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   ├── AdminTripsPage.tsx
@@ -430,6 +432,7 @@
 │   │   │   │   │   └── table.tsx
 │   │   │   │   ├── CuteBusIllustration.tsx
 │   │   │   │   ├── FBusLogo.tsx
+│   │   │   │   ├── RouteMap.tsx
 │   │   │   │   └── VehicleBadge.tsx
 │   │   │   ├── guards/
 │   │   │   │   ├── GuestRoute.tsx

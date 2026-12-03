@@ -9,6 +9,7 @@ import {
   type CreateTripInput,
   type MyTripBooking,
   type StopItem,
+  type StopRoute,
   type TripSearchFilters,
   type TripSummary,
   type TripVehicle,
@@ -29,6 +30,7 @@ interface RawTripSummary {
   originStop: { id: string; code: string; name: string }
   destinationStop: { id: string; code: string; name: string }
   departureTime: string
+  estimatedArrivalTime?: string | null
   vehicleLabel: string | null
   vehicle?: TripVehicle | null
   capacity: number | string
@@ -72,6 +74,7 @@ function toTripSummary(raw: RawTripSummary): TripSummary {
     originStop: raw.originStop,
     destinationStop: raw.destinationStop,
     departureTime: raw.departureTime,
+    estimatedArrivalTime: raw.estimatedArrivalTime ?? null,
     vehicleLabel: raw.vehicleLabel,
     vehicle: raw.vehicle ?? null,
     capacity: Number(raw.capacity),
@@ -86,6 +89,11 @@ export const tripService = {
   async getActiveStops(): Promise<StopItem[]> {
     const result = await api.GET('/api/v1/stops')
     return unwrapApiResponse<StopItem[]>(result)
+  },
+
+  async getStopRoutes(): Promise<StopRoute[]> {
+    const result = await api.GET('/api/v1/stops/routes')
+    return unwrapApiResponse<StopRoute[]>(result)
   },
 
   async searchTrips(filters: TripSearchFilters): Promise<TripSummary[]> {
