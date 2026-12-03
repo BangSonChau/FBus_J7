@@ -160,3 +160,30 @@ test('COORDINATOR và STUDENT vào /admin/stops ⇒ hiển thị 403 FORBIDDEN_R
   await page.goto('/admin/stops')
   await expect(page.getByText('403 · FORBIDDEN_ROLE')).toBeVisible()
 })
+
+test('nút Tắt bị disable với trạm campus hoặc trạm có activeTripCount > 0 và hiện cảnh báo khi sửa', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', [
+    { ...INITIAL_STOPS[0], activeTripCount: 0 },
+    { ...INITIAL_STOPS[1], activeTripCount: 2 },
+  ])
+
+  await page.goto('/admin/stops')
+  const listView = page.getByTestId(isMobile ? 'stops-cards' : 'stops-table')
+
+  const campusRow = isMobile
+    ? listView.getByTestId('stop-card').filter({ hasText: 'FPTU_HCM' })
+    : listView.locator('tr', { hasText: 'FPTU_HCM' })
+  await expect(campusRow.getByRole('button', { name: 'Tắt' })).toBeDisabled()
+
+  const activeRow = isMobile
+    ? listView.getByTestId('stop-card').filter({ hasText: 'VINHOMES' })
+    : listView.locator('tr', { hasText: 'VINHOMES' })
+  await expect(activeRow.getByRole('button', { name: 'Tắt' })).toBeDisabled()
+
+  await activeRow.getByRole('button', { name: 'Sửa' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Trạm đang có 2 chuyến chưa kết thúc')
+})
