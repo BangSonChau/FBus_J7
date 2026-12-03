@@ -24,6 +24,7 @@
 | **F-01** | **Đăng nhập Google (JWT) & Điều hướng theo vai trò** | Đăng nhập bằng tài khoản Google (Gmail bất kỳ), nhận JWT chứa `sub` + `role`; email mới tự tạo tài khoản `STUDENT`, tài khoản `COORDINATOR`/`ADMIN` đã seed giữ nguyên quyền và liên kết `google_subject`. Giao diện tự điều hướng đúng màn hình theo vai trò và hỗ trợ đăng xuất. Môi trường `Development` có thêm `dev-login` để test nhanh các role. | `US-14`, `US-15`<br>`BR-25` – `BR-27` | `POST /auth/google`<br>`POST /auth/dev-login` *(Dev)* | Phase 1 |
 | **F-02** | **Tra cứu điểm tập kết & Lịch chuyến xe** | Xem danh mục điểm đón/trả đang hoạt động và tra cứu chuyến theo ngày, chiều di chuyển (`TO_CAMPUS` / `FROM_CAMPUS`), trạm đón/trả, khung slot kèm sức chứa, số chỗ còn lại, số người chờ và trạng thái chuyến. | `US-01`<br>`BR-01` – `BR-03` | `GET /stops`<br>`GET /trips` | Phase 1 |
 | **F-03** | **Trung tâm thông báo trong ứng dụng (In-app Notification)** | Xem danh sách thông báo của cá nhân theo thời gian mới nhất, hiển thị số lượng chưa đọc và đánh dấu đã đọc từng mục hoặc tất cả. Chỉ thao tác trên thông báo của chính mình. | `US-07`<br>`BR-23`, `BR-24`, `BR-27` | `GET /notifications/my`<br>`PATCH /notifications/{id}/read`<br>`POST /notifications/read-all` | Phase 3 |
+| **F-21** | **Bản đồ tuyến & Giờ đến dự kiến** | `ADMIN` nhập tọa độ trạm và bấm "Tính lại tuyến" (gọi dịch vụ tính đường **một lần**, lưu vào hệ thống). Sinh viên và điều phối xem tuyến trên bản đồ (OpenStreetMap, chú thích nguồn) cùng **giờ đến dự kiến** (lúc đường thoáng) trên thẻ chuyến; trạm chưa có tuyến thì ẩn giờ đến và nút "Xem tuyến". Lỗi dịch vụ tính đường chỉ ảnh hưởng thao tác của `ADMIN` (`503`). | `US-01`, `US-11`<br>`BR-28` | `GET /stops`<br>`GET /stops/routes`<br>`GET /trips`<br>`POST /admin/stops/{stopId}/route/refresh` | Phase 4 |
 
 ---
 
@@ -87,3 +88,4 @@
 | **Phase 1 — MVP Core** | Đăng nhập phân quyền, mở chuyến, tra chuyến, đặt chỗ an toàn ghế cuối (tối đa trước 1 tháng) | `F-01`, `F-02`, `F-04`, `F-05`, `F-06`, `F-14`, `F-15` |
 | **Phase 2 — Waitlist & Self-Service** | Chốt danh sách trước 12 giờ (khóa nút hủy), tự động đẩy hàng chờ kèm thông báo nhắc hủy, đổi chuyến nguyên tử | `F-07`, `F-08`, `F-09`, `F-18` |
 | **Phase 3 — Operations & Notifications** | Điểm danh tại bến, xử lý No-Show & cảnh báo/gỡ khóa, đổi/hủy chuyến, thông báo In-app | `F-03`, `F-10`, `F-11`, `F-12`, `F-13`, `F-16`, `F-17`, `F-19`, `F-20` |
+| **Phase 4 — Bản đồ & Tự điều phối (bước 1)** | Tọa độ trạm, tuyến đường lưu sẵn, bản đồ và giờ đến dự kiến | `F-21` |
