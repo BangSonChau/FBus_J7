@@ -2,18 +2,22 @@ import { useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { CuteBusIllustration } from '@/shared/components/CuteBusIllustration'
+import type { MapStop } from '@/shared/components/RouteMap'
 import { Badge } from '@/shared/components/ui/badge'
 import { getErrorMessage } from '@/shared/errorMessages'
 import { TripCard } from '../components/TripCard'
+import { TripRouteDialog } from '../components/TripRouteDialog'
 import { TripSearchFiltersBar } from '../components/TripSearchFiltersBar'
 import { useActiveStops } from '../hooks/useActiveStops'
 import { useBookTrip } from '../hooks/useBookTrip'
 import { useSearchTrips } from '../hooks/useSearchTrips'
+import { useStopRoutes } from '../hooks/useStopRoutes'
 import {
   extractDepartureTimes,
   formatLocalDateInput,
   formatTimeVN,
   type CreateBookingResult,
+  type StopWithCoordinates,
   type TripDirection,
   type TripSummary,
 } from '../types'
@@ -32,8 +36,25 @@ export function StudentTripsPage() {
   const [bookingFeedback, setBookingFeedback] = useState<BookingFeedback | null>(null)
   const [bookingError, setBookingError] = useState<unknown>(null)
   const [bookingTripId, setBookingTripId] = useState<string | null>(null)
+  const [routeDialogTrip, setRouteDialogTrip] = useState<TripSummary | null>(null)
 
   const { data: stops = [], isLoading: stopsLoading, error: stopsError } = useActiveStops()
+  const { data: stopRoutes = [] } = useStopRoutes()
+
+  const mapStopById = new Map<string, MapStop>()
+  for (const stop of stops as StopWithCoordinates[]) {
+    if (typeof stop.latitude === 'number' && typeof stop.longitude === 'number') {
+      mapStopById.set(stop.id, {
+        id: stop.id,
+        name: stop.name,
+        latitude: stop.latitude,
+        longitude: stop.longitude,
+        isCampus: stop.isCampus,
+      })
+    }
+  }
+  const routeByStopId = new Map(stopRoutes.map((route) => [route.stopId, route]))
+  const hasCampusCoords = Array.from(mapStopById.values()).some((stop) => stop.isCampus)
 
   const selectedDirection = direction === 'ALL' ? undefined : direction
   const selectedStopId = stopId === 'ALL' ? undefined : stopId
@@ -172,17 +193,53 @@ export function StudentTripsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {trips.map((trip) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                isBooking={bookingTripId === trip.id}
-                onBook={handleBook}
-              />
-            ))}
+            {trips.map((trip) => {
+              const pickupStopId =
+                trip.direction === 'TO_CAMPUS' ? trip.originStop.id : trip.destinationStop.id
+              const canViewRoute = Boolean(
+                trip.estimatedArrivalTime &&
+                hasCampusCoords &&
+                mapStopById.has(pickupStopId) &&
+                routeByStopId.has(pickupStopId),
+              )
+              return (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  isBooking={bookingTripId === trip.id}
+                  canViewRoute={canViewRoute}
+                  onBook={handleBook}
+                  onViewRoute={setRouteDialogTrip}
+                />
+              )
+            })}
           </div>
         )}
       </div>
+
+      <TripRouteDialog
+        trip={routeDialogTrip}
+        stops={
+          routeDialogTrip
+            ? [
+                mapStopById.get(routeDialogTrip.originStop.id),
+                mapStopById.get(routeDialogTrip.destinationStop.id),
+              ].filter((s): s is MapStop => s !== undefined)
+            : []
+        }
+        route={
+          routeDialogTrip
+            ? (routeByStopId.get(
+                routeDialogTrip.direction === 'TO_CAMPUS'
+                  ? routeDialogTrip.originStop.id
+                  : routeDialogTrip.destinationStop.id,
+              ) ?? null)
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setRouteDialogTrip(null)
+        }}
+      />
     </div>
   )
 }

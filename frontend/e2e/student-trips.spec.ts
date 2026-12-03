@@ -313,3 +313,84 @@ for (const errorCase of ERROR_CASES) {
     await expect(page.getByRole('alert')).toContainText(ERROR_MESSAGES[errorCase.code])
   })
 }
+
+test('hiển thị giờ dự kiến đến và dialog bản đồ tuyến Leaflet (chặn tile.openstreetmap.org); ẩn khi thiếu tuyến', async ({
+  page,
+}) => {
+  await page.route('**/*tile.openstreetmap.org/**', (route) => route.abort())
+  await loginAs(page, 'STUDENT')
+  const serviceDate = todayIso()
+
+  const stopsWithCoords = [
+    { ...STOPS[0], latitude: 10.8411, longitude: 106.8098 },
+    { ...STOPS[1], latitude: 10.8425, longitude: 106.8321 },
+    { ...STOPS[2], latitude: null, longitude: null },
+  ]
+
+  await mockApi(page, '/stops/routes', [
+    {
+      stopId: 'stop-vinhomes',
+      distanceMeters: 5400,
+      durationSeconds: 780,
+      geometry: [
+        [106.8321, 10.8425],
+        [106.821, 10.842],
+        [106.8098, 10.8411],
+      ],
+      computedAt: `${serviceDate}T00:00:00+07:00`,
+    },
+  ])
+  await mockApi(page, '/stops', stopsWithCoords)
+  await mockApi(page, '/trips', [
+    {
+      id: 'trip-with-route',
+      tripCode: 'FB-ROUTE-01',
+      serviceDate,
+      slotKey: 'SLOT_1_MORNING',
+      direction: 'TO_CAMPUS',
+      originStop: { id: 'stop-vinhomes', code: 'VINHOMES', name: 'Vinhomes Grand Park' },
+      destinationStop: { id: 'stop-campus', code: 'FPTU_HCM', name: 'Đại học FPT TP.HCM' },
+      departureTime: `${serviceDate}T06:30:00+07:00`,
+      estimatedArrivalTime: `${serviceDate}T06:43:00+07:00`,
+      vehicleLabel: 'F-Bus 01',
+      capacity: 45,
+      availableSeats: 12,
+      waitlistCount: 0,
+      status: 'OPEN',
+      myBooking: null,
+    },
+    {
+      id: 'trip-without-route',
+      tripCode: 'FB-NOROUTE-02',
+      serviceDate,
+      slotKey: 'SLOT_2_MORNING',
+      direction: 'TO_CAMPUS',
+      originStop: { id: 'stop-ktx', code: 'KTX_DHQG', name: 'KTX Khu B ĐHQG' },
+      destinationStop: { id: 'stop-campus', code: 'FPTU_HCM', name: 'Đại học FPT TP.HCM' },
+      departureTime: `${serviceDate}T08:30:00+07:00`,
+      estimatedArrivalTime: null,
+      vehicleLabel: 'F-Bus 02',
+      capacity: 45,
+      availableSeats: 10,
+      waitlistCount: 0,
+      status: 'OPEN',
+      myBooking: null,
+    },
+  ])
+
+  await page.goto('/trips')
+
+  await expect(page.getByText('Dự kiến đến 06:43')).toBeVisible()
+  await expect(page.getByText('Dự kiến đến')).toHaveCount(1)
+  const viewRouteButtons = page.getByRole('button', { name: 'Xem tuyến' })
+  await expect(viewRouteButtons).toHaveCount(1)
+
+  await viewRouteButtons.first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('5.4 km')
+  await expect(dialog).toContainText('13 phút')
+  await expect(dialog.locator('.leaflet-container')).toBeVisible()
+  await expect(dialog.locator('.leaflet-marker-icon')).toHaveCount(2)
+  await expect(dialog.locator('path.leaflet-interactive')).toHaveCount(1)
+  await expect(dialog).toContainText('OpenStreetMap')
+})
