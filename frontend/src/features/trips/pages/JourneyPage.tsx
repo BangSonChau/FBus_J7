@@ -19,7 +19,6 @@ import {
   type LatLng,
 } from '../journey'
 import {
-  DIRECTION_LABELS,
   formatLocalDateInput,
   formatTimeVN,
   type CreateBookingResult,
@@ -198,9 +197,7 @@ export function JourneyPage() {
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            {home
-              ? `${DIRECTION_LABELS[direction]}: kéo ghim để đổi vị trí nhà.`
-              : 'Bấm vào bản đồ để chọn điểm nhà của bạn'}
+            {home ? 'Kéo ghim để đổi vị trí nhà.' : 'Bấm vào bản đồ để chọn điểm nhà của bạn'}
           </p>
           <CoordinatePickerMap
             latitude={home?.latitude}

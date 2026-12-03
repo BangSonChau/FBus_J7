@@ -290,6 +290,8 @@
 │   │   ├── auth.spec.ts
 │   │   ├── coordinator.spec.ts
 │   │   ├── fixtures.ts
+│   │   ├── journey-helpers.spec.ts
+│   │   ├── journey.spec.ts
 │   │   ├── my-tickets.spec.ts
 │   │   ├── notifications.spec.ts
 │   │   └── student-trips.spec.ts
@@ -379,9 +381,11 @@
 │   │   │   │   │   ├── ChangeVehicleDialog.tsx
 │   │   │   │   │   ├── DeleteDraftTripDialog.tsx
 │   │   │   │   │   ├── EditDraftTripDialog.tsx
+│   │   │   │   │   ├── JourneyStopCard.tsx
 │   │   │   │   │   ├── OpenTripForm.tsx
 │   │   │   │   │   ├── RescheduleTripDialog.tsx
 │   │   │   │   │   ├── SlotIcon.tsx
+│   │   │   │   │   ├── TransitEmbed.tsx
 │   │   │   │   │   ├── TripCard.tsx
 │   │   │   │   │   ├── TripRouteDialog.tsx
 │   │   │   │   │   └── TripSearchFiltersBar.tsx
@@ -392,15 +396,18 @@
 │   │   │   │   │   ├── useChangeTripVehicle.ts
 │   │   │   │   │   ├── useCreateTrip.ts
 │   │   │   │   │   ├── useDraftTripActions.ts
+│   │   │   │   │   ├── useJourneyTrips.ts
 │   │   │   │   │   ├── useRescheduleTrip.ts
 │   │   │   │   │   ├── useSearchTrips.ts
 │   │   │   │   │   ├── useStopRoutes.ts
 │   │   │   │   │   └── useTripsByDate.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   ├── AdminTripsPage.tsx
+│   │   │   │   │   ├── JourneyPage.tsx
 │   │   │   │   │   └── StudentTripsPage.tsx
 │   │   │   │   ├── services/
 │   │   │   │   │   └── trip.service.ts
+│   │   │   │   ├── journey.ts
 │   │   │   │   └── types.ts
 │   │   │   ├── vehicles/
 │   │   │   │   ├── components/
