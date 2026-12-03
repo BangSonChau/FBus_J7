@@ -138,13 +138,19 @@
 │   │   │   │       └── TripSlotSchedule.cs
 │   │   │   ├── Vehicles/
 │   │   │   │   ├── Controllers/
+│   │   │   │   │   ├── VehicleSuggestionsController.cs
 │   │   │   │   │   └── VehiclesController.cs
 │   │   │   │   ├── Dtos/
-│   │   │   │   │   └── VehicleDtos.cs
+│   │   │   │   │   ├── VehicleDtos.cs
+│   │   │   │   │   └── VehicleSuggestionDtos.cs
+│   │   │   │   ├── Options/
+│   │   │   │   │   └── FleetOptions.cs
 │   │   │   │   ├── Repositories/
 │   │   │   │   │   └── VehicleRepository.cs
 │   │   │   │   └── Services/
-│   │   │   │       └── VehicleService.cs
+│   │   │   │       ├── AssignmentSolver.cs
+│   │   │   │       ├── VehicleService.cs
+│   │   │   │       └── VehicleSuggestionService.cs
 │   │   │   └── Violations/
 │   │   │       ├── Controllers/
 │   │   │       │   └── ViolationsController.cs
@@ -242,6 +248,8 @@
 │   │   │   │   └── TripsWebApplicationFactory.cs
 │   │   │   ├── Vehicles/
 │   │   │   │   ├── AdminVehiclesIntegrationTests.cs
+│   │   │   │   ├── AssignmentSolverTests.cs
+│   │   │   │   ├── VehicleSuggestionsIntegrationTests.cs
 │   │   │   │   └── VehiclesWebApplicationFactory.cs
 │   │   │   └── Violations/
 │   │   │       ├── ViolationsIntegrationTests.cs
