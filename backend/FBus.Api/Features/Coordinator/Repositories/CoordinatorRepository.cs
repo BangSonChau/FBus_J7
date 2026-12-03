@@ -12,7 +12,7 @@ public sealed class CoordinatorRepository(AppDbContext db)
     public async Task<RosterResponse?> GetRosterAsync(Guid tripId, CancellationToken ct = default)
     {
         var trip = await _db.Trips.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tripId, ct);
-        if (trip is null)
+        if (trip is null || trip.Status == TripStatus.DRAFT)
         {
             return null;
         }
@@ -270,9 +270,10 @@ public sealed class CoordinatorRepository(AppDbContext db)
             new CompleteTripResponse(trip.Id, trip.Status, boardedCount, noShowBookings.Count, trip.Capacity));
     }
 
+    // Bản nháp (DRAFT) coi như không tồn tại với điều phối viên.
     private Task<Trip?> LockTripAsync(Guid tripId, CancellationToken ct) =>
         _db.Trips
-            .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} FOR UPDATE")
+            .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} AND status <> 'DRAFT' FOR UPDATE")
             .FirstOrDefaultAsync(ct);
 
     private async Task<TripCountsDto> GetCountsAsync(Guid tripId, CancellationToken ct) =>

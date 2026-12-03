@@ -95,6 +95,63 @@ public sealed class TripsIntegrationTests(PostgresFixture postgres)
         Assert.NotEmpty(envelope.Data);
     }
 
+    [Theory]
+    [InlineData(UserRole.STUDENT, false)]
+    [InlineData(UserRole.STUDENT, true)]
+    [InlineData(UserRole.COORDINATOR, false)]
+    [InlineData(UserRole.COORDINATOR, true)]
+    [InlineData(UserRole.ADMIN, false)]
+    public async Task SearchTrips_DraftTrip_IsHiddenUnlessAdminAsksIncludeDraft(UserRole role, bool includeDraft)
+    {
+        var caller = await SeedUserAsync(role);
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var targetDate = new DateOnly(2027, 6, 21);
+        var openTrip = await SeedTripAsync(
+            admin.Id, targetDate, "SLOT_1_MORNING", TripDirection.TO_CAMPUS,
+            StopConfiguration.KtxDhqgId, StopConfiguration.FptuHcmId, new TimeOnly(6, 0));
+        var draftTrip = await SeedTripAsync(
+            admin.Id, targetDate, "SLOT_1_MORNING", TripDirection.TO_CAMPUS,
+            StopConfiguration.KtxDhqgId, StopConfiguration.FptuHcmId, new TimeOnly(6, 15),
+            status: TripStatus.DRAFT);
+
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, caller.Email));
+
+        var response = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}&includeDraft={includeDraft.ToString().ToLowerInvariant()}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Contains(body.Data, t => t.Id == openTrip.Id);
+        Assert.DoesNotContain(body.Data, t => t.Id == draftTrip.Id);
+    }
+
+    [Fact]
+    public async Task SearchTrips_AdminWithIncludeDraft_ReturnsDraftTripWithDraftStatus()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var targetDate = new DateOnly(2027, 6, 22);
+        var draftTrip = await SeedTripAsync(
+            admin.Id, targetDate, "SLOT_1_MORNING", TripDirection.TO_CAMPUS,
+            StopConfiguration.KtxDhqgId, StopConfiguration.FptuHcmId, new TimeOnly(6, 15),
+            status: TripStatus.DRAFT);
+
+        await using var factory = new TripsWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        var response = await client.GetAsync($"/api/v1/trips?date={targetDate:yyyy-MM-dd}&includeDraft=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<TripSummaryResponse>>>(JsonOptions);
+        Assert.NotNull(body);
+        var item = Assert.Single(body.Data, t => t.Id == draftTrip.Id);
+        Assert.Equal(TripStatus.DRAFT, item.Status);
+    }
+
     [Fact]
     public async Task SearchTrips_ReturnsSpecFieldsSortedByDepartureTimeAndFiltersCorrectly()
     {

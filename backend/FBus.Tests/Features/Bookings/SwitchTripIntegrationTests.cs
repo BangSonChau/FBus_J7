@@ -113,6 +113,26 @@ public sealed class SwitchTripIntegrationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task SwitchTrip_TargetIsDraft_Returns404ResourceNotFound_AndKeepsOriginalTicket()
+    {
+        var (admin, source, _) = await SeedTripsAsync();
+        var draftTarget = await SeedTripAsync(admin.Id, ServiceDate, Now.AddDays(4).AddHours(1), status: TripStatus.DRAFT);
+        var student = await SeedUserAsync(UserRole.STUDENT);
+        var booking = await SeedBookingAsync(source, student.Id, BookingStatus.CONFIRMED);
+        await using var factory = new BookingsWebApplicationFactory(_postgres.ConnectionString, new FakeTimeProvider(Now));
+        using var client = await LoginAsync(factory, student);
+
+        var response = await SwitchAsync(client, booking.Id, draftTarget.Id);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await AssertErrorEnvelopeAsync(response, ErrorCodes.ResourceNotFound);
+        await using var db = _postgres.CreateDbContext();
+        var kept = await db.Bookings.SingleAsync(b => b.Id == booking.Id);
+        Assert.Equal(source.Id, kept.TripId);
+        Assert.Equal(BookingStatus.CONFIRMED, kept.Status);
+    }
+
+    [Fact]
     public async Task SwitchTrip_EmptyTargetOrSameTrip_Returns400ValidationError()
     {
         var (_, source, _) = await SeedTripsAsync();

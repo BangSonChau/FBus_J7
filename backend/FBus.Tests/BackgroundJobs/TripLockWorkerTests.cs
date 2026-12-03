@@ -40,6 +40,25 @@ public class TripLockWorkerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task DraftTripPastCutoff_IsNotLockedAndKeepsItsWaitlist()
+    {
+        var (trip, _, waitlisted) = await SeedTripAsync(Now.AddHours(11));
+        await using (var seedDb = fixture.CreateDbContext())
+        {
+            (await seedDb.Trips.SingleAsync(t => t.Id == trip.Id)).Status = TripStatus.DRAFT;
+            await seedDb.SaveChangesAsync();
+        }
+
+        await CreateWorker(Now).LockDueTripsAsync();
+
+        await using var db = fixture.CreateDbContext();
+        Assert.Equal(TripStatus.DRAFT, (await db.Trips.SingleAsync(t => t.Id == trip.Id)).Status);
+        var bookings = await db.Bookings.Where(b => waitlisted.Select(w => w.Id).Contains(b.Id)).ToListAsync();
+        Assert.All(bookings, b => Assert.Equal(BookingStatus.WAITLISTED, b.Status));
+        Assert.Empty(await db.Notifications.Where(n => n.RelatedTripId == trip.Id).ToListAsync());
+    }
+
+    [Fact]
     public async Task TripExactlyAtCutoff_IsLocked()
     {
         var (trip, _, _) = await SeedTripAsync(Now.AddHours(12));

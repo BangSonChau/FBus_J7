@@ -22,7 +22,8 @@ public sealed class TripsController(TripService tripService) : ControllerBase
         CancellationToken ct)
     {
         var userId = User.GetUserId();
-        var trips = await _tripService.SearchTripsAsync(query, userId, ct);
+        var includeDraft = query.IncludeDraft && User.GetUserRole() == UserRole.ADMIN;
+        var trips = await _tripService.SearchTripsAsync(query, userId, includeDraft, ct);
         return Ok(ApiResponse.Ok(trips));
     }
 

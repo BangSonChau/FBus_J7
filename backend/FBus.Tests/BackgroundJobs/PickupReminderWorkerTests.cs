@@ -78,6 +78,7 @@ public class PickupReminderWorkerTests(PostgresFixture fixture)
     }
 
     [Theory]
+    [InlineData(TripStatus.DRAFT, false)]
     [InlineData(TripStatus.OPEN, true)]
     [InlineData(TripStatus.LOCKED, true)]
     [InlineData(TripStatus.BOARDING, false)]

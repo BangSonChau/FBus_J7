@@ -15,4 +15,7 @@ public sealed record TripSearchQuery
     public Guid? DestinationStopId { get; init; }
 
     public string? SlotKey { get; init; }
+
+    /// <summary>Chỉ có tác dụng với ADMIN; chuyến DRAFT không bao giờ hiện với vai trò khác.</summary>
+    public bool IncludeDraft { get; init; }
 }
