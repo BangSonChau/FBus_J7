@@ -18,6 +18,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'Chuyến đã đóng đăng ký (chốt danh sách trước 12 giờ) hoặc vượt quá giới hạn đặt trước 30 ngày.',
   CANCELLATION_WINDOW_CLOSED:
     'Đã qua mốc chốt danh sách (12 giờ trước giờ chạy), không thể hủy vé.',
+  SERVICE_UNAVAILABLE:
+    'Dịch vụ tính đường tạm thời không khả dụng hoặc chưa được cấu hình. Vui lòng thử lại sau.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.',
   NETWORK_ERROR: 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.',
 }

@@ -354,16 +354,21 @@
 │   │   │   │   └── types.ts
 │   │   │   ├── stops/
 │   │   │   │   ├── components/
+│   │   │   │   │   ├── CoordinateFields.tsx
 │   │   │   │   │   ├── CreateStopDialog.tsx
-│   │   │   │   │   └── EditStopDialog.tsx
+│   │   │   │   │   ├── EditStopDialog.tsx
+│   │   │   │   │   └── StopRouteInfo.tsx
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── useCreateStop.ts
+│   │   │   │   │   ├── useRefreshStopRoute.ts
+│   │   │   │   │   ├── useStopRoutes.ts
 │   │   │   │   │   ├── useStops.ts
 │   │   │   │   │   └── useUpdateStop.ts
 │   │   │   │   ├── pages/
 │   │   │   │   │   └── AdminStopsPage.tsx
-│   │   │   │   └── services/
-│   │   │   │       └── stop.service.ts
+│   │   │   │   ├── services/
+│   │   │   │   │   └── stop.service.ts
+│   │   │   │   └── coordinates.ts
 │   │   │   ├── trips/
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── CancelTripDialog.tsx

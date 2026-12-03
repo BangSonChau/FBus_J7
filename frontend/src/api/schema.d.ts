@@ -1514,6 +1514,148 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/stops/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfIReadOnlyListOfStopRouteResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfIReadOnlyListOfStopRouteResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfIReadOnlyListOfStopRouteResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stops/{stopId}/route/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    stopId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiResponseOfStopRouteResponse"];
+                        "application/json": components["schemas"]["ApiResponseOfStopRouteResponse"];
+                        "text/json": components["schemas"]["ApiResponseOfStopRouteResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApiErrorResponse"];
+                        "application/json": components["schemas"]["ApiErrorResponse"];
+                        "text/json": components["schemas"]["ApiErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/my": {
         parameters: {
             query?: never;
@@ -2589,6 +2731,11 @@ export interface components {
             data: null | components["schemas"]["StopResponse"][];
             message: string;
         };
+        ApiResponseOfIReadOnlyListOfStopRouteResponse: {
+            success: boolean;
+            data: null | components["schemas"]["StopRouteResponse"][];
+            message: string;
+        };
         ApiResponseOfIReadOnlyListOfStudentSearchItemDto: {
             success: boolean;
             data: null | components["schemas"]["StudentSearchItemDto"][];
@@ -2637,6 +2784,11 @@ export interface components {
         ApiResponseOfStopResponse: {
             success: boolean;
             data: null | components["schemas"]["StopResponse"];
+            message: string;
+        };
+        ApiResponseOfStopRouteResponse: {
+            success: boolean;
+            data: null | components["schemas"]["StopRouteResponse"];
             message: string;
         };
         ApiResponseOfStudentViolationsResponse: {
@@ -2746,6 +2898,10 @@ export interface components {
             address?: null | string;
             /** @default false */
             isCampus: boolean;
+            /** Format: double */
+            latitude?: null | number | string;
+            /** Format: double */
+            longitude?: null | number | string;
         };
         CreateTripRequest: {
             /** Format: date */
@@ -2933,6 +3089,21 @@ export interface components {
             isActive: boolean;
             /** Format: int32 */
             activeTripCount?: null | number | string;
+            /** Format: double */
+            latitude?: null | number | string;
+            /** Format: double */
+            longitude?: null | number | string;
+        };
+        StopRouteResponse: {
+            /** Format: uuid */
+            stopId: string;
+            /** Format: int32 */
+            distanceMeters: number | string;
+            /** Format: int32 */
+            durationSeconds: number | string;
+            geometry: (number | string)[][];
+            /** Format: date-time */
+            computedAt: string;
         };
         StudentSearchItemDto: {
             /** Format: uuid */
@@ -2998,6 +3169,8 @@ export interface components {
             status: components["schemas"]["TripStatus"];
             myBooking: null | components["schemas"]["MyTripBookingDto"];
             vehicle?: null | components["schemas"]["TripVehicleDto"];
+            /** Format: date-time */
+            estimatedArrivalTime?: null | string;
         };
         TripVehicleDto: {
             /** Format: uuid */
@@ -3022,6 +3195,10 @@ export interface components {
             name?: null | string;
             address?: null | string;
             isActive?: null | boolean;
+            /** Format: double */
+            latitude?: null | number | string;
+            /** Format: double */
+            longitude?: null | number | string;
         };
         UpdateVehicleRequest: {
             name?: null | string;
