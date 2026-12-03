@@ -11,6 +11,12 @@ public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         builder.ToTable("vehicles", t =>
         {
             t.HasCheckConstraint("ck_vehicles_capacity_positive", "capacity >= 1");
+            t.HasCheckConstraint(
+                "ck_vehicles_fuel_consumption_positive",
+                "fuel_consumption_liters_per_100km IS NULL OR fuel_consumption_liters_per_100km > 0");
+            t.HasCheckConstraint(
+                "ck_vehicles_average_speed_positive",
+                "average_speed_kmh IS NULL OR average_speed_kmh > 0");
         });
 
         builder.HasKey(v => v.Id);
@@ -29,6 +35,14 @@ public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
 
         builder.Property(v => v.IsActive)
             .HasDefaultValue(true);
+
+        builder.Property(v => v.FuelConsumptionLitersPer100Km)
+            .HasColumnName("fuel_consumption_liters_per_100km")
+            .HasPrecision(5, 2);
+
+        builder.Property(v => v.AverageSpeedKmh)
+            .HasColumnName("average_speed_kmh")
+            .HasPrecision(5, 2);
 
         builder.Property(v => v.CreatedAt)
             .HasColumnType("timestamptz")

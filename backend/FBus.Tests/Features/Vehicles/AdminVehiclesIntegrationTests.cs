@@ -406,6 +406,154 @@ public sealed class AdminVehiclesIntegrationTests(PostgresFixture postgres) : IA
         Assert.Equal(StopConfiguration.DhGtvtId, nowStation.AssignedStop?.Id);
     }
 
+    [Fact]
+    public async Task CreateVehicle_WithFuelAndSpeed_PersistsRoundedValues_AndWithoutThemReturnsNulls()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        await using var factory = new VehiclesWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        var withValuesRes = await client.PostAsJsonAsync(
+            "/api/v1/admin/vehicles",
+            new CreateVehicleRequest
+            {
+                Name = "Bus Fuel",
+                LicensePlate = $"51B-{Random.Shared.Next(1000, 9999)}.11",
+                Color = "Cam",
+                Capacity = 45,
+                AssignedStopId = StopConfiguration.VinhomesId,
+                FuelConsumptionLitersPer100Km = 22.456m,
+                AverageSpeedKmh = 30m,
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, withValuesRes.StatusCode);
+        var withValues = (await withValuesRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        _createdVehicleIds.Add(withValues.Id);
+        Assert.Equal(22.46m, withValues.FuelConsumptionLitersPer100Km);
+        Assert.Equal(30m, withValues.AverageSpeedKmh);
+
+        await using (var db = _postgres.CreateDbContext())
+        {
+            var saved = await db.Vehicles.AsNoTracking().SingleAsync(v => v.Id == withValues.Id);
+            Assert.Equal(22.46m, saved.FuelConsumptionLitersPer100Km);
+            Assert.Equal(30m, saved.AverageSpeedKmh);
+        }
+
+        var withoutRes = await client.PostAsJsonAsync(
+            "/api/v1/admin/vehicles",
+            new CreateVehicleRequest
+            {
+                Name = "Bus Legacy",
+                LicensePlate = $"51B-{Random.Shared.Next(1000, 9999)}.22",
+                Color = "Cam",
+                Capacity = 45,
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, withoutRes.StatusCode);
+        var without = (await withoutRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        _createdVehicleIds.Add(without.Id);
+        Assert.Null(without.FuelConsumptionLitersPer100Km);
+        Assert.Null(without.AverageSpeedKmh);
+    }
+
+    [Theory]
+    [InlineData("fuelConsumptionLitersPer100Km", 0)]
+    [InlineData("fuelConsumptionLitersPer100Km", -5)]
+    [InlineData("fuelConsumptionLitersPer100Km", 100.01)]
+    [InlineData("fuelConsumptionLitersPer100Km", 0.004)]
+    [InlineData("averageSpeedKmh", 0)]
+    [InlineData("averageSpeedKmh", -1)]
+    [InlineData("averageSpeedKmh", 150.01)]
+    public async Task CreateAndUpdateVehicle_FuelOrSpeedOutOfRange_Returns400(string field, double value)
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var existing = await SeedVehicleAsync(StopConfiguration.VinhomesId);
+        await using var factory = new VehiclesWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        var number = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var plate = $"51B-{Random.Shared.Next(1000, 9999)}.33";
+        using var createBody = new StringContent(
+            $$"""{"name":"Bus Bad","licensePlate":"{{plate}}","color":"Cam","capacity":45,"{{field}}":{{number}}}""",
+            Encoding.UTF8,
+            "application/json");
+        var createRes = await client.PostAsync("/api/v1/admin/vehicles", createBody);
+        Assert.Equal(HttpStatusCode.BadRequest, createRes.StatusCode);
+        await AssertErrorEnvelopeAsync(createRes, ErrorCodes.ValidationError);
+
+        await using (var db = _postgres.CreateDbContext())
+        {
+            Assert.False(await db.Vehicles.AnyAsync(v => v.LicensePlate == plate));
+        }
+
+        using var patchBody = new StringContent($$"""{"{{field}}":{{number}}}""", Encoding.UTF8, "application/json");
+        var patchRes = await client.PatchAsync($"/api/v1/admin/vehicles/{existing.Id}", patchBody);
+        Assert.Equal(HttpStatusCode.BadRequest, patchRes.StatusCode);
+        await AssertErrorEnvelopeAsync(patchRes, ErrorCodes.ValidationError);
+    }
+
+    [Fact]
+    public async Task UpdateVehicle_FuelAndSpeed_SetKeepClearAndAllowedWhileOnActiveTrip()
+    {
+        var admin = await SeedUserAsync(UserRole.ADMIN);
+        var vehicle = await SeedVehicleAsync(StopConfiguration.VinhomesId);
+        await SeedTripAsync(admin.Id, vehicle.Id, new DateOnly(2027, 9, 21), "SLOT_1_MORNING", TripDirection.TO_CAMPUS, TripStatus.LOCKED, capacity: 45, availableSeats: 20);
+        await using var factory = new VehiclesWebApplicationFactory(_postgres.ConnectionString);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await DevLoginTokenAsync(client, admin.Email));
+
+        // Seed không có thông số (xe cũ) -> GET trả null
+        var listRes = await client.GetAsync("/api/v1/admin/vehicles?onlyActive=true&stopId=" + StopConfiguration.VinhomesId);
+        var listed = (await listRes.Content.ReadFromJsonAsync<ApiResponse<IReadOnlyList<VehicleResponse>>>(JsonOptions))!.Data
+            .Single(v => v.Id == vehicle.Id);
+        Assert.Null(listed.FuelConsumptionLitersPer100Km);
+        Assert.Null(listed.AverageSpeedKmh);
+
+        // Đặt cả hai khi xe đang gắn chuyến LOCKED -> vẫn 200
+        var setRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/vehicles/{vehicle.Id}",
+            new UpdateVehicleRequest { FuelConsumptionLitersPer100Km = 18m, AverageSpeedKmh = 28.5m },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, setRes.StatusCode);
+        var set = (await setRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        Assert.Equal(18m, set.FuelConsumptionLitersPer100Km);
+        Assert.Equal(28.5m, set.AverageSpeedKmh);
+
+        // Không gửi trường -> giữ nguyên
+        var keepRes = await client.PatchAsJsonAsync(
+            $"/api/v1/admin/vehicles/{vehicle.Id}",
+            new UpdateVehicleRequest { IsActive = true },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, keepRes.StatusCode);
+        var kept = (await keepRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        Assert.Equal(18m, kept.FuelConsumptionLitersPer100Km);
+        Assert.Equal(28.5m, kept.AverageSpeedKmh);
+
+        // Gửi null tường minh một trường -> chỉ trường đó bị xóa
+        using var clearFuel = new StringContent("""{"fuelConsumptionLitersPer100Km":null}""", Encoding.UTF8, "application/json");
+        var clearFuelRes = await client.PatchAsync($"/api/v1/admin/vehicles/{vehicle.Id}", clearFuel);
+        Assert.Equal(HttpStatusCode.OK, clearFuelRes.StatusCode);
+        var afterClearFuel = (await clearFuelRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        Assert.Null(afterClearFuel.FuelConsumptionLitersPer100Km);
+        Assert.Equal(28.5m, afterClearFuel.AverageSpeedKmh);
+
+        using var clearSpeed = new StringContent("""{"averageSpeedKmh":null}""", Encoding.UTF8, "application/json");
+        var clearSpeedRes = await client.PatchAsync($"/api/v1/admin/vehicles/{vehicle.Id}", clearSpeed);
+        Assert.Equal(HttpStatusCode.OK, clearSpeedRes.StatusCode);
+        var afterClearSpeed = (await clearSpeedRes.Content.ReadFromJsonAsync<ApiResponse<VehicleResponse>>(JsonOptions))!.Data;
+        Assert.Null(afterClearSpeed.AverageSpeedKmh);
+
+        await using var db = _postgres.CreateDbContext();
+        var saved = await db.Vehicles.AsNoTracking().SingleAsync(v => v.Id == vehicle.Id);
+        Assert.Null(saved.FuelConsumptionLitersPer100Km);
+        Assert.Null(saved.AverageSpeedKmh);
+    }
+
     private async Task<User> SeedUserAsync(UserRole role)
     {
         var user = new User

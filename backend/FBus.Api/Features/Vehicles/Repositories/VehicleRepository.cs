@@ -67,6 +67,8 @@ public sealed class VehicleRepository(AppDbContext db)
                     : null,
                 v.AssignedStopId == null,
                 v.IsActive,
+                v.FuelConsumptionLitersPer100Km,
+                v.AverageSpeedKmh,
                 v.Trips.Count(t => t.Status == TripStatus.DRAFT
                                    || t.Status == TripStatus.OPEN
                                    || t.Status == TripStatus.LOCKED

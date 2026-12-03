@@ -74,6 +74,7 @@ public sealed class TripRepository(AppDbContext db)
                         t.Vehicle.Capacity,
                         t.Vehicle.IsActive)
                     : null,
+                VehicleSpeedKmh = t.Vehicle != null ? t.Vehicle.AverageSpeedKmh : null,
                 t.Capacity,
                 t.AvailableSeats,
                 t.Status,
@@ -121,10 +122,10 @@ public sealed class TripRepository(AppDbContext db)
             .Distinct()
             .ToList();
 
-        var durations = await _db.StopRoutes
+        var routes = await _db.StopRoutes
             .AsNoTracking()
             .Where(r => externalStopIds.Contains(r.StopId))
-            .ToDictionaryAsync(r => r.StopId, r => r.DurationSeconds, ct);
+            .ToDictionaryAsync(r => r.StopId, r => new { r.DistanceMeters, r.DurationSeconds }, ct);
 
         return trips
             .Select(t =>
@@ -132,9 +133,15 @@ public sealed class TripRepository(AppDbContext db)
                 var externalStopId = t.Direction == TripDirection.TO_CAMPUS
                     ? t.OriginStop.Id
                     : t.DestinationStop.Id;
-                DateTimeOffset? estimatedArrival = durations.TryGetValue(externalStopId, out var durationSeconds)
-                    ? t.DepartureTime.AddSeconds(durationSeconds)
-                    : null;
+                DateTimeOffset? estimatedArrival = null;
+                if (routes.TryGetValue(externalStopId, out var route))
+                {
+                    // BR-29: xe có vận tốc thì thời gian = quãng đường ÷ vận tốc, ngược lại dùng thời gian tuyến (BR-28).
+                    var travelSeconds = t.VehicleSpeedKmh is > 0
+                        ? Math.Round(route.DistanceMeters * 3.6 / (double)t.VehicleSpeedKmh.Value)
+                        : route.DurationSeconds;
+                    estimatedArrival = t.DepartureTime.AddSeconds(travelSeconds);
+                }
 
                 return new TripSummaryResponse(
                     t.Id,
