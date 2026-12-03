@@ -267,7 +267,8 @@
 │   │   └── specs/
 │   │       ├── 2026-11-30-tech-stack-conventions-workflow-design.md
 │   │       ├── 2026-12-03-map-and-eta-design.md
-│   │       └── 2026-12-04-journey-suggestion-design.md
+│   │       ├── 2026-12-04-journey-suggestion-design.md
+│   │       └── 2026-12-04-vehicle-suggestions-design.md
 │   ├── 01-TOPIC.md
 │   ├── 02-BUSINESS-RULES.md
 │   ├── 03-USER-STORIES-AND-USE-CASES.md
