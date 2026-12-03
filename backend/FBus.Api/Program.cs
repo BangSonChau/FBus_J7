@@ -49,6 +49,7 @@ builder.Services.AddScoped<StopRepository>();
 builder.Services.AddScoped<StopService>();
 builder.Services.AddScoped<TripRepository>();
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<WaitlistPromoter>();
 builder.Services.AddScoped<BookingRepository>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<NotificationRepository>();

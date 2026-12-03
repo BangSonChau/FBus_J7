@@ -6,9 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FBus.Api.Features.Bookings.Repositories;
 
-public sealed class BookingRepository(AppDbContext db)
+public sealed class BookingRepository(AppDbContext db, WaitlistPromoter promoter)
 {
     private readonly AppDbContext _db = db;
+    private readonly WaitlistPromoter _promoter = promoter;
 
     public Task<User?> FindUserByIdAsync(Guid userId, CancellationToken ct = default) =>
         _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
@@ -63,81 +64,13 @@ public sealed class BookingRepository(AppDbContext db)
 
         if (wasConfirmed)
         {
-            await PromoteNextEligibleWaitlistOrReleaseSeatAsync(trip, now, ct);
+            await _promoter.PromoteNextEligibleWaitlistOrReleaseSeatAsync(trip, now, ct);
         }
 
         await tx.CommitAsync(ct);
 
         return CancelBookingAttemptResult.Succeeded(
             new CancelBookingResponse(booking.Id, booking.Status, booking.CancelledAt.Value));
-    }
-
-    /// <summary>
-    /// Đẩy người đứng đầu hàng chờ hợp lệ lên CONFIRMED kèm thông báo WAITLIST_PROMOTED;
-    /// bỏ qua sinh viên đang bị ban (EXPIRED + WAITLIST_EXPIRED), hoặc trả lại 1 ghế nếu hết người chờ.
-    /// Dùng lại được cho cả cancel và switch-trip trong cùng transaction đã khóa dòng trip.
-    /// </summary>
-    public async Task PromoteNextEligibleWaitlistOrReleaseSeatAsync(
-        Trip trip,
-        DateTimeOffset now,
-        CancellationToken ct = default)
-    {
-        var waitlistCandidates = await _db.Bookings
-            .Include(b => b.Student)
-            .Where(b => b.TripId == trip.Id && b.Status == BookingStatus.WAITLISTED)
-            .OrderBy(b => b.QueueSeq)
-            .ToListAsync(ct);
-
-        foreach (var candidate in waitlistCandidates)
-        {
-            var isBanned = candidate.Student.BookingBannedUntil.HasValue
-                           && candidate.Student.BookingBannedUntil.Value > now;
-
-            if (isBanned)
-            {
-                candidate.Status = BookingStatus.EXPIRED;
-                candidate.UpdatedAt = now;
-
-                _db.Notifications.Add(new Notification
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = candidate.StudentId,
-                    Type = NotificationType.WAITLIST_EXPIRED,
-                    Title = "Hết hạn vé hàng chờ",
-                    Message = $"Vé hàng chờ chuyến {trip.TripCode} đã hết hạn do tài khoản đang bị tạm khóa quyền đặt chỗ.",
-                    RelatedTripId = trip.Id,
-                    RelatedBookingId = candidate.Id,
-                    IsRead = false,
-                    CreatedAt = now,
-                });
-
-                continue;
-            }
-
-            candidate.Status = BookingStatus.CONFIRMED;
-            candidate.QueueSeq = null;
-            candidate.UpdatedAt = now;
-
-            _db.Notifications.Add(new Notification
-            {
-                Id = Guid.NewGuid(),
-                UserId = candidate.StudentId,
-                Type = NotificationType.WAITLIST_PROMOTED,
-                Title = "Đã có chỗ chính thức từ hàng chờ",
-                Message = $"Bạn đã được đẩy từ hàng chờ lên vé chính thức cho chuyến {trip.TripCode}. Nếu không còn nhu cầu đi, vui lòng chủ động hủy vé trước mốc chốt danh sách 12 giờ trước giờ khởi hành để nhường chỗ cho người tiếp theo.",
-                RelatedTripId = trip.Id,
-                RelatedBookingId = candidate.Id,
-                IsRead = false,
-                CreatedAt = now,
-            });
-
-            await _db.SaveChangesAsync(ct);
-            return;
-        }
-
-        trip.AvailableSeats += 1;
-        trip.UpdatedAt = now;
-        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -204,7 +137,7 @@ public sealed class BookingRepository(AppDbContext db)
 
         if (wasConfirmed)
         {
-            await PromoteNextEligibleWaitlistOrReleaseSeatAsync(source, now, ct);
+            await _promoter.PromoteNextEligibleWaitlistOrReleaseSeatAsync(source, now, ct);
         }
 
         var newBooking = new Booking

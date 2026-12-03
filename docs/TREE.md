@@ -36,7 +36,8 @@
 │   │   │   ├── ErrorCodes.cs
 │   │   │   ├── ErrorHandlingMiddleware.cs
 │   │   │   ├── TripVehicleDto.cs
-│   │   │   └── ValidationErrors.cs
+│   │   │   ├── ValidationErrors.cs
+│   │   │   └── WaitlistPromoter.cs
 │   │   ├── Features/
 │   │   │   ├── Auth/
 │   │   │   │   ├── Controllers/
@@ -111,6 +112,7 @@
 │   │   │   │   │   └── TripsController.cs
 │   │   │   │   ├── Dtos/
 │   │   │   │   │   ├── CancelTripRequest.cs
+│   │   │   │   │   ├── ChangeTripVehicleRequest.cs
 │   │   │   │   │   ├── CreateTripRequest.cs
 │   │   │   │   │   ├── DraftTripDtos.cs
 │   │   │   │   │   ├── RescheduleTripRequest.cs
@@ -208,9 +210,12 @@
 │   │   │   │   └── StudentsSearchIntegrationTests.cs
 │   │   │   ├── Trips/
 │   │   │   │   ├── AdminTripCancelIntegrationTests.cs
+│   │   │   │   ├── AdminTripEditMatrixIntegrationTests.cs
 │   │   │   │   ├── AdminTripRescheduleIntegrationTests.cs
+│   │   │   │   ├── AdminTripVehicleChangeIntegrationTests.cs
 │   │   │   │   ├── AdminTripsIntegrationTests.cs
 │   │   │   │   ├── TripDraftLifecycleIntegrationTests.cs
+│   │   │   │   ├── TripTestSupport.cs
 │   │   │   │   ├── TripsIntegrationTests.cs
 │   │   │   │   └── TripsWebApplicationFactory.cs
 │   │   │   ├── Vehicles/
