@@ -11,6 +11,13 @@ public sealed record VehicleTripGuardStats(
     int MaxBookedSeats,
     int MaxDraftCapacity);
 
+/// <summary>Dữ liệu một ngày cho bộ gợi ý đổi xe (BR-29): chuyến chưa hủy, hàng chờ, quãng đường tuyến và xe có đủ thông số.</summary>
+public sealed record VehicleSuggestionData(
+    IReadOnlyList<Trip> Trips,
+    IReadOnlyDictionary<Guid, int> WaitlistCounts,
+    IReadOnlyDictionary<Guid, int> RouteDistancesMeters,
+    IReadOnlyList<Vehicle> CandidateVehicles);
+
 public sealed class VehicleRepository(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
@@ -76,6 +83,39 @@ public sealed class VehicleRepository(AppDbContext db)
                 v.CreatedAt,
                 v.UpdatedAt))
             .ToListAsync(ct);
+    }
+
+    public async Task<VehicleSuggestionData> GetSuggestionDataAsync(DateOnly serviceDate, CancellationToken ct = default)
+    {
+        var trips = await _db.Trips
+            .AsNoTracking()
+            .Include(t => t.Vehicle)
+            .Where(t => t.ServiceDate == serviceDate && t.Status != TripStatus.CANCELLED)
+            .ToListAsync(ct);
+
+        var tripIds = trips.Select(t => t.Id).ToList();
+        var waitlistCounts = await _db.Bookings
+            .AsNoTracking()
+            .Where(b => tripIds.Contains(b.TripId) && b.Status == BookingStatus.WAITLISTED)
+            .GroupBy(b => b.TripId)
+            .Select(g => new { TripId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TripId, x => x.Count, ct);
+
+        var externalStopIds = trips
+            .Select(t => t.Direction == TripDirection.TO_CAMPUS ? t.OriginStopId : t.DestinationStopId)
+            .Distinct()
+            .ToList();
+        var distances = await _db.StopRoutes
+            .AsNoTracking()
+            .Where(r => externalStopIds.Contains(r.StopId))
+            .ToDictionaryAsync(r => r.StopId, r => r.DistanceMeters, ct);
+
+        var vehicles = await _db.Vehicles
+            .AsNoTracking()
+            .Where(v => v.IsActive && v.FuelConsumptionLitersPer100Km != null && v.AverageSpeedKmh != null)
+            .ToListAsync(ct);
+
+        return new VehicleSuggestionData(trips, waitlistCounts, distances, vehicles);
     }
 
     public Task<Vehicle?> FindByIdForUpdateAsync(Guid vehicleId, CancellationToken ct = default) =>
