@@ -7,4 +7,6 @@ public sealed record StopResponse(
     string? Address,
     bool IsCampus,
     bool IsActive,
-    int? ActiveTripCount = null);
+    int? ActiveTripCount = null,
+    double? Latitude = null,
+    double? Longitude = null);

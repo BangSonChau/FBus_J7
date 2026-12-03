@@ -330,7 +330,7 @@ public sealed class CompleteTripIntegrationTests(PostgresFixture postgres)
             Email = $"{role.ToString().ToLowerInvariant()}-{Guid.NewGuid():N}@fpt.edu.vn",
             FullName = $"Complete Test {role}",
             Role = role,
-            StudentCode = role == UserRole.STUDENT ? $"SE{Random.Shared.Next(100000, 999999)}" : null,
+            StudentCode = role == UserRole.STUDENT ? $"SE{Guid.NewGuid():N}"[..16].ToUpperInvariant() : null,
             BookingBannedUntil = bookingBannedUntil,
         };
         db.Users.Add(user);
