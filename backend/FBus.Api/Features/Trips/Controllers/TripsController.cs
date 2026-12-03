@@ -34,6 +34,8 @@ public sealed class TripsController(TripService tripService) : ControllerBase
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> CreateTrip(
         [FromBody] CreateTripRequest request,
         CancellationToken ct)
@@ -41,6 +43,66 @@ public sealed class TripsController(TripService tripService) : ControllerBase
         var adminUserId = User.GetUserId();
         var created = await _tripService.CreateTripAsync(request, adminUserId, ct);
         return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(created));
+    }
+
+    [HttpPut("api/v1/admin/trips/{tripId:guid}")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> UpdateDraftTrip(
+        Guid tripId,
+        [FromBody] CreateTripRequest request,
+        CancellationToken ct)
+    {
+        var updated = await _tripService.UpdateDraftTripAsync(tripId, request, ct);
+        return Ok(ApiResponse.Ok(updated));
+    }
+
+    [HttpDelete("api/v1/admin/trips/{tripId:guid}")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteDraftTrip(Guid tripId, CancellationToken ct)
+    {
+        await _tripService.DeleteDraftTripAsync(tripId, ct);
+        return NoContent();
+    }
+
+    [HttpPost("api/v1/admin/trips/{tripId:guid}/publish")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<TripSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<TripSummaryResponse>>> PublishTrip(Guid tripId, CancellationToken ct)
+    {
+        var published = await _tripService.PublishTripAsync(tripId, ct);
+        return Ok(ApiResponse.Ok(published));
+    }
+
+    [HttpPost("api/v1/admin/trips/publish-day")]
+    [Authorize(Roles = nameof(UserRole.ADMIN))]
+    [ProducesResponseType(typeof(ApiResponse<PublishDayResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<PublishDayResponse>>> PublishDay(
+        [FromBody] PublishDayRequest request,
+        CancellationToken ct)
+    {
+        var result = await _tripService.PublishDayAsync(request, ct);
+        return Ok(ApiResponse.Ok(result));
     }
 
     [HttpPatch("api/v1/admin/trips/{tripId:guid}")]

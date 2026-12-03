@@ -1,3 +1,4 @@
+using FBus.Api.Common;
 using FBus.Api.Infrastructure.Entities;
 
 namespace FBus.Api.Features.Bookings.Dtos;
@@ -28,6 +29,7 @@ public sealed record MyBookingTripDto(
     MyBookingStopDto DestinationStop,
     DateTimeOffset DepartureTime,
     string? VehicleLabel,
+    TripVehicleDto? Vehicle,
     TripStatus Status);
 
 public sealed record MyBookingStopDto(

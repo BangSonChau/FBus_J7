@@ -24,9 +24,13 @@ public sealed record CreateTripRequest
     [Required(ErrorMessage = "Thiếu giờ khởi hành (departureTime).")]
     public DateTimeOffset? DepartureTime { get; init; }
 
-    [Required(ErrorMessage = "Thiếu sức chứa (capacity).")]
+    [Required(ErrorMessage = "Thiếu xe (vehicleId).")]
+    public Guid? VehicleId { get; init; }
+
     public int? Capacity { get; init; }
 
-    [MaxLength(50)]
+    [MaxLength(80)]
     public string? VehicleLabel { get; init; }
+
+    public bool PublishNow { get; init; } = false;
 }

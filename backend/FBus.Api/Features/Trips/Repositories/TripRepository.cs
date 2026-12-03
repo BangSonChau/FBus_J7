@@ -1,3 +1,4 @@
+using FBus.Api.Common;
 using FBus.Api.Features.Trips.Dtos;
 using FBus.Api.Infrastructure;
 using FBus.Api.Infrastructure.Entities;
@@ -64,6 +65,15 @@ public sealed class TripRepository(AppDbContext db)
                 DestinationStop = new TripStopDto(t.DestinationStop.Id, t.DestinationStop.Code, t.DestinationStop.Name),
                 t.DepartureTime,
                 t.VehicleLabel,
+                Vehicle = t.Vehicle != null
+                    ? new TripVehicleDto(
+                        t.Vehicle.Id,
+                        t.Vehicle.Name,
+                        t.Vehicle.LicensePlate,
+                        t.Vehicle.Color,
+                        t.Vehicle.Capacity,
+                        t.Vehicle.IsActive)
+                    : null,
                 t.Capacity,
                 t.AvailableSeats,
                 t.Status,
@@ -121,7 +131,8 @@ public sealed class TripRepository(AppDbContext db)
                 t.AvailableSeats,
                 waitlistCounts.GetValueOrDefault(t.Id),
                 t.Status,
-                myBookings.GetValueOrDefault(t.Id)))
+                myBookings.GetValueOrDefault(t.Id),
+                t.Vehicle))
             .ToList();
     }
 
@@ -133,6 +144,27 @@ public sealed class TripRepository(AppDbContext db)
             .Where(s => stopIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, ct);
 
+    public Task<Vehicle?> FindVehicleByIdAsync(Guid vehicleId, CancellationToken ct = default) =>
+        _db.Vehicles.AsNoTracking().FirstOrDefaultAsync(v => v.Id == vehicleId, ct);
+
+    public Task<bool> HasActiveVehicleConflictAsync(
+        DateOnly serviceDate,
+        string slotKey,
+        TripDirection direction,
+        Guid vehicleId,
+        Guid? excludeTripId,
+        CancellationToken ct = default) =>
+        _db.Trips
+            .AsNoTracking()
+            .AnyAsync(t =>
+                t.ServiceDate == serviceDate
+                && t.SlotKey == slotKey
+                && t.Direction == direction
+                && t.VehicleId == vehicleId
+                && t.Status != TripStatus.CANCELLED
+                && (!excludeTripId.HasValue || t.Id != excludeTripId.Value),
+                ct);
+
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct = default) =>
         _db.Database.BeginTransactionAsync(ct);
 
@@ -141,7 +173,20 @@ public sealed class TripRepository(AppDbContext db)
             .FromSqlInterpolated($"SELECT * FROM trips WHERE id = {tripId} FOR UPDATE")
             .Include(t => t.OriginStop)
             .Include(t => t.DestinationStop)
+            .Include(t => t.Vehicle)
             .FirstOrDefaultAsync(ct);
+
+    public Task<List<Trip>> FindDraftTripsByDateForUpdateAsync(DateOnly serviceDate, CancellationToken ct = default) =>
+        _db.Trips
+            .FromSqlInterpolated($"SELECT * FROM trips WHERE service_date = {serviceDate} AND status = 'DRAFT' FOR UPDATE")
+            .Include(t => t.OriginStop)
+            .Include(t => t.DestinationStop)
+            .Include(t => t.Vehicle)
+            .OrderBy(t => t.DepartureTime)
+            .ThenBy(t => t.TripCode)
+            .ToListAsync(ct);
+
+    public void Remove(Trip trip) => _db.Trips.Remove(trip);
 
     public Task<List<Booking>> FindActiveBookingsByTripIdAsync(Guid tripId, CancellationToken ct = default) =>
         _db.Bookings

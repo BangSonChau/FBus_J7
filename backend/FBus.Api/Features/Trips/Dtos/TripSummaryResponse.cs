@@ -1,3 +1,4 @@
+using FBus.Api.Common;
 using FBus.Api.Infrastructure.Entities;
 
 namespace FBus.Api.Features.Trips.Dtos;
@@ -16,7 +17,8 @@ public sealed record TripSummaryResponse(
     int AvailableSeats,
     int WaitlistCount,
     TripStatus Status,
-    MyTripBookingDto? MyBooking);
+    MyTripBookingDto? MyBooking,
+    TripVehicleDto? Vehicle = null);
 
 public sealed record TripStopDto(
     Guid Id,
