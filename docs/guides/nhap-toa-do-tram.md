@@ -51,4 +51,13 @@ Dành cho `ADMIN`. Làm một lần cho mỗi trạm (và làm lại khi đổi 
 
 - **Giờ đến chỉ là dự kiến**: tính theo đường lúc thoáng, chưa tính kẹt xe.
 - Sinh viên **không phải nhập gì**; họ chỉ xem kết quả.
-- Tọa độ tham khảo đã kiểm: **ĐH FPT TP.HCM ≈ 10.84142, 106.81007** (OpenStreetMap, khớp địa chỉ Lô E2a-7, Đường D1). Các trạm khác hãy tự chọn trên bản đồ vì chưa có nguồn đã kiểm chứng.
+- **Tọa độ đã dùng cho 4 trạm mặc định** (ghi nhận 2026-12-04, để đối chiếu khi nhập lại):
+
+  | Trạm | Vĩ độ | Kinh độ | Nguồn |
+  | :--- | :--- | :--- | :--- |
+  | `FPTU_HCM` — ĐH FPT TP.HCM | 10.84142 | 106.81007 | OpenStreetMap, khớp địa chỉ Lô E2a-7, Đường D1 |
+  | `VINHOMES` — Vinhomes Grand Park | 10.8374382 | 106.8314363 | Điểm ghim Google Maps "S107, Vinhomes Grand Park" |
+  | `KTX_DHQG` — KTX ĐHQG | 10.8822113 | 106.7825013 | Điểm ghim Google Maps "Trung tâm Quản lý Ký túc xá và Khu đô thị ĐHQG-HCM" |
+  | `DH_GTVT` — ĐH GTVT | 10.845696 | 106.794172 | Điểm ghim Google Maps "Phân hiệu Trường Đại học GTVT tại TP.HCM" |
+
+  Tuyến tính được từ các điểm trên: Vinhomes ≈ 5,6 km (~9 phút), KTX ĐHQG ≈ 10,2 km (~15 phút), ĐH GTVT ≈ 3,5 km (~6 phút). Các điểm ghim là vị trí nhóm đã chọn trên Google Maps; nếu điểm đón thực tế là cổng khác thì chọn lại bằng bản đồ.
