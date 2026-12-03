@@ -346,7 +346,7 @@ test('ADMIN đổi giờ và hủy chuyến thành công; chuyến COMPLETED/CAN
   await page.goto('/admin/trips')
 
   const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
-  const rescheduleBtns = listView.getByRole('button', { name: 'Đổi giờ' })
+  const rescheduleBtns = listView.getByRole('button', { name: /Đổi giờ/ })
   const cancelBtns = listView.getByRole('button', { name: 'Hủy chuyến' })
 
   await expect(rescheduleBtns.nth(0)).toBeEnabled()
@@ -359,12 +359,12 @@ test('ADMIN đổi giờ và hủy chuyến thành công; chuyến COMPLETED/CAN
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Khung giờ hợp lệ: 05:30 – 06:30')
   await dialog.getByLabel('Giờ khởi hành mới *').fill('06:15')
-  await dialog.getByLabel('Lý do đổi giờ *').fill('Điều chỉnh xe tăng cường')
-  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+  await dialog.getByLabel('Lý do thay đổi *').fill('Điều chỉnh xe tăng cường')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
 
   expect(rescheduleReason).toBe('Điều chỉnh xe tăng cường')
   await expect(page.getByRole('status')).toContainText(
-    'Đã đổi giờ chuyến FB-20990101-01 sang 06:15',
+    'Đã cập nhật chuyến FB-20990101-01 (06:15 · 45 ghế)',
   )
 
   // 2. Hủy chuyến trip-open-1
@@ -409,10 +409,10 @@ test('dialog đổi giờ/hủy chuyến hiển thị lỗi tiếng Việt (VALI
   const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
 
   // Lỗi client khi bỏ trống lý do & giờ ngoài khung
-  await listView.getByRole('button', { name: 'Đổi giờ' }).click()
+  await listView.getByRole('button', { name: /Đổi giờ/ }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Giờ khởi hành mới *').fill('07:30')
-  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByRole('alert')).toContainText('05:30 – 06:30')
 
   // Lỗi server 409 INVALID_STATE_TRANSITION
@@ -427,8 +427,8 @@ test('dialog đổi giờ/hủy chuyến hiển thị lỗi tiếng Việt (VALI
     }),
   )
   await dialog.getByLabel('Giờ khởi hành mới *').fill('06:10')
-  await dialog.getByLabel('Lý do đổi giờ *').fill('Test')
-  await dialog.getByRole('button', { name: 'Xác nhận đổi giờ' }).click()
+  await dialog.getByLabel('Lý do thay đổi *').fill('Test')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Trạng thái hiện tại không cho phép')
   await dialog.getByRole('button', { name: 'Hủy bỏ' }).click()
 
@@ -638,4 +638,340 @@ test('xe dự phòng chỉ hiện khi bật tùy chọn; hết xe hiện liên k
   await expect(page.getByText(/mở bán|publish/i)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Lưu nháp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Công bố ngay' })).toBeVisible()
+})
+
+test('OPEN sửa ghế; LOCKED chỉ dời giờ trễ hơn + cảnh báo; BOARDING ẩn Đổi giờ và giữ Đổi xe', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', ACTIVE_STOPS)
+  await mockVehicles(page)
+
+  let trips = [
+    {
+      id: 'trip-open-cap',
+      tripCode: 'FB-OPEN-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_1_MORNING',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T06:00:00+07:00',
+      vehicleLabel: 'Xe Vinhomes 01',
+      vehicle: {
+        id: 'veh-a',
+        name: 'Xe Vinhomes 01',
+        licensePlate: '51B-123.45',
+        color: 'Cam',
+        capacity: 40,
+        isActive: true,
+      },
+      capacity: 40,
+      availableSeats: 35,
+      waitlistCount: 0,
+      status: 'OPEN',
+      myBooking: null,
+    },
+    {
+      id: 'trip-locked-1',
+      tripCode: 'FB-LOCKED-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_2_MORNING',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T08:30:00+07:00',
+      vehicleLabel: 'Xe Vinhomes 02',
+      vehicle: {
+        id: 'veh-b',
+        name: 'Xe Vinhomes 02',
+        licensePlate: '51B-222.22',
+        color: 'Xanh',
+        capacity: 45,
+        isActive: true,
+      },
+      capacity: 45,
+      availableSeats: 10,
+      waitlistCount: 2,
+      status: 'LOCKED',
+      myBooking: null,
+    },
+    {
+      id: 'trip-boarding-1',
+      tripCode: 'FB-BOARD-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_3_AFTERNOON',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T12:00:00+07:00',
+      vehicleLabel: 'Xe Vinhomes 03',
+      vehicle: {
+        id: 'veh-c',
+        name: 'Xe Vinhomes 03',
+        licensePlate: '51B-333.33',
+        color: 'Trắng',
+        capacity: 45,
+        isActive: true,
+      },
+      capacity: 45,
+      availableSeats: 5,
+      waitlistCount: 0,
+      status: 'BOARDING',
+      myBooking: null,
+    },
+  ]
+
+  await page.route('**/api/v1/trips?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips, message: 'OK' }),
+    }),
+  )
+
+  const patchBodies: Record<string, unknown>[] = []
+  await page.route('**/api/v1/admin/trips/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    const body = route.request().postDataJSON() as {
+      departureTime?: string
+      capacity?: number
+      reason?: string
+    }
+    patchBodies.push(body)
+    const id = route.request().url().split('/').pop()!
+    trips = trips.map((t) =>
+      t.id === id
+        ? {
+            ...t,
+            departureTime: body.departureTime ?? t.departureTime,
+            capacity: body.capacity ?? t.capacity,
+            availableSeats:
+              body.capacity !== undefined
+                ? body.capacity - (t.capacity - t.availableSeats)
+                : t.availableSeats,
+          }
+        : t,
+    )
+    const updated = trips.find((t) => t.id === id)!
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: updated, message: 'OK' }),
+    })
+  })
+
+  await page.goto('/admin/trips')
+  const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
+
+  // Ma trận nút: OPEN có Đổi giờ/sửa ghế; LOCKED có Đổi giờ; BOARDING không có Đổi giờ nhưng có Đổi xe
+  await expect(listView.getByRole('button', { name: 'Đổi giờ/sửa ghế' })).toHaveCount(1)
+  await expect(listView.getByRole('button', { name: 'Đổi giờ', exact: true })).toHaveCount(1)
+  await expect(listView.getByRole('button', { name: 'Đổi xe', exact: true })).toHaveCount(3)
+
+  // 1. OPEN: chỉ sửa sức chứa (không cần lý do)
+  await listView.getByRole('button', { name: 'Đổi giờ/sửa ghế' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Sức chứa (ghế)').fill('38')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(page.getByRole('status')).toContainText(
+    'Đã cập nhật chuyến FB-OPEN-01 (06:00 · 38 ghế)',
+  )
+  expect(patchBodies[0]).toMatchObject({ capacity: 38 })
+
+  // 2. LOCKED: cảnh báo chốt danh sách, cấm sửa sức chứa, cấm dời sớm hơn
+  await listView.getByRole('button', { name: 'Đổi giờ', exact: true }).click()
+  await expect(dialog.getByRole('note')).toContainText(
+    'danh sách đã chốt, sinh viên không hủy vé được',
+  )
+  await expect(dialog.getByLabel('Sức chứa (ghế)')).toBeDisabled()
+  await dialog.getByLabel('Giờ khởi hành mới *').fill('08:15')
+  await dialog.getByLabel('Lý do thay đổi *').fill('Thử dời sớm hơn')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'chỉ được dời giờ khởi hành trễ hơn hiện tại',
+  )
+
+  // Dời trễ hơn (08:45) ⇒ thành công
+  await dialog.getByLabel('Giờ khởi hành mới *').fill('08:45')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(page.getByRole('status')).toContainText(
+    'Đã cập nhật chuyến FB-LOCKED-01 (08:45 · 45 ghế)',
+  )
+})
+
+test('Badge đỏ xe tạm ngưng, ChangeVehicleDialog (thêm nhanh xe, cảnh báo xe lớn hơn ở LOCKED, xử lý lỗi)', async ({
+  page,
+  isMobile,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', ACTIVE_STOPS)
+
+  let vehicles = [
+    {
+      id: 'veh-a',
+      name: 'Xe Vinhomes 01',
+      licensePlate: '51B-123.45',
+      color: 'Cam',
+      capacity: 40,
+      isActive: true,
+      stop: ACTIVE_STOPS[1],
+    },
+    {
+      id: 'veh-backup',
+      name: 'Xe dự phòng 50 chỗ',
+      licensePlate: '51B-999.99',
+      color: 'Xanh dương',
+      capacity: 50,
+      isActive: true,
+      stop: null,
+    },
+  ]
+
+  const vehicleQueries: URLSearchParams[] = []
+  await page.route('**/api/v1/admin/vehicles*', async (route) => {
+    const req = route.request()
+    if (req.method() === 'GET') {
+      vehicleQueries.push(new URL(req.url()).searchParams)
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: vehicles, message: 'OK' }),
+      })
+    }
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON() as {
+        name: string
+        licensePlate: string
+        color: string
+        capacity: number
+      }
+      const created = {
+        id: 'veh-quick-new',
+        name: body.name,
+        licensePlate: body.licensePlate,
+        color: body.color,
+        capacity: body.capacity,
+        isActive: true,
+        stop: null,
+      }
+      vehicles = [...vehicles, created]
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: created, message: 'OK' }),
+      })
+    }
+    return route.fallback()
+  })
+
+  let trips = [
+    {
+      id: 'trip-inactive-veh',
+      tripCode: 'FB-VEH-01',
+      serviceDate: '2099-01-01',
+      slotKey: 'SLOT_1_MORNING',
+      direction: 'TO_CAMPUS' as const,
+      originStop: ACTIVE_STOPS[1],
+      destinationStop: ACTIVE_STOPS[0],
+      departureTime: '2099-01-01T06:00:00+07:00',
+      vehicleLabel: 'Xe hỏng 01',
+      vehicle: {
+        id: 'veh-broken',
+        name: 'Xe hỏng 01',
+        licensePlate: '51B-000.01',
+        color: 'Đỏ',
+        capacity: 40,
+        isActive: false,
+      },
+      capacity: 40,
+      availableSeats: 10,
+      waitlistCount: 0,
+      status: 'LOCKED',
+      myBooking: null,
+    },
+  ]
+
+  await page.route('**/api/v1/trips?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips, message: 'OK' }),
+    }),
+  )
+
+  let failOnce = true
+  await page.route('**/api/v1/admin/trips/trip-inactive-veh/vehicle', async (route) => {
+    if (failOnce) {
+      failOnce = false
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          error: { code: 'VEHICLE_BUSY', message: 'busy' },
+        }),
+      })
+    }
+    const body = route.request().postDataJSON() as { vehicleId: string; reason: string }
+    const picked = vehicles.find((v) => v.id === body.vehicleId)!
+    trips = [
+      {
+        ...trips[0],
+        vehicleLabel: picked.name,
+        vehicle: {
+          id: picked.id,
+          name: picked.name,
+          licensePlate: picked.licensePlate,
+          color: picked.color,
+          capacity: picked.capacity,
+          isActive: true,
+        },
+      },
+    ]
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips[0], message: 'OK' }),
+    })
+  })
+
+  await page.goto('/admin/trips')
+  const listView = page.getByTestId(isMobile ? 'admin-trips-cards' : 'admin-trips-table')
+
+  // Badge đỏ "Xe tạm ngưng — Cần đổi xe" + VehicleBadge
+  await expect(listView.getByText('Xe tạm ngưng — Cần đổi xe')).toBeVisible()
+  await expect(listView.getByTestId('vehicle-badge')).toContainText('51B-000.01')
+
+  // Mở dialog Đổi xe
+  await listView.getByRole('button', { name: 'Đổi xe', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect.poll(() => vehicleQueries.at(-1)?.get('IncludeBackup')).toBe('true')
+  expect(vehicleQueries.at(-1)?.get('OnlyActive')).toBe('true')
+
+  // Thêm nhanh xe mới qua VehicleFormDialog
+  await dialog.getByRole('button', { name: 'Thêm nhanh xe mới' }).click()
+  const quickDialog = page.getByRole('dialog', { name: 'Thêm xe mới' })
+  await quickDialog.getByLabel('Tên xe *').fill('Xe tăng cường 55 chỗ')
+  await quickDialog.getByLabel('Biển số *').fill('51B-555.55')
+  await quickDialog.getByLabel('Màu xe *').fill('Vàng')
+  await quickDialog.getByLabel('Sức chứa (ghế) *').fill('55')
+  await quickDialog.getByRole('button', { name: 'Thêm xe' }).click()
+
+  // Chọn xe 50 chỗ (lớn hơn 40 chỗ của chuyến LOCKED) ⇒ hiện cảnh báo "không mở thêm chỗ đặt"
+  await dialog.locator('#change-vehicle-select').click()
+  await page.getByRole('option', { name: /51B-999\.99/ }).click()
+  await expect(dialog.getByRole('note')).toContainText('không mở thêm chỗ đặt')
+
+  // Lần đầu trả 409 VEHICLE_BUSY ⇒ hiển thị lỗi, sau đó đổi thành công
+  await dialog.getByLabel('Lý do đổi xe *').fill('Xe cũ hư điều hòa')
+  await dialog.getByRole('button', { name: 'Xác nhận đổi xe' }).click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+
+  await dialog.getByRole('button', { name: 'Xác nhận đổi xe' }).click()
+  await expect(page.getByRole('status')).toContainText(
+    'Đã đổi xe cho chuyến FB-VEH-01 sang 51B-999.99',
+  )
+  await expect(listView.getByText('Xe tạm ngưng — Cần đổi xe')).toHaveCount(0)
 })

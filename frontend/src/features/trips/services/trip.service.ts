@@ -149,12 +149,19 @@ export const tripService = {
 
   async rescheduleTrip(
     tripId: string,
-    departureTime: string,
-    reason: string,
+    payload: { departureTime?: string; capacity?: number; reason?: string },
   ): Promise<TripSummary> {
     const result = await api.PATCH('/api/v1/admin/trips/{tripId}', {
       params: { path: { tripId } },
-      body: { departureTime, reason },
+      body: payload,
+    })
+    return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
+  },
+
+  async changeTripVehicle(tripId: string, vehicleId: string, reason: string): Promise<TripSummary> {
+    const result = await api.PATCH('/api/v1/admin/trips/{tripId}/vehicle', {
+      params: { path: { tripId } },
+      body: { vehicleId, reason },
     })
     return toTripSummary(unwrapApiResponse<RawTripSummary>(result))
   },
