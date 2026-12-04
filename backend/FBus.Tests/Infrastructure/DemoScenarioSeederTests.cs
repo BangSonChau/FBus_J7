@@ -156,16 +156,18 @@ public sealed class DemoScenarioSeederTests(PostgresFixture postgres) : IAsyncLi
 
         // Flow 8: cứu hàng chờ chọn Xe nhỏ (rẻ hơn Xe lớn), tiết kiệm xăng đổi Xe lớn → Xe nhỏ.
         Assert.Equal(VehicleSuggestionKind.WAITLIST_RESCUE, suggestions["R"].Kind);
-        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["R"].SuggestedVehicle.LicensePlate);
+        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["R"].SuggestedVehicle?.LicensePlate);
         Assert.Equal(VehicleSuggestionKind.FUEL_SAVING, suggestions["F"].Kind);
-        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["F"].SuggestedVehicle.LicensePlate);
+        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["F"].SuggestedVehicle?.LicensePlate);
         // ETA lệch: xe được chọn là xe điện chậm.
-        Assert.Equal(DemoScenarioSeeder.SlowKtxPlate, suggestions["ETA"].SuggestedVehicle.LicensePlate);
-        // Tranh xe: Xe nhỏ chỉ cứu X (nhiều người chờ hơn); Y không có gợi ý.
-        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["X"].SuggestedVehicle.LicensePlate);
-        Assert.False(suggestions.ContainsKey("Y"));
-        // Thiếu xe: không xe nào cứu được W.
-        Assert.False(suggestions.ContainsKey("W"));
+        Assert.Equal(DemoScenarioSeeder.SlowKtxPlate, suggestions["ETA"].SuggestedVehicle?.LicensePlate);
+        // Tranh xe: Xe nhỏ chỉ cứu X (nhiều người chờ hơn); Y trả về NO_SOLUTION.
+        Assert.Equal(DemoScenarioSeeder.SmallPlate, suggestions["X"].SuggestedVehicle?.LicensePlate);
+        Assert.Equal(VehicleSuggestionKind.NO_SOLUTION, suggestions["Y"].Kind);
+        Assert.Null(suggestions["Y"].SuggestedVehicle);
+        // Thiếu xe: không xe nào cứu được W ⇒ NO_SOLUTION.
+        Assert.Equal(VehicleSuggestionKind.NO_SOLUTION, suggestions["W"].Kind);
+        Assert.Null(suggestions["W"].SuggestedVehicle);
         Assert.False(suggestions.ContainsKey("Z"));
         Assert.False(suggestions.ContainsKey("V"));
     }
