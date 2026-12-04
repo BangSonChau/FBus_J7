@@ -74,6 +74,7 @@ npm run test:e2e
 ## Tài liệu dự án & Quy trình phát triển
 
 - **Bảng công việc:** https://github.com/users/BangSonChau/projects/6
+- **Bằng chứng làm bằng AI:** [quy trình issue → PR → CI, log skill](docs/evidence/ai-workflow.md) · [phiên Playwright MCP chạy thật](docs/evidence/mcp/README.md)
 - **Tài liệu đặc tả (`docs/`):**
   - [`01-TOPIC.md`](docs/01-TOPIC.md) · [`02-BUSINESS-RULES.md`](docs/02-BUSINESS-RULES.md) · [`03-USER-STORIES-AND-USE-CASES.md`](docs/03-USER-STORIES-AND-USE-CASES.md)
   - [`04-DATA-DICTIONARY.md`](docs/04-DATA-DICTIONARY.md) · [`05-API-SPEC.md`](docs/05-API-SPEC.md) · [`06-PLAN.md`](docs/06-PLAN.md) · [`08-MAIN-FEATURES.md`](docs/08-MAIN-FEATURES.md)

@@ -268,12 +268,13 @@
 │   ├── architecture/
 │   │   └── vehicles-fleet-design.md
 │   ├── evidence/
-│   │   └── mcp/
-│   │       ├── 01-danh-sach-chuyen-demo.png
-│   │       ├── 02-so-sanh-cuu-hang-cho.png
-│   │       ├── 03-so-sanh-eta-lech.png
-│   │       ├── 04-sau-khi-ap-dung-con-5-goi-y.png
-│   │       └── README.md
+│   │   ├── mcp/
+│   │   │   ├── 01-danh-sach-chuyen-demo.png
+│   │   │   ├── 02-so-sanh-cuu-hang-cho.png
+│   │   │   ├── 03-so-sanh-eta-lech.png
+│   │   │   ├── 04-sau-khi-ap-dung-con-5-goi-y.png
+│   │   │   └── README.md
+│   │   └── ai-workflow.md
 │   ├── guides/
 │   │   ├── demo-runbook.md
 │   │   ├── demo-workflows.md
