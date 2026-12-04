@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace FBus.Api.Features.Vehicles.Services;
 
-/// <summary>Gợi ý đổi xe cho Admin (BR-29): tính theo yêu cầu, không ghi dữ liệu, không tự đổi xe.</summary>
+/// <summary>Gợi ý đổi xe cho Admin (BR-29, BR-30): tính theo yêu cầu, không ghi dữ liệu, không tự đổi xe.</summary>
 public sealed class VehicleSuggestionService(
     VehicleRepository repository,
     IOptions<FleetOptions> options,
@@ -100,18 +100,36 @@ public sealed class VehicleSuggestionService(
     private TripRow? BuildRow(Trip trip, VehicleSuggestionData data, DateTimeOffset now)
     {
         var externalStopId = trip.Direction == TripDirection.TO_CAMPUS ? trip.OriginStopId : trip.DestinationStopId;
-        if (!data.RouteDistancesMeters.TryGetValue(externalStopId, out var distanceMeters))
+        if (!data.RoutesByStop.TryGetValue(externalStopId, out var route))
         {
             return null; // Thiếu tuyến đã lưu: không đoán (BR-28).
         }
 
         var booked = trip.Capacity - trip.AvailableSeats;
-        var waitlist = data.WaitlistCounts.GetValueOrDefault(trip.Id);
-        var distanceKm = distanceMeters / 1000.0;
+        var stats = data.BookingStatsByTrip.GetValueOrDefault(trip.Id);
+        var confirmed = Math.Max(booked, stats?.ConfirmedCount ?? 0);
+        var waitlist = stats?.WaitlistedCount ?? 0;
+        var eligibleWaitlist = stats is not null
+            ? stats.WaitlistBannedUntils.Count(until => !until.HasValue || until.Value <= now)
+            : 0;
 
-        if (trip.Status == TripStatus.OPEN && waitlist > 0 && now < trip.DepartureTime - LockBeforeDeparture)
+        var distanceKm = route.DistanceMeters / 1000.0;
+        var canPromoteWaitlist = trip.Status == TripStatus.OPEN && now < trip.DepartureTime - LockBeforeDeparture;
+
+        if (canPromoteWaitlist && waitlist > 0)
         {
-            return new TripRow(trip, SuggestionMode.Rescue, booked, waitlist, distanceKm, 0, 0);
+            return new TripRow(
+                trip,
+                SuggestionMode.Rescue,
+                booked,
+                confirmed,
+                waitlist,
+                eligibleWaitlist,
+                canPromoteWaitlist,
+                distanceKm,
+                route.DurationSeconds,
+                0,
+                0);
         }
 
         var current = trip.Vehicle;
@@ -124,7 +142,18 @@ public sealed class VehicleSuggestionService(
         var required = trip.Status == TripStatus.OPEN
             ? Math.Max(booked + 2, (int)Math.Ceiling(booked * (1m + _options.SeatHeadroomRatio)))
             : booked;
-        return new TripRow(trip, SuggestionMode.FuelSaving, booked, waitlist, distanceKm, currentCost, required);
+        return new TripRow(
+            trip,
+            SuggestionMode.FuelSaving,
+            booked,
+            confirmed,
+            waitlist,
+            eligibleWaitlist,
+            canPromoteWaitlist,
+            distanceKm,
+            route.DurationSeconds,
+            currentCost,
+            required);
     }
 
     private CandidateOption? Evaluate(TripRow row, Vehicle vehicle)
@@ -147,7 +176,9 @@ public sealed class VehicleSuggestionService(
                 return null;
             }
 
-            var rescued = Math.Min(row.Waitlist, vehicle.Capacity - row.Booked);
+            var rescued = row.CanPromoteWaitlist
+                ? Math.Min(row.EligibleWaitlist, vehicle.Capacity - row.Booked)
+                : 0;
             return new CandidateOption(candidateCost - (rescued * RescueWeight), candidateCost, rescued);
         }
 
@@ -165,22 +196,64 @@ public sealed class VehicleSuggestionService(
     private double FuelCost(double distanceKm, decimal litersPer100Km) =>
         distanceKm * (double)litersPer100Km / 100.0 * (double)_options.FuelPricePerLiter;
 
-    private static VehicleSuggestionResponse ToResponse(TripRow row, Vehicle suggested, CandidateOption chosen)
+    private VehicleSuggestionResponse ToResponse(TripRow row, Vehicle suggested, CandidateOption chosen)
     {
         var current = row.Trip.Vehicle is { } v
             ? new SuggestedVehicleDto(v.Id, v.Name, v.LicensePlate, v.Capacity)
             : null;
         var target = new SuggestedVehicleDto(suggested.Id, suggested.Name, suggested.LicensePlate, suggested.Capacity);
 
+        long? beforeFuelCost = row.Trip.Vehicle?.FuelConsumptionLitersPer100Km is { } currentFuel
+            ? (long)Math.Round(FuelCost(row.DistanceKm, currentFuel))
+            : null;
+        var afterFuelCost = (long)Math.Round(chosen.FuelCost);
+        long? deltaFuelCost = beforeFuelCost.HasValue ? afterFuelCost - beforeFuelCost.Value : null;
+
+        var beforeEta = EstimateArrival(row.Trip.DepartureTime, row.DistanceKm, row.RouteDurationSeconds, row.Trip.Vehicle?.AverageSpeedKmh);
+        var afterEta = EstimateArrival(row.Trip.DepartureTime, row.DistanceKm, row.RouteDurationSeconds, suggested.AverageSpeedKmh);
+        var deltaEtaMinutes = (int)Math.Round((afterEta - beforeEta).TotalMinutes);
+
+        var beforeServed = row.Confirmed;
+        var afterServed = row.Confirmed + chosen.Rescued;
+        var totalPassengers = row.Confirmed + row.Waitlist;
+
+        var beforeSnapshot = new SuggestionSnapshotDto(
+            current,
+            row.Confirmed,
+            row.Waitlist,
+            beforeServed,
+            Math.Max(0, totalPassengers - beforeServed),
+            beforeFuelCost,
+            beforeEta);
+
+        var afterSnapshot = new SuggestionSnapshotDto(
+            target,
+            afterServed,
+            Math.Max(0, row.Waitlist - chosen.Rescued),
+            afterServed,
+            Math.Max(0, totalPassengers - afterServed),
+            afterFuelCost,
+            afterEta);
+
+        var delta = new SuggestionDeltaDto(
+            afterServed - beforeServed,
+            deltaFuelCost,
+            deltaEtaMinutes);
+
+        var comparison = new SuggestionComparisonDto(beforeSnapshot, afterSnapshot, delta);
+
         if (row.Mode == SuggestionMode.Rescue)
         {
-            var reason = $"Đang có {row.Waitlist} người trong hàng chờ; xe {suggested.Capacity} chỗ giúp {chosen.Rescued} người có chỗ.";
+            var costNote = deltaFuelCost is > 0
+                ? $", tốn thêm ~{deltaFuelCost.Value:N0} đ để phục vụ thêm {chosen.Rescued} sinh viên"
+                : string.Empty;
+            var reason = $"Đang có {row.Waitlist} người trong hàng chờ; xe {suggested.Capacity} chỗ giúp {chosen.Rescued} người có chỗ{costNote}.";
             return new VehicleSuggestionResponse(
-                row.Trip.Id, row.Trip.TripCode, VehicleSuggestionKind.WAITLIST_RESCUE, current, target, reason, null);
+                row.Trip.Id, row.Trip.TripCode, VehicleSuggestionKind.WAITLIST_RESCUE, current, target, reason, null, comparison);
         }
 
-        var saving = row.KeepCost - chosen.FuelCost;
-        var percent = saving / row.KeepCost * 100;
+        var savingVnd = deltaFuelCost.HasValue ? -deltaFuelCost.Value : (long)Math.Round(row.KeepCost - chosen.FuelCost);
+        var percent = row.KeepCost > 0 ? (row.KeepCost - chosen.FuelCost) / row.KeepCost * 100 : 0;
         var fuelReason =
             $"Chuyến có {row.Booked} vé; xe {suggested.Capacity} chỗ vẫn chừa {suggested.Capacity - row.Booked} ghế, tiết kiệm khoảng {percent:0}% tiền xăng.";
         return new VehicleSuggestionResponse(
@@ -190,7 +263,22 @@ public sealed class VehicleSuggestionService(
             current,
             target,
             fuelReason,
-            (long)Math.Round(saving));
+            savingVnd,
+            comparison);
+    }
+
+    private static DateTimeOffset EstimateArrival(
+        DateTimeOffset departureTime,
+        double distanceKm,
+        int routeDurationSeconds,
+        decimal? averageSpeedKmh)
+    {
+        if (averageSpeedKmh is { } speed && speed > 0)
+        {
+            return departureTime + TimeSpan.FromHours(distanceKm / (double)speed);
+        }
+
+        return departureTime + TimeSpan.FromSeconds(routeDurationSeconds);
     }
 
     private enum SuggestionMode
@@ -203,8 +291,12 @@ public sealed class VehicleSuggestionService(
         Trip Trip,
         SuggestionMode Mode,
         int Booked,
+        int Confirmed,
         int Waitlist,
+        int EligibleWaitlist,
+        bool CanPromoteWaitlist,
         double DistanceKm,
+        int RouteDurationSeconds,
         double KeepCost,
         int RequiredSeats);
 

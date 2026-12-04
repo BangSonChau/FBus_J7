@@ -3212,6 +3212,35 @@ export interface components {
             /** Format: int32 */
             capacity: number | string;
         };
+        SuggestionComparisonDto: {
+            before: components["schemas"]["SuggestionSnapshotDto"];
+            after: null | components["schemas"]["SuggestionSnapshotDto"];
+            delta: null | components["schemas"]["SuggestionDeltaDto"];
+            etaWarning?: null | string;
+        };
+        SuggestionDeltaDto: {
+            /** Format: int32 */
+            servedCount: number | string;
+            /** Format: int64 */
+            fuelCostVnd: null | number | string;
+            /** Format: int32 */
+            etaMinutes: number | string;
+        };
+        SuggestionSnapshotDto: {
+            vehicle: null | components["schemas"]["SuggestedVehicleDto"];
+            /** Format: int32 */
+            confirmedCount: number | string;
+            /** Format: int32 */
+            waitlistedCount: number | string;
+            /** Format: int32 */
+            servedCount: number | string;
+            /** Format: int32 */
+            unservedCount: number | string;
+            /** Format: int64 */
+            fuelCostVnd: null | number | string;
+            /** Format: date-time */
+            estimatedArrivalTime: string;
+        };
         SwitchTripNewBookingDto: {
             /** Format: uuid */
             bookingId: string;
@@ -3344,6 +3373,7 @@ export interface components {
             reason: string;
             /** Format: int64 */
             estimatedSavingVnd: null | number | string;
+            comparison: components["schemas"]["SuggestionComparisonDto"];
         };
     };
     responses: never;
