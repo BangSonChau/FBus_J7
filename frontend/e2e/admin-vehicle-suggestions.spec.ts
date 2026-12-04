@@ -361,3 +361,188 @@ test('So sánh: gợi ý cũ không có comparison thì không hiện nút So s�
   await expect(card).toHaveCount(1)
   await expect(card.getByRole('button', { name: 'So sánh' })).toHaveCount(0)
 })
+
+test('Thiếu xe: hiện thẻ Thiếu xe (NO_SOLUTION), không có nút Áp dụng hay So sánh', async ({
+  page,
+}) => {
+  await openAdminTripsPage(page)
+  await mockApi(page, '/admin/vehicle-suggestions', [
+    {
+      tripId: 'trip-no-sol',
+      tripCode: 'FB-NO-SOL-01',
+      kind: 'NO_SOLUTION',
+      currentVehicle: SMALL,
+      suggestedVehicle: null,
+      reason: 'Có 4 người chờ nhưng không còn xe trống đủ chỗ: thiếu 4 ghế.',
+      estimatedSavingVnd: null,
+      comparison: {
+        before: {
+          vehicle: SMALL,
+          confirmedCount: 16,
+          waitlistedCount: 4,
+          servedCount: 16,
+          unservedCount: 4,
+          fuelCostVnd: 26400,
+          estimatedArrivalTime: '2099-01-01T06:20:00+07:00',
+        },
+        after: null,
+        delta: null,
+        etaWarning: null,
+      },
+    },
+  ])
+
+  await page.goto('/admin/trips')
+
+  const card = page.getByTestId('vehicle-suggestion-card')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('FB-NO-SOL-01')
+  await expect(card).toContainText('Thiếu xe')
+  await expect(card).toContainText('Không có xe phù hợp')
+  await expect(card).toContainText('thiếu 4 ghế')
+  await expect(card.getByRole('button', { name: 'Áp dụng' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'So sánh' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Bỏ qua' })).toBeVisible()
+})
+
+test('Tranh xe: chỉ 1 chuyến được gợi ý Cứu hàng chờ, chuyến kia Thiếu xe; Áp dụng cập nhật chuyến và xóa thẻ', async ({
+  page,
+}) => {
+  await loginAs(page, 'ADMIN')
+  await mockApi(page, '/stops', STOPS)
+
+  let trips = [
+    {
+      ...tripAfterChange('trip-contend-x', 'FB-CONTEND-X', SMALL),
+      capacity: SMALL.capacity,
+      availableSeats: 0,
+      waitlistCount: 3,
+    },
+    {
+      ...tripAfterChange('trip-contend-y', 'FB-CONTEND-Y', SMALL),
+      capacity: SMALL.capacity,
+      availableSeats: 0,
+      waitlistCount: 2,
+    },
+  ]
+
+  let suggestions: unknown[] = [
+    {
+      tripId: 'trip-contend-x',
+      tripCode: 'FB-CONTEND-X',
+      kind: 'WAITLIST_RESCUE',
+      currentVehicle: SMALL,
+      suggestedVehicle: HUGE,
+      reason:
+        'Đang có 3 người trong hàng chờ; xe 50 chỗ giúp 3 người có chỗ, tốn thêm ~11.000 đ để phục vụ thêm 3 sinh viên.',
+      estimatedSavingVnd: null,
+    },
+    {
+      tripId: 'trip-contend-y',
+      tripCode: 'FB-CONTEND-Y',
+      kind: 'NO_SOLUTION',
+      currentVehicle: SMALL,
+      suggestedVehicle: null,
+      reason: 'Có 2 người chờ nhưng không còn xe trống đủ chỗ: thiếu 2 ghế.',
+      estimatedSavingVnd: null,
+    },
+  ]
+
+  await page.route('**/api/v1/trips*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: trips, message: 'OK' }),
+    }),
+  )
+  await page.route('**/api/v1/admin/vehicle-suggestions*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: suggestions, message: 'OK' }),
+    }),
+  )
+  await page.route('**/api/v1/admin/trips/trip-contend-x/vehicle', (route) => {
+    const updated = {
+      ...tripAfterChange('trip-contend-x', 'FB-CONTEND-X', HUGE),
+      capacity: HUGE.capacity,
+      availableSeats: 31,
+      waitlistCount: 0,
+    }
+    trips = trips.map((t) => (t.id === 'trip-contend-x' ? updated : t))
+    suggestions = suggestions.filter((s) => (s as { tripId: string }).tripId !== 'trip-contend-x')
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: updated, message: 'OK' }),
+    })
+  })
+
+  await page.goto('/admin/trips')
+
+  const cards = page.getByTestId('vehicle-suggestion-card')
+  await expect(cards).toHaveCount(2)
+
+  const winnerCard = cards.filter({ hasText: 'FB-CONTEND-X' })
+  const loserCard = cards.filter({ hasText: 'FB-CONTEND-Y' })
+  await expect(winnerCard).toContainText('Cứu hàng chờ')
+  await expect(winnerCard).toContainText('51B-333.33 (50 ghế)')
+  await expect(loserCard).toContainText('Thiếu xe')
+  await expect(loserCard.getByRole('button', { name: 'Áp dụng' })).toHaveCount(0)
+
+  await winnerCard.getByRole('button', { name: 'Áp dụng' }).click()
+
+  await expect(page.getByRole('status')).toContainText(
+    'Đã đổi xe cho chuyến FB-CONTEND-X sang 51B-333.33 theo gợi ý hệ thống.',
+  )
+  await expect(winnerCard).toHaveCount(0)
+  await expect(loserCard).toHaveCount(1)
+  // Bảng (desktop) và thẻ (mobile) cùng render, chỉ một bên hiển thị ⇒ lấy dòng chuyến X đang hiển thị.
+  const tripX = page
+    .locator('[data-testid="admin-trips-table"] tr, [data-testid="admin-trip-card"]')
+    .filter({ hasText: 'FB-CONTEND-X', visible: true })
+  await expect(tripX).toContainText('51B-333.33')
+})
+
+test('ETA lệch: hiển thị cảnh báo trong dialog So sánh khi vượt ngưỡng và ẩn khi trong ngưỡng', async ({
+  page,
+}) => {
+  await openAdminTripsPage(page)
+  const warnText =
+    'Giờ đến theo vận tốc xe (15 km/h) lệch ~20 phút so với tuyến đường (20 phút); kiểm tra lại vận tốc khai báo.'
+
+  await mockApi(page, '/admin/vehicle-suggestions', [
+    {
+      ...RESCUE_WITH_COMPARISON,
+      tripId: 'trip-eta-warn',
+      tripCode: 'FB-ETA-WARN',
+      comparison: {
+        ...RESCUE_WITH_COMPARISON.comparison,
+        etaWarning: warnText,
+      },
+    },
+    {
+      ...FUEL_WITH_COMPARISON,
+      tripId: 'trip-eta-ok',
+      tripCode: 'FB-ETA-OK',
+      comparison: {
+        ...FUEL_WITH_COMPARISON.comparison,
+        etaWarning: null,
+      },
+    },
+  ])
+
+  await page.goto('/admin/trips')
+
+  const cards = page.getByTestId('vehicle-suggestion-card')
+  await cards.filter({ hasText: 'FB-ETA-WARN' }).getByRole('button', { name: 'So sánh' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('status')).toContainText(warnText)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await cards.filter({ hasText: 'FB-ETA-OK' }).getByRole('button', { name: 'So sánh' }).click()
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+})
