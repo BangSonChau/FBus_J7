@@ -2,6 +2,8 @@
 
 Tài liệu cho buổi thuyết trình: 9 flow, mỗi flow có chuẩn bị, các bước, kết quả kỳ vọng và ý chính để nói. Mã tính năng (`F-xx`), luật (`BR-xx`) tra ở [`08-MAIN-FEATURES.md`](../08-MAIN-FEATURES.md) và [`02-BUSINESS-RULES.md`](../02-BUSINESS-RULES.md).
 
+> **Demo nhanh Phase 6 (gợi ý đổi xe, So sánh Trước/Sau, bản đồ) với dữ liệu seed sẵn:** xem [`demo-runbook.md`](demo-runbook.md).
+
 ## 0. Chuẩn bị chung
 
 **Chạy hệ thống** (xem `AGENTS.md`):

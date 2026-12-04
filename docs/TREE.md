@@ -268,6 +268,7 @@
 │   ├── architecture/
 │   │   └── vehicles-fleet-design.md
 │   ├── guides/
+│   │   ├── demo-runbook.md
 │   │   ├── demo-workflows.md
 │   │   └── nhap-toa-do-tram.md
 │   ├── product/
@@ -497,6 +498,7 @@
 │   └── vite.config.ts
 ├── open-sdlc-skills/
 ├── scripts/
+│   ├── demo-check.mjs
 │   └── tree.mjs
 ├── .editorconfig
 ├── .env.example

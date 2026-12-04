@@ -69,6 +69,8 @@ npm run lint && npm run typecheck && npm run format:check && npm run build
 npm run test:e2e
 ```
 
+**Demo:** làm theo [`docs/guides/demo-runbook.md`](docs/guides/demo-runbook.md) (bật `Seed:DemoScenario=true`); chạy lại thuật toán + test ngay khi trình bày bằng `cd frontend && npm run demo:check`.
+
 ## Tài liệu dự án & Quy trình phát triển
 
 - **Bảng công việc:** https://github.com/users/BangSonChau/projects/6
