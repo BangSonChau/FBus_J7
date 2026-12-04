@@ -196,7 +196,8 @@
 │   │   │   │   ├── 20261203215811_AddVehicleFuelAndSpeed.cs
 │   │   │   │   └── AppDbContextModelSnapshot.cs
 │   │   │   ├── AppDbContext.cs
-│   │   │   └── DatabaseSeeder.cs
+│   │   │   ├── DatabaseSeeder.cs
+│   │   │   └── DemoScenarioSeeder.cs
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
 │   │   ├── .env.example
@@ -256,6 +257,7 @@
 │   │   │       └── ViolationsWebApplicationFactory.cs
 │   │   ├── Infrastructure/
 │   │   │   ├── DatabaseSmokeTests.cs
+│   │   │   ├── DemoScenarioSeederTests.cs
 │   │   │   ├── PostgresFixture.cs
 │   │   │   └── SchemaConstraintsTests.cs
 │   │   └── FBus.Tests.csproj

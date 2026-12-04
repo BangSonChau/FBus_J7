@@ -110,6 +110,7 @@ if (app.Environment.IsDevelopment())
         db.Database.Migrate();
         var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
         await DatabaseSeeder.SeedAsync(db, app.Configuration, timeProvider);
+        await DemoScenarioSeeder.SeedAsync(db, app.Configuration, app.Environment.IsDevelopment(), timeProvider);
     }
     catch (Exception ex) // vẫn cho API chạy (Swagger, gen:api) khi chưa bật DB
     {
