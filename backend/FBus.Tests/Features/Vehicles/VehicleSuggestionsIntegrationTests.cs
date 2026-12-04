@@ -44,7 +44,9 @@ public sealed class VehicleSuggestionsIntegrationTests(PostgresFixture postgres)
         await db.Vehicles.Where(v => _vehicleIds.Contains(v.Id)).ExecuteDeleteAsync();
         await db.StopRoutes.Where(r => _stopIds.Contains(r.StopId)).ExecuteDeleteAsync();
         await db.Stops.Where(s => _stopIds.Contains(s.Id)).ExecuteDeleteAsync();
-        await db.Users.Where(u => _userIds.Contains(u.Id)).ExecuteDeleteAsync();
+        await db.Users
+            .Where(u => _userIds.Contains(u.Id) && !db.Trips.Any(t => t.CreatedBy == u.Id))
+            .ExecuteDeleteAsync();
     }
 
     [Fact]
@@ -333,6 +335,118 @@ public sealed class VehicleSuggestionsIntegrationTests(PostgresFixture postgres)
         var saved = await db.Trips.AsNoTracking().SingleAsync(t => t.Id == trip.Id);
         Assert.Equal(current.Id, saved.VehicleId);
         Assert.Equal(38, saved.AvailableSeats);
+    }
+
+    [Fact]
+    public async Task WaitlistRescue_Comparison_ShowsRescuedCountCostIncreaseAndReason()
+    {
+        var date = new DateOnly(2040, 2, 12);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var current = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var larger = await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 30m);
+        var trip = await SeedTripAsync(date, stopId, TripStatus.OPEN, current, capacity: 16, booked: 16, waitlisted: 5);
+
+        var items = await GetSuggestionsAsync(date);
+
+        var item = Assert.Single(items);
+        Assert.Equal(trip.Id, item.TripId);
+        Assert.Equal(VehicleSuggestionKind.WAITLIST_RESCUE, item.Kind);
+        Assert.NotNull(item.Comparison);
+        var comparison = item.Comparison!;
+        Assert.Equal(larger.Id, comparison.After.Vehicle.Id);
+
+        Assert.Equal(16, comparison.Before.ConfirmedCount);
+        Assert.Equal(5, comparison.Before.WaitlistedCount);
+        Assert.Equal(16, comparison.Before.ServedCount);
+        Assert.Equal(5, comparison.Before.UnservedCount);
+        Assert.Equal(22_000L, comparison.Before.FuelCostVnd);
+
+        Assert.Equal(21, comparison.After.ConfirmedCount);
+        Assert.Equal(0, comparison.After.WaitlistedCount);
+        Assert.Equal(21, comparison.After.ServedCount);
+        Assert.Equal(0, comparison.After.UnservedCount);
+        Assert.Equal(33_000L, comparison.After.FuelCostVnd);
+
+        Assert.Equal(5, comparison.Delta.ServedCount);
+        Assert.Equal(11_000L, comparison.Delta.FuelCostVnd);
+        Assert.True(comparison.Delta.FuelCostVnd > 0);
+        Assert.Equal(0, comparison.Delta.EtaMinutes);
+        Assert.Contains("tốn thêm ~", item.Reason);
+        Assert.Contains("để phục vụ thêm 5 sinh viên", item.Reason);
+    }
+
+    [Fact]
+    public async Task FuelSaving_Comparison_DeltaZeroServedAndNegativeDeltaEqualsMinusSaving()
+    {
+        var date = new DateOnly(2040, 2, 13);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var current = await SeedVehicleAsync(capacity: 45, fuel: 22m, speed: 30m);
+        var smaller = await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 30m);
+        var trip = await SeedTripAsync(date, stopId, TripStatus.OPEN, current, capacity: 45, booked: 10);
+
+        var items = await GetSuggestionsAsync(date);
+
+        var item = Assert.Single(items);
+        Assert.Equal(trip.Id, item.TripId);
+        Assert.Equal(VehicleSuggestionKind.FUEL_SAVING, item.Kind);
+        Assert.NotNull(item.Comparison);
+        var comparison = item.Comparison!;
+        Assert.Equal(smaller.Id, comparison.After.Vehicle.Id);
+        Assert.Equal(0, comparison.Delta.ServedCount);
+        Assert.True(comparison.Delta.FuelCostVnd < 0);
+        Assert.Equal(-item.EstimatedSavingVnd, comparison.Delta.FuelCostVnd);
+    }
+
+    [Fact]
+    public async Task Comparison_FuelCostAndEta_MatchFormulasWithAndWithoutSpeed()
+    {
+        var date = new DateOnly(2040, 2, 14);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var current = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: null);
+        var larger = await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 40m);
+        var trip = await SeedTripAsync(date, stopId, TripStatus.OPEN, current, capacity: 16, booked: 16, waitlisted: 5);
+
+        var items = await GetSuggestionsAsync(date);
+
+        var item = Assert.Single(items);
+        Assert.Equal(trip.Id, item.TripId);
+        Assert.NotNull(item.Comparison);
+        var comparison = item.Comparison!;
+        Assert.Equal(larger.Id, comparison.After.Vehicle.Id);
+
+        Assert.Equal(22_000L, comparison.Before.FuelCostVnd);
+        Assert.Equal(33_000L, comparison.After.FuelCostVnd);
+        Assert.Equal(11_000L, comparison.Delta.FuelCostVnd);
+
+        var expectedBeforeEta = trip.DepartureTime.AddSeconds(1200);
+        var expectedAfterEta = trip.DepartureTime.AddMinutes(15);
+        Assert.Equal(expectedBeforeEta, comparison.Before.EstimatedArrivalTime);
+        Assert.Equal(expectedAfterEta, comparison.After.EstimatedArrivalTime);
+        Assert.Equal(-5, comparison.Delta.EtaMinutes);
+    }
+
+    [Fact]
+    public async Task Comparison_MultiTripInvariant_NeverReducesServedCount()
+    {
+        var date = new DateOnly(2040, 2, 15);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var smallCurrent = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var bigCurrent = await SeedVehicleAsync(capacity: 45, fuel: 22m, speed: 30m);
+        await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 30m);
+        await SeedVehicleAsync(capacity: 20, fuel: 12m, speed: 30m);
+
+        await SeedTripAsync(date, stopId, TripStatus.OPEN, smallCurrent, capacity: 16, booked: 16, waitlisted: 4, slotKey: "SLOT_1_MORNING");
+        await SeedTripAsync(date, stopId, TripStatus.OPEN, bigCurrent, capacity: 45, booked: 10, waitlisted: 0, slotKey: "SLOT_2_NOON");
+
+        var items = await GetSuggestionsAsync(date);
+
+        Assert.Equal(2, items.Count);
+        Assert.All(items, item =>
+        {
+            Assert.NotNull(item.Comparison);
+            var comparison = item.Comparison!;
+            Assert.True(comparison.After.ServedCount >= comparison.Before.ServedCount);
+        });
     }
 
     private async Task<List<VehicleSuggestionResponse>> GetSuggestionsAsync(DateOnly date, DateTimeOffset? now = null)

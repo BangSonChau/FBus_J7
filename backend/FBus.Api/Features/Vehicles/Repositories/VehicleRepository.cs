@@ -12,10 +12,17 @@ public sealed record VehicleTripGuardStats(
     int MaxDraftCapacity);
 
 /// <summary>Dữ liệu một ngày cho bộ gợi ý đổi xe (BR-29): chuyến chưa hủy, hàng chờ, quãng đường tuyến và xe có đủ thông số.</summary>
+public sealed record StopRouteMetrics(int DistanceMeters, int DurationSeconds);
+
+public sealed record TripBookingSuggestionStats(
+    int ConfirmedCount,
+    int WaitlistedCount,
+    IReadOnlyList<DateTimeOffset?> WaitlistBannedUntils);
+
 public sealed record VehicleSuggestionData(
     IReadOnlyList<Trip> Trips,
-    IReadOnlyDictionary<Guid, int> WaitlistCounts,
-    IReadOnlyDictionary<Guid, int> RouteDistancesMeters,
+    IReadOnlyDictionary<Guid, TripBookingSuggestionStats> BookingStatsByTrip,
+    IReadOnlyDictionary<Guid, StopRouteMetrics> RoutesByStop,
     IReadOnlyList<Vehicle> CandidateVehicles);
 
 public sealed class VehicleRepository(AppDbContext db)
@@ -94,28 +101,44 @@ public sealed class VehicleRepository(AppDbContext db)
             .ToListAsync(ct);
 
         var tripIds = trips.Select(t => t.Id).ToList();
-        var waitlistCounts = await _db.Bookings
+        var bookingStats = await _db.Bookings
             .AsNoTracking()
-            .Where(b => tripIds.Contains(b.TripId) && b.Status == BookingStatus.WAITLISTED)
+            .Where(b => tripIds.Contains(b.TripId)
+                        && (b.Status == BookingStatus.CONFIRMED || b.Status == BookingStatus.WAITLISTED))
+            .Select(b => new
+            {
+                b.TripId,
+                b.Status,
+                b.Student.BookingBannedUntil,
+            })
+            .ToListAsync(ct);
+
+        var statsByTrip = bookingStats
             .GroupBy(b => b.TripId)
-            .Select(g => new { TripId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.TripId, x => x.Count, ct);
+            .ToDictionary(
+                g => g.Key,
+                g => new TripBookingSuggestionStats(
+                    g.Count(x => x.Status == BookingStatus.CONFIRMED),
+                    g.Count(x => x.Status == BookingStatus.WAITLISTED),
+                    g.Where(x => x.Status == BookingStatus.WAITLISTED)
+                        .Select(x => x.BookingBannedUntil)
+                        .ToList()));
 
         var externalStopIds = trips
             .Select(t => t.Direction == TripDirection.TO_CAMPUS ? t.OriginStopId : t.DestinationStopId)
             .Distinct()
             .ToList();
-        var distances = await _db.StopRoutes
+        var routes = await _db.StopRoutes
             .AsNoTracking()
             .Where(r => externalStopIds.Contains(r.StopId))
-            .ToDictionaryAsync(r => r.StopId, r => r.DistanceMeters, ct);
+            .ToDictionaryAsync(r => r.StopId, r => new StopRouteMetrics(r.DistanceMeters, r.DurationSeconds), ct);
 
         var vehicles = await _db.Vehicles
             .AsNoTracking()
             .Where(v => v.IsActive && v.FuelConsumptionLitersPer100Km != null && v.AverageSpeedKmh != null)
             .ToListAsync(ct);
 
-        return new VehicleSuggestionData(trips, waitlistCounts, distances, vehicles);
+        return new VehicleSuggestionData(trips, statsByTrip, routes, vehicles);
     }
 
     public Task<Vehicle?> FindByIdForUpdateAsync(Guid vehicleId, CancellationToken ct = default) =>
