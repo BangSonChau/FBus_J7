@@ -497,7 +497,11 @@ test('Tranh xe: chỉ 1 chuyến được gợi ý Cứu hàng chờ, chuyến k
   )
   await expect(winnerCard).toHaveCount(0)
   await expect(loserCard).toHaveCount(1)
-  await expect(page.getByText('51B-333.33')).toBeVisible()
+  // Bảng (desktop) và thẻ (mobile) cùng render, chỉ một bên hiển thị ⇒ lấy dòng chuyến X đang hiển thị.
+  const tripX = page
+    .locator('[data-testid="admin-trips-table"] tr, [data-testid="admin-trip-card"]')
+    .filter({ hasText: 'FB-CONTEND-X', visible: true })
+  await expect(tripX).toContainText('51B-333.33')
 })
 
 test('ETA lệch: hiển thị cảnh báo trong dialog So sánh khi vượt ngưỡng và ẩn khi trong ngưỡng', async ({
