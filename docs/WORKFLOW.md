@@ -22,6 +22,7 @@ Quy ước chi tiết (branch, commit, test, lỗi): [`CONVENTIONS.md`](CONVENTI
 
 ### Người dùng AI (Claude Code, Codex, Cursor, Copilot…)
 Hướng dẫn chung cho mọi AI nằm ở `AGENTS.md` (trỏ tới `CONVENTIONS.md` / `07-TECH-STACK.md`); `CLAUDE.md` chỉ import `AGENTS.md`. Skill nằm ở `.agents/skills/`. Khi nhờ AI làm issue, đưa số issue: `làm issue #12`.
+Bằng chứng quy trình đã chạy thật (bảng truy vết Phase 4–6, log `/fbus-plan`, `/fbus-status`, các chốt kiểm soát đầu ra AI): [`evidence/ai-workflow.md`](evidence/ai-workflow.md).
 
 ### Skill cho trưởng nhóm
 | Lệnh | Việc |
