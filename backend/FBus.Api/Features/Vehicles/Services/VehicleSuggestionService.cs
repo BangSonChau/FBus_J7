@@ -1,3 +1,4 @@
+using System.Globalization;
 using FBus.Api.Common;
 using FBus.Api.Features.Vehicles.Dtos;
 using FBus.Api.Features.Vehicles.Options;
@@ -14,6 +15,9 @@ public sealed class VehicleSuggestionService(
     TimeProvider timeProvider)
 {
     // Mỗi người được cứu khỏi hàng chờ "đáng" hơn mọi chênh lệch tiền xăng (vài trăm nghìn đồng).
+    // Tiền in theo kiểu Việt Nam (3.960), không theo culture của máy chủ (3,960).
+    private static readonly CultureInfo VietnameseCulture = CultureInfo.GetCultureInfo("vi-VN");
+
     private const double RescueWeight = 1e9;
     // Ô không hợp lệ trong ma trận gán; lớn hơn mọi chi phí thật nhưng đủ nhỏ để double không mất độ chính xác.
     private const double Forbidden = 1e12;
@@ -243,7 +247,7 @@ public sealed class VehicleSuggestionService(
         if (row.Mode == SuggestionMode.Rescue)
         {
             var costNote = deltaFuelCost is > 0
-                ? $", tốn thêm ~{deltaFuelCost.Value:N0} đ để phục vụ thêm {chosen.Rescued} sinh viên"
+                ? string.Create(VietnameseCulture, $", tốn thêm ~{deltaFuelCost.Value:N0} đ để phục vụ thêm {chosen.Rescued} sinh viên")
                 : string.Empty;
             var reason = $"Đang có {row.Waitlist} người trong hàng chờ; xe {suggested.Capacity} chỗ giúp {chosen.Rescued} người có chỗ{costNote}.";
             return new VehicleSuggestionResponse(

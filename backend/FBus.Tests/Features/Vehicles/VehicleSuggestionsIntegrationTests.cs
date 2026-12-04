@@ -371,7 +371,7 @@ public sealed class VehicleSuggestionsIntegrationTests(PostgresFixture postgres)
         Assert.Equal(11_000L, comparison.Delta.FuelCostVnd);
         Assert.True(comparison.Delta.FuelCostVnd > 0);
         Assert.Equal(0, comparison.Delta.EtaMinutes);
-        Assert.Contains("tốn thêm ~", item.Reason);
+        Assert.Contains("tốn thêm ~11.000 đ", item.Reason); // định dạng vi-VN, không phụ thuộc culture máy chủ
         Assert.Contains("để phục vụ thêm 5 sinh viên", item.Reason);
     }
 
