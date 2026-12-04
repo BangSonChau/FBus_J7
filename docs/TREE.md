@@ -267,9 +267,17 @@
 ├── docs/
 │   ├── architecture/
 │   │   └── vehicles-fleet-design.md
+│   ├── evidence/
+│   │   └── mcp/
+│   │       ├── 01-danh-sach-chuyen-demo.png
+│   │       ├── 02-so-sanh-cuu-hang-cho.png
+│   │       ├── 03-so-sanh-eta-lech.png
+│   │       ├── 04-sau-khi-ap-dung-con-5-goi-y.png
+│   │       └── README.md
 │   ├── guides/
 │   │   ├── demo-runbook.md
 │   │   ├── demo-workflows.md
+│   │   ├── mcp.md
 │   │   └── nhap-toa-do-tram.md
 │   ├── product/
 │   │   └── vehicles-fleet-management.md
@@ -504,6 +512,7 @@
 ├── .env.example
 ├── .gitattributes
 ├── .gitignore
+├── .mcp.json
 ├── AGENTS.md
 ├── CLAUDE.md
 ├── README.md
