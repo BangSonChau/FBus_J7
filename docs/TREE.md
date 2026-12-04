@@ -426,6 +426,7 @@
 │   │   │   │   └── types.ts
 │   │   │   ├── vehicles/
 │   │   │   │   ├── components/
+│   │   │   │   │   ├── SuggestionComparisonDialog.tsx
 │   │   │   │   │   ├── VehicleFormDialog.tsx
 │   │   │   │   │   └── VehicleSuggestionsPanel.tsx
 │   │   │   │   ├── hooks/

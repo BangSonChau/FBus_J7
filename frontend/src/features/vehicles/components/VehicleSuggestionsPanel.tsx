@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, ArrowRight, Fuel, Lightbulb, Users } from 'lucide-react'
+import { AlertCircle, ArrowRight, Columns2, Fuel, Lightbulb, Users } from 'lucide-react'
 import { useChangeTripVehicle } from '@/features/trips/hooks/useChangeTripVehicle'
 import type { TripSummary } from '@/features/trips/types'
 import { Badge } from '@/shared/components/ui/badge'
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui
 import { getErrorMessage } from '@/shared/errorMessages'
 import { useVehicleSuggestions } from '../hooks/useVehicleSuggestions'
 import type { VehicleSuggestion } from '../types'
+import { SuggestionComparisonDialog } from './SuggestionComparisonDialog'
 
 const MAX_REASON_LENGTH = 500
 const moneyFormat = new Intl.NumberFormat('vi-VN')
@@ -30,8 +31,16 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
   const changeVehicle = useChangeTripVehicle()
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set())
   const [applyFailure, setApplyFailure] = useState<{ key: string; error: unknown } | null>(null)
+  const [compareKey, setCompareKey] = useState<string | null>(null)
 
   const visible = suggestions.filter((s) => !dismissed.has(suggestionKey(s)))
+  const compared = visible.find((s) => suggestionKey(s) === compareKey) ?? null
+
+  function handleDismiss(suggestion: VehicleSuggestion) {
+    const key = suggestionKey(suggestion)
+    setDismissed((prev) => new Set(prev).add(key))
+    if (compareKey === key) setCompareKey(null)
+  }
 
   function handleApply(suggestion: VehicleSuggestion) {
     const key = suggestionKey(suggestion)
@@ -43,11 +52,13 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
         reason: `Gợi ý hệ thống: ${suggestion.reason}`.slice(0, MAX_REASON_LENGTH),
       },
       {
-        onSuccess: (trip) =>
+        onSuccess: (trip) => {
+          setCompareKey(null)
           onApplied(
             `Đã đổi xe cho chuyến ${trip.tripCode} sang ${suggestion.suggestedVehicle.licensePlate} theo gợi ý hệ thống.`,
             trip,
-          ),
+          )
+        },
         onError: (e) => setApplyFailure({ key, error: e }),
       },
     )
@@ -147,16 +158,36 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
                     size="sm"
                     variant="outline"
                     disabled={changeVehicle.isPending}
-                    onClick={() => setDismissed((prev) => new Set(prev).add(key))}
+                    onClick={() => handleDismiss(suggestion)}
                   >
                     Bỏ qua
                   </Button>
+                  {suggestion.comparison?.after && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="gap-1"
+                      onClick={() => setCompareKey(key)}
+                    >
+                      <Columns2 className="size-3.5" aria-hidden />
+                      So sánh
+                    </Button>
+                  )}
                 </div>
               </div>
             )
           })
         )}
       </CardContent>
+      <SuggestionComparisonDialog
+        suggestion={compared}
+        onOpenChange={(open) => !open && setCompareKey(null)}
+        onApply={handleApply}
+        onDismiss={handleDismiss}
+        applying={changeVehicle.isPending}
+        failure={compared && applyFailure?.key === compareKey ? applyFailure.error : null}
+      />
     </Card>
   )
 }

@@ -211,3 +211,153 @@ test('tải gợi ý lỗi 403 hoặc 500 ⇒ hiện câu tiếng Việt trong k
 
   await expect(panel.getByRole('alert')).toContainText(ERROR_MESSAGES.INTERNAL_ERROR)
 })
+
+// BR-30: số liệu trước/sau theo 05-API-SPEC §6.5.
+const MINI = { id: 'veh-mini', name: 'Xe mini', licensePlate: '51B-444.44', capacity: 2 }
+
+const RESCUE_WITH_COMPARISON = {
+  tripId: 'trip-cmp-rescue',
+  tripCode: 'FB-CMP-RESCUE',
+  kind: 'WAITLIST_RESCUE',
+  currentVehicle: MINI,
+  suggestedVehicle: SMALL,
+  reason: 'Đang có 1 người trong hàng chờ; xe 16 chỗ giúp 1 người có chỗ.',
+  estimatedSavingVnd: null,
+  comparison: {
+    before: {
+      vehicle: MINI,
+      confirmedCount: 2,
+      waitlistedCount: 1,
+      servedCount: 2,
+      unservedCount: 1,
+      fuelCostVnd: 7920,
+      estimatedArrivalTime: '2099-01-01T06:07:00+07:00',
+    },
+    after: {
+      vehicle: SMALL,
+      confirmedCount: 3,
+      waitlistedCount: 0,
+      servedCount: 3,
+      unservedCount: 0,
+      fuelCostVnd: '11880',
+      estimatedArrivalTime: '2099-01-01T06:07:00+07:00',
+    },
+    delta: { servedCount: 1, fuelCostVnd: '3960', etaMinutes: 0 },
+    etaWarning: 'Giờ đến theo vận tốc xe lệch 23 phút so với thời gian tuyến.',
+  },
+}
+
+const FUEL_WITH_COMPARISON = {
+  ...FUEL_SAVING,
+  tripId: 'trip-cmp-fuel',
+  tripCode: 'FB-CMP-FUEL',
+  comparison: {
+    before: {
+      ...RESCUE_WITH_COMPARISON.comparison.before,
+      vehicle: BIG,
+      confirmedCount: 7,
+      waitlistedCount: 0,
+      servedCount: 7,
+      unservedCount: 0,
+      fuelCostVnd: 66000,
+    },
+    after: {
+      ...RESCUE_WITH_COMPARISON.comparison.after,
+      vehicle: SMALL,
+      confirmedCount: 7,
+      servedCount: 7,
+      fuelCostVnd: 26400,
+    },
+    delta: { servedCount: 0, fuelCostVnd: -39600, etaMinutes: 0 },
+    etaWarning: null,
+  },
+}
+
+test('So sánh Trước/Sau: cứu hàng chờ hiện số được phục vụ tăng, chi phí tăng (cam), Esc đóng, Áp dụng đổi xe và đóng dialog', async ({
+  page,
+}) => {
+  await openAdminTripsPage(page)
+  let suggestions: unknown[] = [RESCUE_WITH_COMPARISON, FUEL_WITH_COMPARISON]
+  const patches: Array<{ tripId: string; body: { vehicleId: string; reason: string } }> = []
+  await page.route('**/api/v1/admin/vehicle-suggestions*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: suggestions, message: 'OK' }),
+    }),
+  )
+  await page.route('**/api/v1/admin/trips/*/vehicle', (route) => {
+    const tripId = route.request().url().split('/').slice(-2)[0]
+    patches.push({ tripId, body: route.request().postDataJSON() })
+    suggestions = suggestions.filter((s) => (s as { tripId: string }).tripId !== tripId)
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: tripAfterChange(tripId, 'FB-CMP-RESCUE', SMALL),
+        message: 'OK',
+      }),
+    })
+  })
+
+  await page.goto('/admin/trips')
+
+  const cards = page.getByTestId('vehicle-suggestion-card')
+  const rescueCard = cards.filter({ hasText: 'FB-CMP-RESCUE' })
+  await rescueCard.getByRole('button', { name: 'So sánh' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('So sánh trước / sau — FB-CMP-RESCUE')
+  await expect(dialog.getByRole('row', { name: /Được phục vụ/ })).toContainText('2 sinh viên')
+  await expect(dialog.getByRole('row', { name: /Được phục vụ/ })).toContainText('3 sinh viên')
+  await expect(dialog.getByRole('row', { name: /Còn chờ/ })).toContainText('1 sinh viên')
+  await expect(dialog.getByRole('row', { name: /Tiền xăng/ })).toContainText('~7.920 đ')
+  await expect(dialog.getByRole('row', { name: /Tiền xăng/ })).toContainText('~11.880 đ')
+  const delta = dialog.getByTestId('comparison-delta')
+  await expect(delta).toHaveAttribute('data-tone', 'cost-up')
+  await expect(delta).toContainText('+1 sinh viên được phục vụ')
+  await expect(delta).toContainText(
+    'Tốn thêm ~3.960 đ (ước tính) để phục vụ thêm 1 sinh viên đang chờ.',
+  )
+  await expect(dialog).toContainText('lệch 23 phút')
+
+  // Bàn phím: Esc đóng dialog, không đổi xe
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  expect(patches).toHaveLength(0)
+
+  await rescueCard.getByRole('button', { name: 'So sánh' }).click()
+  await dialog.getByRole('button', { name: 'Áp dụng' }).click()
+
+  await expect(dialog).toBeHidden()
+  expect(patches).toHaveLength(1)
+  expect(patches[0].tripId).toBe('trip-cmp-rescue')
+  expect(patches[0].body.vehicleId).toBe('veh-small')
+  expect(patches[0].body.reason).toMatch(/^Gợi ý hệ thống: /)
+  await expect(rescueCard).toHaveCount(0)
+
+  // Tiết kiệm xăng: chi phí giảm (xanh), không ai mất chỗ; Bỏ qua trong dialog ẩn thẻ
+  const fuelCard = cards.filter({ hasText: 'FB-CMP-FUEL' })
+  await fuelCard.getByRole('button', { name: 'So sánh' }).click()
+  await expect(dialog.getByTestId('comparison-delta')).toHaveAttribute('data-tone', 'cost-down')
+  await expect(dialog).toContainText(
+    'Tiết kiệm ~39.600 đ (ước tính), vẫn chừa 9 ghế; không ai mất chỗ.',
+  )
+  await dialog.getByRole('button', { name: 'Bỏ qua' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(fuelCard).toHaveCount(0)
+  expect(patches).toHaveLength(1)
+})
+
+test('So sánh: gợi ý cũ không có comparison thì không hiện nút So sánh', async ({ page }) => {
+  await openAdminTripsPage(page)
+  await mockApi(page, '/admin/vehicle-suggestions', [FUEL_SAVING])
+
+  await page.goto('/admin/trips')
+
+  const card = page.getByTestId('vehicle-suggestion-card')
+  await expect(card).toHaveCount(1)
+  await expect(card.getByRole('button', { name: 'So sánh' })).toHaveCount(0)
+})
