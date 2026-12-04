@@ -4,6 +4,7 @@ public enum VehicleSuggestionKind
 {
     WAITLIST_RESCUE,
     FUEL_SAVING,
+    NO_SOLUTION,
 }
 
 public sealed record SuggestedVehicleDto(Guid Id, string Name, string LicensePlate, int Capacity);
@@ -33,7 +34,7 @@ public sealed record VehicleSuggestionResponse(
     string TripCode,
     VehicleSuggestionKind Kind,
     SuggestedVehicleDto? CurrentVehicle,
-    SuggestedVehicleDto SuggestedVehicle,
+    SuggestedVehicleDto? SuggestedVehicle,
     string Reason,
     long? EstimatedSavingVnd,
     SuggestionComparisonDto Comparison);

@@ -3369,7 +3369,7 @@ export interface components {
             tripCode: string;
             kind: components["schemas"]["VehicleSuggestionKind"];
             currentVehicle: null | components["schemas"]["SuggestedVehicleDto"];
-            suggestedVehicle: components["schemas"]["SuggestedVehicleDto"];
+            suggestedVehicle: null | components["schemas"]["SuggestedVehicleDto"];
             reason: string;
             /** Format: int64 */
             estimatedSavingVnd: null | number | string;

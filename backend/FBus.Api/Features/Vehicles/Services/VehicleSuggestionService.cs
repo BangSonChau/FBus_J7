@@ -50,8 +50,18 @@ public sealed class VehicleSuggestionService(
                 .Select(t => BuildRow(t, data, now))
                 .OfType<TripRow>()
                 .ToList();
-            if (rows.Count == 0 || free.Count == 0)
+            if (rows.Count == 0)
             {
+                continue;
+            }
+
+            if (free.Count == 0)
+            {
+                foreach (var row in rows.Where(r => r.Mode == SuggestionMode.Rescue))
+                {
+                    suggestions.Add((row.Trip.DepartureTime, ToNoSolutionResponse(row)));
+                }
+
                 continue;
             }
 
@@ -81,12 +91,14 @@ public sealed class VehicleSuggestionService(
             var assignment = AssignmentSolver.Solve(cost);
             for (var i = 0; i < rows.Count; i++)
             {
-                if (assignment[i] >= m || candidates[i, assignment[i]] is not { } chosen)
+                if (assignment[i] < m && candidates[i, assignment[i]] is { } chosen)
                 {
-                    continue;
+                    suggestions.Add((rows[i].Trip.DepartureTime, ToResponse(rows[i], free[assignment[i]], chosen)));
                 }
-
-                suggestions.Add((rows[i].Trip.DepartureTime, ToResponse(rows[i], free[assignment[i]], chosen)));
+                else if (rows[i].Mode == SuggestionMode.Rescue)
+                {
+                    suggestions.Add((rows[i].Trip.DepartureTime, ToNoSolutionResponse(rows[i])));
+                }
             }
         }
 
@@ -198,33 +210,18 @@ public sealed class VehicleSuggestionService(
 
     private VehicleSuggestionResponse ToResponse(TripRow row, Vehicle suggested, CandidateOption chosen)
     {
-        var current = row.Trip.Vehicle is { } v
-            ? new SuggestedVehicleDto(v.Id, v.Name, v.LicensePlate, v.Capacity)
-            : null;
+        var current = ToVehicleDto(row.Trip.Vehicle);
         var target = new SuggestedVehicleDto(suggested.Id, suggested.Name, suggested.LicensePlate, suggested.Capacity);
 
-        long? beforeFuelCost = row.Trip.Vehicle?.FuelConsumptionLitersPer100Km is { } currentFuel
-            ? (long)Math.Round(FuelCost(row.DistanceKm, currentFuel))
-            : null;
+        var beforeSnapshot = BuildBeforeSnapshot(row, current);
         var afterFuelCost = (long)Math.Round(chosen.FuelCost);
-        long? deltaFuelCost = beforeFuelCost.HasValue ? afterFuelCost - beforeFuelCost.Value : null;
+        long? deltaFuelCost = beforeSnapshot.FuelCostVnd.HasValue ? afterFuelCost - beforeSnapshot.FuelCostVnd.Value : null;
 
-        var beforeEta = EstimateArrival(row.Trip.DepartureTime, row.DistanceKm, row.RouteDurationSeconds, row.Trip.Vehicle?.AverageSpeedKmh);
         var afterEta = EstimateArrival(row.Trip.DepartureTime, row.DistanceKm, row.RouteDurationSeconds, suggested.AverageSpeedKmh);
-        var deltaEtaMinutes = (int)Math.Round((afterEta - beforeEta).TotalMinutes);
+        var deltaEtaMinutes = (int)Math.Round((afterEta - beforeSnapshot.EstimatedArrivalTime).TotalMinutes);
 
-        var beforeServed = row.Confirmed;
         var afterServed = row.Confirmed + chosen.Rescued;
         var totalPassengers = row.Confirmed + row.Waitlist;
-
-        var beforeSnapshot = new SuggestionSnapshotDto(
-            current,
-            row.Confirmed,
-            row.Waitlist,
-            beforeServed,
-            Math.Max(0, totalPassengers - beforeServed),
-            beforeFuelCost,
-            beforeEta);
 
         var afterSnapshot = new SuggestionSnapshotDto(
             target,
@@ -236,11 +233,12 @@ public sealed class VehicleSuggestionService(
             afterEta);
 
         var delta = new SuggestionDeltaDto(
-            afterServed - beforeServed,
+            afterServed - beforeSnapshot.ServedCount,
             deltaFuelCost,
             deltaEtaMinutes);
 
-        var comparison = new SuggestionComparisonDto(beforeSnapshot, afterSnapshot, delta);
+        var etaWarning = BuildEtaWarning(row.DistanceKm, row.RouteDurationSeconds, suggested.AverageSpeedKmh);
+        var comparison = new SuggestionComparisonDto(beforeSnapshot, afterSnapshot, delta, etaWarning);
 
         if (row.Mode == SuggestionMode.Rescue)
         {
@@ -266,6 +264,69 @@ public sealed class VehicleSuggestionService(
             savingVnd,
             comparison);
     }
+
+    private VehicleSuggestionResponse ToNoSolutionResponse(TripRow row)
+    {
+        var current = ToVehicleDto(row.Trip.Vehicle);
+        var beforeSnapshot = BuildBeforeSnapshot(row, current);
+        var etaWarning = BuildEtaWarning(row.DistanceKm, row.RouteDurationSeconds, row.Trip.Vehicle?.AverageSpeedKmh);
+        var comparison = new SuggestionComparisonDto(beforeSnapshot, null, null, etaWarning);
+        var shortage = Math.Max(1, row.Booked + row.Waitlist - row.Trip.Capacity);
+        var reason = $"Có {row.Waitlist} người chờ nhưng không còn xe trống đủ chỗ: thiếu {shortage} ghế.";
+        return new VehicleSuggestionResponse(
+            row.Trip.Id,
+            row.Trip.TripCode,
+            VehicleSuggestionKind.NO_SOLUTION,
+            current,
+            null,
+            reason,
+            null,
+            comparison);
+    }
+
+    private SuggestionSnapshotDto BuildBeforeSnapshot(TripRow row, SuggestedVehicleDto? current)
+    {
+        long? beforeFuelCost = row.Trip.Vehicle?.FuelConsumptionLitersPer100Km is { } currentFuel
+            ? (long)Math.Round(FuelCost(row.DistanceKm, currentFuel))
+            : null;
+        var beforeEta = EstimateArrival(
+            row.Trip.DepartureTime,
+            row.DistanceKm,
+            row.RouteDurationSeconds,
+            row.Trip.Vehicle?.AverageSpeedKmh);
+        var beforeServed = row.Confirmed;
+        var totalPassengers = row.Confirmed + row.Waitlist;
+
+        return new SuggestionSnapshotDto(
+            current,
+            row.Confirmed,
+            row.Waitlist,
+            beforeServed,
+            Math.Max(0, totalPassengers - beforeServed),
+            beforeFuelCost,
+            beforeEta);
+    }
+
+    private string? BuildEtaWarning(double distanceKm, int routeDurationSeconds, decimal? averageSpeedKmh)
+    {
+        if (averageSpeedKmh is not { } speed || speed <= 0)
+        {
+            return null;
+        }
+
+        var speedMinutes = distanceKm / (double)speed * 60.0;
+        var routeMinutes = routeDurationSeconds / 60.0;
+        var diffMinutes = Math.Abs(speedMinutes - routeMinutes);
+        if (diffMinutes <= _options.EtaWarnMinutes)
+        {
+            return null;
+        }
+
+        return $"Giờ đến theo vận tốc xe ({speed:0.#} km/h) lệch ~{Math.Round(diffMinutes):0} phút so với tuyến đường ({Math.Round(routeMinutes):0} phút); kiểm tra lại vận tốc khai báo.";
+    }
+
+    private static SuggestedVehicleDto? ToVehicleDto(Vehicle? vehicle) =>
+        vehicle is { } v ? new SuggestedVehicleDto(v.Id, v.Name, v.LicensePlate, v.Capacity) : null;
 
     private static DateTimeOffset EstimateArrival(
         DateTimeOffset departureTime,

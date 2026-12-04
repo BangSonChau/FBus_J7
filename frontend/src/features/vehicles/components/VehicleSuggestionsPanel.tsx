@@ -16,9 +16,10 @@ const moneyFormat = new Intl.NumberFormat('vi-VN')
 const KIND_LABELS: Record<VehicleSuggestion['kind'], string> = {
   WAITLIST_RESCUE: 'Cứu hàng chờ',
   FUEL_SAVING: 'Tiết kiệm xăng',
+  NO_SOLUTION: 'Thiếu xe',
 }
 
-const suggestionKey = (s: VehicleSuggestion) => `${s.tripId}:${s.suggestedVehicle.id}`
+const suggestionKey = (s: VehicleSuggestion) => `${s.tripId}:${s.suggestedVehicle?.id ?? 'none'}`
 
 interface VehicleSuggestionsPanelProps {
   serviceDate: string
@@ -43,19 +44,21 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
   }
 
   function handleApply(suggestion: VehicleSuggestion) {
+    const target = suggestion.suggestedVehicle
+    if (!target) return
     const key = suggestionKey(suggestion)
     setApplyFailure(null)
     changeVehicle.mutate(
       {
         tripId: suggestion.tripId,
-        vehicleId: suggestion.suggestedVehicle.id,
+        vehicleId: target.id,
         reason: `Gợi ý hệ thống: ${suggestion.reason}`.slice(0, MAX_REASON_LENGTH),
       },
       {
         onSuccess: (trip) => {
           setCompareKey(null)
           onApplied(
-            `Đã đổi xe cho chuyến ${trip.tripCode} sang ${suggestion.suggestedVehicle.licensePlate} theo gợi ý hệ thống.`,
+            `Đã đổi xe cho chuyến ${trip.tripCode} sang ${target.licensePlate} theo gợi ý hệ thống.`,
             trip,
           )
         },
@@ -96,7 +99,12 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
             const saving =
               suggestion.estimatedSavingVnd === null ? null : Number(suggestion.estimatedSavingVnd)
             const failure = applyFailure?.key === key ? applyFailure.error : null
-            const KindIcon = suggestion.kind === 'WAITLIST_RESCUE' ? Users : Fuel
+            const KindIcon =
+              suggestion.kind === 'WAITLIST_RESCUE'
+                ? Users
+                : suggestion.kind === 'NO_SOLUTION'
+                  ? AlertCircle
+                  : Fuel
             return (
               <div
                 key={key}
@@ -119,8 +127,9 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
                   </span>
                   <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
                   <span className="font-medium">
-                    {suggestion.suggestedVehicle.licensePlate} (
-                    {Number(suggestion.suggestedVehicle.capacity)} ghế)
+                    {suggestion.suggestedVehicle
+                      ? `${suggestion.suggestedVehicle.licensePlate} (${Number(suggestion.suggestedVehicle.capacity)} ghế)`
+                      : 'Không có xe phù hợp'}
                   </span>
                 </div>
 
@@ -142,17 +151,19 @@ export function VehicleSuggestionsPanel({ serviceDate, onApplied }: VehicleSugge
                 )}
 
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={changeVehicle.isPending}
-                    onClick={() => handleApply(suggestion)}
-                  >
-                    {changeVehicle.isPending &&
-                    changeVehicle.variables?.tripId === suggestion.tripId
-                      ? 'Đang áp dụng...'
-                      : 'Áp dụng'}
-                  </Button>
+                  {suggestion.suggestedVehicle && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={changeVehicle.isPending}
+                      onClick={() => handleApply(suggestion)}
+                    >
+                      {changeVehicle.isPending &&
+                      changeVehicle.variables?.tripId === suggestion.tripId
+                        ? 'Đang áp dụng...'
+                        : 'Áp dụng'}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"

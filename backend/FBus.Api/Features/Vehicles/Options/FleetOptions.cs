@@ -18,4 +18,8 @@ public sealed class FleetOptions
     /// <summary>Chỉ gợi ý tiết kiệm xăng khi tiết kiệm từ mức này trở lên (0,1 = 10%).</summary>
     [Range(0, 1)]
     public decimal MinSavingRatio { get; set; } = 0.1m;
+
+    /// <summary>Ngưỡng lệch giờ đến dự kiến (phút) so với duration_seconds tuyến để cảnh báo (BR-30).</summary>
+    [Range(0, 180)]
+    public int EtaWarnMinutes { get; set; } = 10;
 }
