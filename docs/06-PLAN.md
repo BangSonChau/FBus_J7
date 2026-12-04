@@ -58,6 +58,15 @@
 
 ---
 
+### Phase 6: Trình diễn & Kiểm chứng gợi ý đổi xe
+**Mục tiêu:** Đáp nhận xét của hội đồng (2026-12-04): giải thích được hệ quả của gợi ý đổi xe và kiểm chứng ở tình huống khó.
+1. **So sánh trước/sau (`BR-30`):** `GET /admin/vehicle-suggestions` trả `comparison` (người được phục vụ, chi phí xăng, giờ đến trước/sau và chênh lệch); màn hình So sánh Trước/Sau trên trang Admin.
+2. **Tình huống khó:** thiếu xe (`NO_SOLUTION`), nhiều chuyến cùng nhóm tranh một xe, giờ đến dự kiến lệch (`Fleet:EtaWarnMinutes`).
+3. **Demo chạy lại được:** dữ liệu demo seed sẵn (kể cả tuyến), runbook và lệnh chạy lại test thuật toán + e2e; bằng chứng cấu hình/chạy MCP và quy trình AI.
+4. **Test bắt buộc:** không gợi ý nào làm giảm `servedCount`; một xe không được gợi ý cho hai chuyến cùng nhóm; chuyến có hàng chờ mà không cứu được trả `NO_SOLUTION`; cảnh báo ETA đúng hai phía ngưỡng.
+
+---
+
 ## 2. Ma trận truy vết (Traceability Matrix)
 
 | Tính năng | User Story | Business Rules | API Endpoints chính |
@@ -72,6 +81,7 @@
 | Quản lý trạm, đội xe (kể cả xe dự phòng) & Tạo/Công bố bản nháp/Đổi giờ/Đổi xe/Hủy chuyến (`ADMIN`) | `US-11`, `US-12` | `BR-04`, `BR-14`, `BR-18`, `BR-23` | `POST/PATCH /admin/stops`, `GET/POST/PATCH /admin/vehicles`, `POST/PUT/PATCH/DELETE /admin/trips`, `POST .../publish`, `POST /admin/trips/publish-day`, `PATCH .../vehicle`, `POST .../cancel` |
 | Bản đồ tuyến & Giờ đến dự kiến (tọa độ trạm, tuyến lưu sẵn) | `US-01`, `US-11` | `BR-28` | `GET /stops`, `GET /stops/routes`, `GET /trips` (`estimatedArrivalTime`), `POST/PATCH /admin/stops`, `POST /admin/stops/{stopId}/route/refresh` |
 | Gợi ý đổi xe tối ưu chi phí (`ADMIN`) | `US-11` | `BR-29`, `BR-04`, `BR-12`, `BR-28` | `GET /admin/vehicle-suggestions`, `PATCH /admin/trips/{tripId}/vehicle`, `POST/PATCH /admin/vehicles` (thông số vận hành) |
+| So sánh trước/sau & kiểm chứng gợi ý đổi xe (`ADMIN`) | `US-11` | `BR-30`, `BR-29`, `BR-14` | `GET /admin/vehicle-suggestions` (`comparison`, `NO_SOLUTION`), `PATCH /admin/trips/{tripId}/vehicle` |
 | Xem vi phạm & Gỡ khóa (`ADMIN`) | `US-13` | `BR-22` | `GET /admin/students/{id}/violations`, `POST .../unban` |
 | Thông báo trong ứng dụng | `US-07` | `BR-23`, `BR-24` | `GET /notifications/my`, `PATCH .../read`, `POST .../read-all` |
 
