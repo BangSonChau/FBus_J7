@@ -521,7 +521,7 @@
   - **Response `200 OK`:** `{ "studentId": "...", "bookingBannedUntil": null }` (`BR-22`).
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`, `404 RESOURCE_NOT_FOUND`.
 
-### 6.5. Gợi ý đổi xe (`BR-29`)
+### 6.5. Gợi ý đổi xe (`BR-29`, `BR-30`)
 - **Endpoint:** `GET /admin/vehicle-suggestions?serviceDate=YYYY-MM-DD` (`ADMIN`) → `200 OK`
   - **Tham số:** `serviceDate` bắt buộc, đúng định dạng ngày; thiếu hoặc sai → `400 VALIDATION_ERROR`.
   - **Tính theo yêu cầu, không lưu:** không đổi dữ liệu nào; gọi lại có thể ra kết quả khác khi hàng chờ hoặc đội xe thay đổi.
@@ -536,13 +536,47 @@
       "currentVehicle": { "id": "uuid-v1", "name": "F-Bus 45 chỗ", "licensePlate": "51B-123.45", "capacity": 45 },
       "suggestedVehicle": { "id": "uuid-v2", "name": "F-Bus 16 chỗ", "licensePlate": "51B-678.90", "capacity": 16 },
       "reason": "Chuyến có 7 vé; xe 16 chỗ vẫn chừa 9 ghế cho người đặt thêm.",
-      "estimatedSavingVnd": 85000
+      "estimatedSavingVnd": 88000,
+      "comparison": {
+        "before": {
+          "vehicle": { "id": "uuid-v1", "name": "F-Bus 45 chỗ", "licensePlate": "51B-123.45", "capacity": 45 },
+          "confirmedCount": 7, "waitlistedCount": 0, "servedCount": 7, "unservedCount": 0,
+          "fuelCostVnd": 154000, "estimatedArrivalTime": "2026-12-10T06:35:00+07:00"
+        },
+        "after": {
+          "vehicle": { "id": "uuid-v2", "name": "F-Bus 16 chỗ", "licensePlate": "51B-678.90", "capacity": 16 },
+          "confirmedCount": 7, "waitlistedCount": 0, "servedCount": 7, "unservedCount": 0,
+          "fuelCostVnd": 66000, "estimatedArrivalTime": "2026-12-10T06:35:00+07:00"
+        },
+        "delta": { "servedCount": 0, "fuelCostVnd": -88000, "etaMinutes": 0 },
+        "etaWarning": null
+      }
+    },
+    {
+      "tripId": "uuid-trip-2",
+      "tripCode": "TRIP-20261210-0600-KTX",
+      "kind": "NO_SOLUTION",
+      "currentVehicle": { "id": "uuid-v3", "name": "F-Bus 16 chỗ", "licensePlate": "51B-111.22", "capacity": 16 },
+      "suggestedVehicle": null,
+      "reason": "Có 4 người chờ nhưng không còn xe trống đủ chỗ: thiếu 4 ghế.",
+      "estimatedSavingVnd": null,
+      "comparison": {
+        "before": {
+          "vehicle": { "id": "uuid-v3", "name": "F-Bus 16 chỗ", "licensePlate": "51B-111.22", "capacity": 16 },
+          "confirmedCount": 16, "waitlistedCount": 4, "servedCount": 16, "unservedCount": 4,
+          "fuelCostVnd": 52800, "estimatedArrivalTime": "2026-12-10T06:40:00+07:00"
+        },
+        "after": null,
+        "delta": null,
+        "etaWarning": null
+      }
     }
   ]
 }
 ```
-  - **`kind`:** `WAITLIST_RESCUE` (có người chờ, xe lớn hơn cứu được; `estimatedSavingVnd = null`) hoặc `FUEL_SAVING` (xe nhỏ hơn rẻ xăng hơn; `estimatedSavingVnd` là **ước tính** tiền xăng tiết kiệm). Mỗi chuyến tối đa một gợi ý; không có gợi ý thì trả mảng rỗng.
-  - **Quy tắc tính** (xe ứng viên, ngưỡng `Fleet:SeatHeadroomRatio` / `Fleet:MinSavingRatio` / `Fleet:FuelPricePerLiter`, gán xe cho nhóm `(serviceDate, slotKey, direction)`): xem `BR-29`. Chuyến thiếu tuyến đã lưu, xe thiếu thông số vận hành bị bỏ qua.
+  - **`kind`:** `WAITLIST_RESCUE` (có người chờ, xe lớn hơn cứu được; `estimatedSavingVnd = null`, `delta.fuelCostVnd` thường dương = chi phí tăng), `FUEL_SAVING` (xe nhỏ hơn rẻ xăng hơn; `estimatedSavingVnd` là **ước tính** tiền xăng tiết kiệm `= −delta.fuelCostVnd`) hoặc `NO_SOLUTION` (có người chờ nhưng không có xe cứu được, `BR-30`; `suggestedVehicle`, `estimatedSavingVnd`, `comparison.after`, `comparison.delta` đều `null`; không áp dụng được). Mỗi chuyến tối đa một mục; không có mục nào thì trả mảng rỗng.
+  - **`comparison` (`BR-30`):** `before` = xe hiện tại, `after` = mô phỏng sau khi đổi sang xe gợi ý (cùng hiệu ứng `PATCH .../vehicle`: sức chứa mới, chỉ đẩy hàng chờ khi `OPEN` và trước `T − 12 giờ`). `delta` = `after − before` cho `servedCount`, `fuelCostVnd` (dương = tăng chi phí) và `etaMinutes` (số nguyên phút). `etaWarning` là chuỗi tiếng Việt khi giờ đến theo vận tốc xe lệch quá `Fleet:EtaWarnMinutes` (mặc định 10) so với `duration_seconds` của tuyến, ngược lại `null`. Tiền là **ước tính** (đồng, số nguyên).
+  - **Quy tắc tính** (xe ứng viên, ngưỡng `Fleet:SeatHeadroomRatio` / `Fleet:MinSavingRatio` / `Fleet:FuelPricePerLiter` / `Fleet:EtaWarnMinutes`, gán xe cho nhóm `(serviceDate, slotKey, direction)`): xem `BR-29`, `BR-30`. Chuyến thiếu tuyến đã lưu, xe thiếu thông số vận hành bị bỏ qua.
   - **Áp dụng gợi ý:** gọi `PATCH /admin/trips/{tripId}/vehicle` (§6.3) với `vehicleId = suggestedVehicle.id` và `reason` bắt đầu "Gợi ý hệ thống: "; mọi ràng buộc, `409 VEHICLE_CONFLICT` và thông báo `TRIP_VEHICLE_CHANGED` do endpoint đó quyết định. Không có mã lỗi mới.
   - **Mã lỗi:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN_ROLE`.
 
