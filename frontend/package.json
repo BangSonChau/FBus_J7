@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "gen:api": "npx -y -p typescript@5 -p openapi-typescript@7 openapi-typescript http://localhost:5080/openapi/v1.json -o src/api/schema.d.ts",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "demo:check": "node ../scripts/demo-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
