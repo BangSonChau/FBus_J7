@@ -449,6 +449,125 @@ public sealed class VehicleSuggestionsIntegrationTests(PostgresFixture postgres)
         });
     }
 
+    [Fact]
+    public async Task NoSolution_WhenNoLargerVehicleAvailable_ReturnsNoSolutionWithShortageReason()
+    {
+        var date = new DateOnly(2040, 2, 16);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var current = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        await SeedVehicleAsync(capacity: 16, fuel: 9m, speed: 30m);
+        var trip = await SeedTripAsync(date, stopId, TripStatus.OPEN, current, capacity: 16, booked: 16, waitlisted: 4);
+
+        var items = await GetSuggestionsAsync(date);
+
+        var item = Assert.Single(items, i => i.TripId == trip.Id);
+        Assert.Equal(VehicleSuggestionKind.NO_SOLUTION, item.Kind);
+        Assert.Null(item.SuggestedVehicle);
+        Assert.Null(item.EstimatedSavingVnd);
+        Assert.NotNull(item.Comparison);
+        Assert.Null(item.Comparison!.After);
+        Assert.Null(item.Comparison.Delta);
+        Assert.Equal(16, item.Comparison.Before.ServedCount);
+        Assert.Equal(4, item.Comparison.Before.UnservedCount);
+        Assert.Contains("thiếu 4 ghế", item.Reason);
+    }
+
+    [Fact]
+    public async Task VehicleContention_TwoRescueTripsOneLargeVehicle_AssignsOneAndMarksOtherNoSolution()
+    {
+        var date = new DateOnly(2040, 2, 17);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var currentA = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var currentB = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var sharedLarge = await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 30m);
+
+        var tripMoreWaitlist = await SeedTripAsync(date, stopId, TripStatus.OPEN, currentA, capacity: 16, booked: 16, waitlisted: 5, slotKey: "SLOT_1_MORNING");
+        var tripLessWaitlist = await SeedTripAsync(date, stopId, TripStatus.OPEN, currentB, capacity: 16, booked: 16, waitlisted: 2, slotKey: "SLOT_1_MORNING");
+
+        var items = await GetSuggestionsAsync(date);
+
+        Assert.Equal(2, items.Count);
+        var winner = Assert.Single(items, i => i.TripId == tripMoreWaitlist.Id);
+        var loser = Assert.Single(items, i => i.TripId == tripLessWaitlist.Id);
+
+        Assert.Equal(VehicleSuggestionKind.WAITLIST_RESCUE, winner.Kind);
+        Assert.Equal(sharedLarge.Id, winner.SuggestedVehicle?.Id);
+        Assert.Equal(VehicleSuggestionKind.NO_SOLUTION, loser.Kind);
+        Assert.Null(loser.SuggestedVehicle);
+
+        var suggestedIds = items.Where(i => i.SuggestedVehicle is not null).Select(i => i.SuggestedVehicle!.Id).ToList();
+        Assert.Equal(suggestedIds.Count, suggestedIds.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task DifferentSlots_SameVehicleCanBeSuggestedForBoth()
+    {
+        var date = new DateOnly(2040, 2, 18);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var currentA = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var currentB = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var large = await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 30m);
+
+        var morningTrip = await SeedTripAsync(date, stopId, TripStatus.OPEN, currentA, capacity: 16, booked: 16, waitlisted: 3, slotKey: "SLOT_1_MORNING");
+        var noonTrip = await SeedTripAsync(date, stopId, TripStatus.OPEN, currentB, capacity: 16, booked: 16, waitlisted: 3, slotKey: "SLOT_2_NOON");
+
+        var items = await GetSuggestionsAsync(date);
+
+        Assert.Equal(2, items.Count);
+        var morningSuggestion = Assert.Single(items, i => i.TripId == morningTrip.Id);
+        var noonSuggestion = Assert.Single(items, i => i.TripId == noonTrip.Id);
+        Assert.Equal(VehicleSuggestionKind.WAITLIST_RESCUE, morningSuggestion.Kind);
+        Assert.Equal(VehicleSuggestionKind.WAITLIST_RESCUE, noonSuggestion.Kind);
+        Assert.Equal(large.Id, morningSuggestion.SuggestedVehicle?.Id);
+        Assert.Equal(large.Id, noonSuggestion.SuggestedVehicle?.Id);
+    }
+
+    [Fact]
+    public async Task EtaWarning_EmitsMessageAboveThresholdAndNullAtOrBelowThreshold()
+    {
+        var dateAtThreshold = new DateOnly(2040, 2, 19);
+        var dateAboveThreshold = new DateOnly(2040, 2, 20);
+        var stopId = await SeedStopWithRouteAsync(10_000); // DurationSeconds = 1200 (20 phút)
+
+        // Ngưỡng mặc định 10 phút: 10 km / 20 km/h = 30 phút (lệch 10 phút <= 10 => null)
+        var current1 = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        await SeedVehicleAsync(capacity: 29, fuel: 15m, speed: 20m);
+        var tripAt = await SeedTripAsync(dateAtThreshold, stopId, TripStatus.OPEN, current1, capacity: 16, booked: 16, waitlisted: 3);
+
+        var itemsAt = await GetSuggestionsAsync(dateAtThreshold);
+        var itemAt = Assert.Single(itemsAt, i => i.TripId == tripAt.Id);
+        Assert.Null(itemAt.Comparison.EtaWarning);
+
+        // 10 km / 15 km/h = 40 phút (lệch 20 phút > 10 => có cảnh báo)
+        var current2 = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        await SeedVehicleAsync(capacity: 35, fuel: 16m, speed: 15m);
+        var tripAbove = await SeedTripAsync(dateAboveThreshold, stopId, TripStatus.OPEN, current2, capacity: 16, booked: 16, waitlisted: 16);
+
+        var itemsAbove = await GetSuggestionsAsync(dateAboveThreshold);
+        var itemAbove = Assert.Single(itemsAbove, i => i.TripId == tripAbove.Id);
+        Assert.False(string.IsNullOrWhiteSpace(itemAbove.Comparison.EtaWarning));
+    }
+
+    [Fact]
+    public async Task AfterLockTimeOrNoWaitlist_NeverReturnsNoSolution()
+    {
+        var date = new DateOnly(2040, 2, 21);
+        var stopId = await SeedStopWithRouteAsync(10_000);
+        var current1 = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var current2 = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+        var current3 = await SeedVehicleAsync(capacity: 16, fuel: 10m, speed: 30m);
+
+        var openAtLock = await SeedTripAsync(date, stopId, TripStatus.OPEN, current1, capacity: 16, booked: 16, waitlisted: 3, slotKey: "SLOT_1_MORNING");
+        var lockedTrip = await SeedTripAsync(date, stopId, TripStatus.LOCKED, current2, capacity: 16, booked: 16, waitlisted: 3, slotKey: "SLOT_2_NOON");
+        var noWaitlist = await SeedTripAsync(date, stopId, TripStatus.OPEN, current3, capacity: 16, booked: 16, waitlisted: 0, slotKey: "SLOT_3_AFTERNOON");
+
+        var items = await GetSuggestionsAsync(date, openAtLock.DepartureTime - TimeSpan.FromHours(12));
+
+        Assert.DoesNotContain(items, i => i.TripId == openAtLock.Id && i.Kind == VehicleSuggestionKind.NO_SOLUTION);
+        Assert.DoesNotContain(items, i => i.TripId == lockedTrip.Id && i.Kind == VehicleSuggestionKind.NO_SOLUTION);
+        Assert.DoesNotContain(items, i => i.TripId == noWaitlist.Id && i.Kind == VehicleSuggestionKind.NO_SOLUTION);
+    }
+
     private async Task<List<VehicleSuggestionResponse>> GetSuggestionsAsync(DateOnly date, DateTimeOffset? now = null)
     {
         await using var factory = new VehiclesWebApplicationFactory(_postgres.ConnectionString);
